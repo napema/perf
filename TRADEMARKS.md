@@ -6,15 +6,15 @@ The code in this repository is licensed under the GNU Affero General Public Lice
 
 ## What you can do
 
-- Build and run Karla Health from this source for yourself, under its own name and icons.
-- Say that your project is based on Karla Health by Soma, or that it works with Karla Health.
-- Write about Karla Health and Soma, and show the app as it is.
+- Build and run Gaal Health from this source for yourself, under its own name and icons.
+- Say that your project is based on Gaal Health by Soma, or that it works with Gaal Health.
+- Write about Gaal Health and Soma, and show the app as it is.
 
 ## What a fork must change
 
 If you distribute a build of a fork, through the App Store, TestFlight or any other channel, it needs its own identity:
 
-- a name that isn't Soma or Soma Labs and doesn't suggest that Soma Labs made or endorses it. We also ask that you don't call your fork Karla Health, so people can tell the two apart;
+- a name that isn't Soma or Soma Labs and doesn't suggest that Soma Labs made or endorses it. We also ask that you don't call your fork Gaal Health, or Karla Health as it was called before, so people can tell the two apart;
 - its own app icons, and no Soma mark (the `AppIcon` and `IconPreview` image sets and the `soma.mark` symbol in `App/Prism/Assets.xcassets`);
 - its own bundle id, set in `App/Config/Signing.xcconfig`, and its own app group in place of `group.Soma.Prism`.
 

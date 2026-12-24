@@ -41,7 +41,7 @@ jobs:
   app:
     name: App on the iOS Simulator
     needs: checks
-    # Karla Health needs Xcode 27 and the iOS 27 SDK. Until GitHub's hosted image has it, this job skips with a notice and passes.
+    # Gaal Health needs Xcode 27 and the iOS 27 SDK. Until GitHub's hosted image has it, this job skips with a notice and passes.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$xcode" ]; then
             found=$(ls -d /Applications/Xcode*.app | xargs -n 1 basename | tr '\n' ' ')
-            echo "::notice title=Skipped: Xcode 27 not on this runner::GitHub's hosted macOS image has $found. Karla Health needs Xcode 27, so this job builds nothing and passes. The repository checks still ran."
+            echo "::notice title=Skipped: Xcode 27 not on this runner::GitHub's hosted macOS image has $found. Gaal Health needs Xcode 27, so this job builds nothing and passes. The repository checks still ran."
             echo "### Skipped: Xcode 27 is not on this runner" >> "$GITHUB_STEP_SUMMARY"
             echo "Installed: $found. Build and test locally with Xcode 27 (see CONTRIBUTING.md)." >> "$GITHUB_STEP_SUMMARY"
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -115,7 +115,7 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$xcode" ]; then
             found=$(ls -d /Applications/Xcode*.app | xargs -n 1 basename | tr '\n' ' ')
-            echo "::notice title=Skipped: Xcode 27 not on this runner::GitHub's hosted macOS image has $found. Karla Health needs Xcode 27, so this job builds nothing and passes. The repository checks still ran."
+            echo "::notice title=Skipped: Xcode 27 not on this runner::GitHub's hosted macOS image has $found. Gaal Health needs Xcode 27, so this job builds nothing and passes. The repository checks still ran."
             echo "### Skipped: Xcode 27 is not on this runner" >> "$GITHUB_STEP_SUMMARY"
             echo "Installed: $found. Build and test locally with Xcode 27 (see CONTRIBUTING.md)." >> "$GITHUB_STEP_SUMMARY"
             echo "available=false" >> "$GITHUB_OUTPUT"

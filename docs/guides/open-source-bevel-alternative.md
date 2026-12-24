@@ -1,12 +1,12 @@
 # Is there an open source alternative to Bevel?
 
-Yes. Karla Health is a free, open source (AGPL-3.0) health app for iPhone, iPad, Mac and Vision Pro that, like Bevel, works out sleep, recovery, strain, stress and energy scores from Apple Health. The difference is in the model around it: Karla Health has no paid tier, needs no account, computes every score on the device, and publishes the formulas in this repository.
+Yes. Gaal Health is a free, open source (AGPL-3.0) health app for iPhone, iPad, Mac and Vision Pro that, like Bevel, works out sleep, recovery, strain, stress and energy scores from Apple Health. The difference is in the model around it: Gaal Health has no paid tier, needs no account, computes every score on the device, and publishes the formulas in this repository.
 
 ## Side by side
 
 Bevel facts below come from [docs/COMPARISON.md](../COMPARISON.md), checked on 2026-10-18, where each cell links its source. Apps change, so check Bevel's own pages before you decide.
 
-| | Karla Health | Bevel |
+| | Gaal Health | Bevel |
 |---|---|---|
 | Source code | Open, AGPL-3.0 | No source or open license found |
 | Price (USD) | Free | Free tier, Pro $14.99 a month or $99.99 a year |
@@ -20,22 +20,22 @@ Bevel facts below come from [docs/COMPARISON.md](../COMPARISON.md), checked on 2
 
 ## Where Bevel is ahead
 
-- Bevel has an Apple Watch app. Karla Health has none in this build.
-- Bevel connects directly to Garmin and Oura. Karla Health's direct Oura, Whoop and Withings sign in is written but switched off; it reads those brands through Apple Health.
-- Bevel's assistant runs for you. Karla Health's Ask needs a cloud account and a backend key, which the public build doesn't ship.
+- Bevel has an Apple Watch app. Gaal Health has none in this build.
+- Bevel connects directly to Garmin and Oura. Gaal Health's direct Oura, Whoop and Withings sign in is written but switched off; it reads those brands through Apple Health.
+- Bevel's assistant runs for you. Gaal Health's Ask needs a cloud account and a backend key, which the public build doesn't ship.
 - Bevel has a longer track record and a support team.
 
 ## Why the scores won't match
 
-Both apps read the same Apple Health data, but the formulas differ. Karla Health's are public: see [how the sleep score works](how-the-sleep-score-works.md), [how the recovery score works](how-the-recovery-score-works.md) and [how strain, stress and energy work](how-strain-stress-and-energy-work.md). Compare trends within one app rather than numbers across two.
+Both apps read the same Apple Health data, but the formulas differ. Gaal Health's are public: see [how the sleep score works](how-the-sleep-score-works.md), [how the recovery score works](how-the-recovery-score-works.md) and [how strain, stress and energy work](how-strain-stress-and-energy-work.md). Compare trends within one app rather than numbers across two.
 
-## Try Karla Health
+## Try Gaal Health
 
 Join the [TestFlight public beta](https://testflight.apple.com/join/15Bvq8Dr), or [build it from source](build-from-source-with-xcode.md).
 
 ## Related
 
 - [Open source Oura app alternative](open-source-oura-app-alternative.md)
-- [Karla Health, Athlytic, Gentler Streak and Welltory](karla-health-vs-athlytic-gentler-streak-welltory.md)
+- [Gaal Health, Athlytic, Gentler Streak and Welltory](gaal-health-vs-athlytic-gentler-streak-welltory.md)
 - [Full sourced comparison](../COMPARISON.md)
 - [README](../../README.md)

@@ -1,4 +1,4 @@
-# How do I build Karla Health from source with Xcode?
+# How do I build Gaal Health from source with Xcode?
 
 Clone the repository, open `App/Prism.xcodeproj` in Xcode 27 and run the `Prism` scheme on an iOS or visionOS simulator. That needs no account, no signing team and no setup: the build runs in local mode. To run on your own iPhone or a Mac, copy `App/Config/Signing.example.xcconfig` to `App/Config/Signing.xcconfig` and set your team id, a bundle id and your own app group. The code keeps the internal name Prism, so the project, scheme and targets are still called that.
 
@@ -68,7 +68,7 @@ xcodebuild test -project App/Prism.xcodeproj -scheme Prism \
 
 ## Related
 
-- [Karla Health on Mac and Vision Pro](karla-health-on-mac-and-vision-pro.md)
+- [Gaal Health on Mac and Vision Pro](gaal-health-on-mac-and-vision-pro.md)
 - [Contribute and sign the CLA](contribute-and-sign-the-cla.md)
 - [CONTRIBUTING.md](../../CONTRIBUTING.md), [AGENTS.md](../../AGENTS.md)
 - [README](../../README.md)

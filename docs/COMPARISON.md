@@ -1,13 +1,13 @@
-# Karla Health compared with Apple Health, the Oura app and Bevel
+# Gaal Health compared with Apple Health, the Oura app and Bevel
 
 Checked on 2026-10-18.
 
-Karla Health is an open source health app for iPhone, iPad, Mac and Vision Pro. It reads your data from Apple Health, calculates sleep, recovery, strain, stress and energy scores on the device, and keeps a journal and a track log. This page sets it next to three apps people use for the same job. It is meant to be fair: where another app is ahead, the table says so.
+Gaal Health is an open source health app for iPhone, iPad, Mac and Vision Pro. It reads your data from Apple Health, calculates sleep, recovery, strain, stress and energy scores on the device, and keeps a journal and a track log. This page sets it next to three apps people use for the same job. It is meant to be fair: where another app is ahead, the table says so.
 
 Two things to read first:
 
-- Karla Health has no sensor of its own. It scores what Apple Health already holds, so its numbers are only as good as the watch, ring or phone that wrote them.
-- Karla Health is new and has no clinical validation. Its scores are for your own trends and are not medical advice. Nothing here claims to diagnose or treat anything.
+- Gaal Health has no sensor of its own. It scores what Apple Health already holds, so its numbers are only as good as the watch, ring or phone that wrote them.
+- Gaal Health is new and has no clinical validation. Its scores are for your own trends and are not medical advice. Nothing here claims to diagnose or treat anything.
 
 Every competitor cell carries a note with the page it rests on, including the cells that say a feature is missing: for those, the note names the page that was read and found silent.
 
@@ -15,7 +15,7 @@ Competitor cells come from each company's own site, help centre, privacy policy 
 
 ## The table
 
-| | Karla Health | Apple Health | Oura app | Bevel |
+| | Gaal Health | Apple Health | Oura app | Bevel |
 |---|---|---|---|---|
 | Price (USD) | Free. $0 per month, $0 per year | Free, built in. No paid Health plan exists today [^a1] | App free to download. Membership $5.99 per month or $69.99 per year [^o1] | Free tier. Pro $14.99 per month or $99.99 per year [^b1] |
 | Hardware required | None to install. Scores need data in Apple Health, from a watch, ring or the phone's own motion sensors | None for the basic app. Apple Watch needed for sleep score, vitals and Training Load [^a2] | An Oura Ring, plus a membership for most features [^o1] | None of its own. Reads Apple Health or a connected wearable. Whether the iPhone alone is enough: unconfirmed [^b2] |
@@ -39,28 +39,28 @@ Competitor cells come from each company's own site, help centre, privacy policy 
 | Platforms: web | No | No. Apple lists none [^a7] | A web app exists, its future unconfirmed [^o9] | No [^b8] |
 | Export of raw data | Yes. One ZIP of JSON files, plus one NDJSON file per Apple Health metric | Yes. XML [^a8] | Yes. CSV, by request, without membership [^o10] | No self serve export found. Copy by email request [^b3] |
 
-## Where Karla Health falls short
+## Where Gaal Health falls short
 
-- No sensor of its own. An Oura Ring or an Apple Watch measures the body. Karla Health only reads what such devices write to Apple Health.
+- No sensor of its own. An Oura Ring or an Apple Watch measures the body. Gaal Health only reads what such devices write to Apple Health.
 - No Android release yet, though an Android version is in development, and no web version. Oura has an Android app and a web app (the web app's future is unconfirmed) [^o9].
 - No Apple Watch app in the public build. Apple Health, Oura and Bevel all list one [^a2][^o9][^b8].
-- No clinical validation. Apple lists watch features such as an ECG app and sleep apnea notifications [^a2]. Karla Health has no such features and makes no such claims.
-- A new project. Oura, Apple and Bevel have years of user feedback, support teams and large user bases. Karla Health has none of that yet.
+- No clinical validation. Apple lists watch features such as an ECG app and sleep apnea notifications [^a2]. Gaal Health has no such features and makes no such claims.
+- A new project. Oura, Apple and Bevel have years of user feedback, support teams and large user bases. Gaal Health has none of that yet.
 - Ask needs a Soma cloud account, and the public build as configured today ships without the cloud key, so accounts and Ask are off until a key is set. Bevel and Oura run their assistants for you. A self hoster deploys `supabase/functions/ask-soma`, brings a model, and points the build at their own Supabase project.
 - Direct sign in to Oura, Whoop and Withings is not switched on in the public build. Reading those brands through Apple Health works today where the brand writes to Apple Health.
 - The weather card sends a rounded location (about 11 km) to a third party, Open-Meteo. As built today without a Soma key it is the only request carrying user related data to a service other than Apple's (Apple's MapKit names the place from a location rounded to 0.01 degree, about 1 km, names workout places from the middle of each group of routes rounded the same way, runs the city search and serves the map tiles). With Soma's key set, the article and news feed are also fetched, anonymously, from the Soma project, and their cover images load straight from the publisher's host (the CDC's, as the feed list stands), which sees the device's IP address and user agent.
 - Mac and Vision Pro builds exist, but Apple Health data on those platforms has not been checked by hand for this page.
 
-## Where Karla Health is ahead
+## Where Gaal Health is ahead
 
 - Price: free, no membership, no paid tier. Oura needs a ring and a membership, and Bevel keeps its AI coach and records behind Pro.
 - Open source: the code, the scoring and the backend are public under AGPL-3.0, so you can read how every score is made.
 - No account needed. Health data, journal, scores and labs stay on the device until you choose to sign in. As built today without a Soma key, the only request carrying user related data to a service other than Apple's is the rounded location for the weather card. With Soma's key set, the article and news feed are also fetched anonymously, and their cover images load from the publisher's host.
 - Blood panel reading happens on the device, with no upload and no paid tier.
 
-## How the Karla Health column was checked
+## How the Gaal Health column was checked
 
-Each Karla Health cell was read from the code, not from memory. Paths are relative to the root of the public repository.
+Each Gaal Health cell was read from the code, not from memory. Paths are relative to the root of the public repository.
 
 | Cell | Proof |
 |---|---|
@@ -111,6 +111,6 @@ Read on 2026-10-18.
 [^b7]: Bevel, connected sources: https://help.bevel.health/en/articles/10400449 . Whoop and Withings come from its feedback board: https://feedback.bevel.health/feature-requests/p/whoop-und-withings-integration
 [^b8]: Bevel on the App Store (iPhone and Apple Watch) and its iPad request board: https://feedback.bevel.health/feature-requests/p/ipad-version . Android: Bevel staff said it will not come soon (reported by https://askvora.com/de/blog/bevel-for-android , a competitor's blog).
 [^b9]: Bevel privacy policy https://www.bevel.health/privacy-policy , site https://www.bevel.health and App Store listing https://apps.apple.com/us/app/bevel-all-in-one-health-app/id6456176249 . None names a source repository or license. Press names the company as Finerpoint, Inc. in Whoop's complaint: https://the5krunner.com/2026/04/04/whoop-sues-bevel/
-[^p1]: Karla Health code, see "How the Karla Health column was checked". Open-Meteo is a free weather service: https://open-meteo.com . The article and news feed need the Soma project key, which the public build does not ship today, so a build without the key reads only the bundled article library.
-[^p2]: Karla Health code: `App/Prism/Core/Ask/AskClient.swift`, `supabase/functions/ask-soma/index.ts`, `App/Config/Cloud.xcconfig`.
-[^p3]: Karla Health code: `HealthExportCore/Catalog/HealthMetricCatalog.swift` and `Core/Providers/DataProvider.swift`.
+[^p1]: Gaal Health code, see "How the Gaal Health column was checked". Open-Meteo is a free weather service: https://open-meteo.com . The article and news feed need the Soma project key, which the public build does not ship today, so a build without the key reads only the bundled article library.
+[^p2]: Gaal Health code: `App/Prism/Core/Ask/AskClient.swift`, `supabase/functions/ask-soma/index.ts`, `App/Config/Cloud.xcconfig`.
+[^p3]: Gaal Health code: `HealthExportCore/Catalog/HealthMetricCatalog.swift` and `Core/Providers/DataProvider.swift`.

@@ -701,21 +701,21 @@
 				<key>INFOPLIST_FILE</key>
 				<string>Prism-Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
-				<string>Karla Health</string>
+				<string>Gaal Health</string>
 				<key>INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription</key>
-				<string>Karla Health reads when you are busy, what each event is called and who a meeting is with, to place walks and breathing in your real gaps and to set meetings against your stress. Who you meet stays on this device. It never reads an event's notes or its place.</string>
+				<string>Gaal Health reads when you are busy, what each event is called and who a meeting is with, to place walks and breathing in your real gaps and to set meetings against your stress. Who you meet stays on this device. It never reads an event's notes or its place.</string>
 				<key>INFOPLIST_KEY_NSCameraUsageDescription</key>
-				<string>Karla Health uses the camera to photograph a lab report or a urine test strip, or you standing for a body measurement, and only when you open it.</string>
+				<string>Gaal Health uses the camera to photograph a lab report or a urine test strip, or you standing for a body measurement, and only when you open it.</string>
 				<key>INFOPLIST_KEY_NSHealthShareUsageDescription</key>
-				<string>Karla Health reads your Health data on this device to show you how you are. Nothing is read until you allow it.</string>
+				<string>Gaal Health reads your Health data on this device to show you how you are. Nothing is read until you allow it.</string>
 				<key>INFOPLIST_KEY_NSHealthUpdateUsageDescription</key>
 				<string>Soma saves what you log in Track to Apple Health when you allow it: a weight, a height, a drink, a meal, mindful minutes, a mood.</string>
 				<key>INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription</key>
 				<string>Soma notes the place where you slept, kept on this device, to compare your nights by place. It is never shared.</string>
 				<key>INFOPLIST_KEY_NSLocationWhenInUseUsageDescription</key>
-				<string>Karla Health uses your approximate location for the day’s weather, UV, sunrise and sunset, and, if you turn it on, the place where you slept, kept on this device to compare your nights by place. It is never shared.</string>
+				<string>Gaal Health uses your approximate location for the day’s weather, UV, sunrise and sunset, and, if you turn it on, the place where you slept, kept on this device to compare your nights by place. It is never shared.</string>
 				<key>INFOPLIST_KEY_NSMotionUsageDescription</key>
-				<string>Karla Health reads your steps and movement from this iPhone to track your day when your watch is not on.</string>
+				<string>Gaal Health reads your steps and movement from this iPhone to track your day when your watch is not on.</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]</key>
 				<string>YES</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]</key>
@@ -819,21 +819,21 @@
 				<key>INFOPLIST_FILE</key>
 				<string>Prism-Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
-				<string>Karla Health</string>
+				<string>Gaal Health</string>
 				<key>INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription</key>
-				<string>Karla Health reads when you are busy, what each event is called and who a meeting is with, to place walks and breathing in your real gaps and to set meetings against your stress. Who you meet stays on this device. It never reads an event's notes or its place.</string>
+				<string>Gaal Health reads when you are busy, what each event is called and who a meeting is with, to place walks and breathing in your real gaps and to set meetings against your stress. Who you meet stays on this device. It never reads an event's notes or its place.</string>
 				<key>INFOPLIST_KEY_NSCameraUsageDescription</key>
-				<string>Karla Health uses the camera to photograph a lab report or a urine test strip, or you standing for a body measurement, and only when you open it.</string>
+				<string>Gaal Health uses the camera to photograph a lab report or a urine test strip, or you standing for a body measurement, and only when you open it.</string>
 				<key>INFOPLIST_KEY_NSHealthShareUsageDescription</key>
-				<string>Karla Health reads your Health data on this device to show you how you are. Nothing is read until you allow it.</string>
+				<string>Gaal Health reads your Health data on this device to show you how you are. Nothing is read until you allow it.</string>
 				<key>INFOPLIST_KEY_NSHealthUpdateUsageDescription</key>
 				<string>Soma saves what you log in Track to Apple Health when you allow it: a weight, a height, a drink, a meal, mindful minutes, a mood.</string>
 				<key>INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription</key>
 				<string>Soma notes the place where you slept, kept on this device, to compare your nights by place. It is never shared.</string>
 				<key>INFOPLIST_KEY_NSLocationWhenInUseUsageDescription</key>
-				<string>Karla Health uses your approximate location for the day’s weather, UV, sunrise and sunset, and, if you turn it on, the place where you slept, kept on this device to compare your nights by place. It is never shared.</string>
+				<string>Gaal Health uses your approximate location for the day’s weather, UV, sunrise and sunset, and, if you turn it on, the place where you slept, kept on this device to compare your nights by place. It is never shared.</string>
 				<key>INFOPLIST_KEY_NSMotionUsageDescription</key>
-				<string>Karla Health reads your steps and movement from this iPhone to track your day when your watch is not on.</string>
+				<string>Gaal Health reads your steps and movement from this iPhone to track your day when your watch is not on.</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]</key>
 				<string>YES</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]</key>
@@ -1427,7 +1427,7 @@
 				<key>INFOPLIST_FILE</key>
 				<string>SomaWidgets/Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
-				<string>Karla</string>
+				<string>Gaal</string>
 				<key>INFOPLIST_KEY_NSHumanReadableCopyright</key>
 				<string></string>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
@@ -1489,7 +1489,7 @@
 				<key>INFOPLIST_FILE</key>
 				<string>SomaWidgets/Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
-				<string>Karla</string>
+				<string>Gaal</string>
 				<key>INFOPLIST_KEY_NSHumanReadableCopyright</key>
 				<string></string>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>

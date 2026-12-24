@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use Karla Health in your work, please cite it as below."
-title: "Karla Health"
+message: "If you use Gaal Health in your work, please cite it as below."
+title: "Gaal Health"
 type: software
 authors:
   - name: "Soma Labs"
@@ -9,7 +9,7 @@ license: AGPL-3.0
 repository-code: "https://github.com/soma-intelligence/karla-health"
 url: "https://somalabs.me/prism"
 abstract: >-
-  Karla Health is an open source health and wellness app for iPhone, iPad, Mac and
+  Gaal Health is an open source health and wellness app for iPhone, iPad, Mac and
   Apple Vision Pro. It reads Apple Health and works out daily sleep, recovery,
   strain, stress and energy scores on the device.
 keywords:

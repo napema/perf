@@ -1,4 +1,4 @@
-# Contributing to Karla Health
+# Contributing to Gaal Health
 
 Thanks for helping. Bug reports, fixes, tests and documentation are all welcome. For a new feature, open an issue first so we can agree on the shape before you build it.
 
@@ -93,7 +93,7 @@ If your change sends anything new off the device, or adds a field to a request t
 
 ## Contributor license agreement
 
-Karla Health is licensed under the GNU Affero General Public License v3.0. Soma Labs, Inc. also ships Karla Health through the App Store from its private source, so it needs the right to use outside code there too.
+Gaal Health is licensed under the GNU Affero General Public License v3.0. Soma Labs, Inc. also ships Gaal Health through the App Store from its private source, so it needs the right to use outside code there too.
 
 You keep the copyright in what you write. Before your first pull request is merged, you sign the [contributor license agreement](CLA.md), which grants Soma Labs, Inc. the right to use, ship and relicense your contribution, including in its App Store build. Soma asks for this because it builds the App Store version from its private repository, under terms that aren't the AGPL.
 
@@ -109,7 +109,7 @@ If you contribute as part of your job, make sure your employer agrees before you
 
 ## How your change reaches the app
 
-Karla Health is developed in a private repository at Soma, and this repository is exported from it: [EXPORT.json](EXPORT.json) names the commits each export came from. When we merge your pull request here, a maintainer ports it into the private source, and the next export carries it back with the rest of the work. Your pull request stays merged here in the meantime. If the export changed the same lines, the port may look a little different from your diff.
+Gaal Health is developed in a private repository at Soma, and this repository is exported from it: [EXPORT.json](EXPORT.json) names the commits each export came from. When we merge your pull request here, a maintainer ports it into the private source, and the next export carries it back with the rest of the work. Your pull request stays merged here in the meantime. If the export changed the same lines, the port may look a little different from your diff.
 
 ## For maintainers
 

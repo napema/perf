@@ -1,4 +1,4 @@
-# How do I contribute to Karla Health, and what is the CLA?
+# How do I contribute to Gaal Health, and what is the CLA?
 
 Open an issue first for a new feature, then send a pull request that builds for iOS, macOS and visionOS with every test suite passing. Before your first pull request is merged you sign Soma Labs' contributor license agreement by replying to the CLA Assistant bot with one fixed sentence. You keep the copyright; the agreement lets Soma Labs, Inc. also ship your contribution in its App Store build.
 
@@ -28,7 +28,7 @@ Open an issue first for a new feature, then send a pull request that builds for 
 
 ## Why there's a CLA
 
-Karla Health here is AGPL-3.0. Soma Labs also builds the App Store version from a private repository under other terms, so it needs the right to use outside code there too. If you contribute as part of your job, check with your employer first. A corporate agreement is available on request at security@somalabs.me with "CLA" in the subject.
+Gaal Health here is AGPL-3.0. Soma Labs also builds the App Store version from a private repository under other terms, so it needs the right to use outside code there too. If you contribute as part of your job, check with your employer first. A corporate agreement is available on request at security@somalabs.me with "CLA" in the subject.
 
 ## How a merged change reaches the app
 
@@ -36,6 +36,6 @@ This repository is exported from Soma's private source ([EXPORT.json](../../EXPO
 
 ## Related
 
-- [Build Karla Health from source with Xcode](build-from-source-with-xcode.md)
+- [Build Gaal Health from source with Xcode](build-from-source-with-xcode.md)
 - [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), [SECURITY.md](../../SECURITY.md)
 - [README](../../README.md)

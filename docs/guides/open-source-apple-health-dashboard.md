@@ -1,6 +1,6 @@
 # Is there an open source Apple Health dashboard app?
 
-Karla Health is an open source (AGPL-3.0) Apple Health dashboard for iPhone, iPad, Mac and Vision Pro. It reads the Apple Health types it asks permission for, from a 192 entry metric catalog, shows every reading by type with its source in the Vault, and turns the data into daily sleep, recovery, strain, stress and energy scores on the device. It's free and needs no account.
+Gaal Health is an open source (AGPL-3.0) Apple Health dashboard for iPhone, iPad, Mac and Vision Pro. It reads the Apple Health types it asks permission for, from a 192 entry metric catalog, shows every reading by type with its source in the Vault, and turns the data into daily sleep, recovery, strain, stress and energy scores on the device. It's free and needs no account.
 
 ## What you can see
 
@@ -21,7 +21,7 @@ Karla Health is an open source (AGPL-3.0) Apple Health dashboard for iPhone, iPa
 - **iPhone motion.** Without a watch, steps, distance and floors come from the phone's Motion & Fitness data (`Core/Motion/PhoneMotion`).
 - **A dash for no data.** A missing value shows as a dash, never a zero.
 
-Karla Health never deletes anything from Apple Health.
+Gaal Health never deletes anything from Apple Health.
 
 ## Reuse it in your own app
 
@@ -35,5 +35,5 @@ Join the [TestFlight public beta](https://testflight.apple.com/join/15Bvq8Dr) or
 
 - [Use Oura, Whoop, Garmin and Apple Watch data](use-oura-whoop-garmin-apple-watch-data.md)
 - [Export and delete your data](export-and-delete-your-data.md)
-- [Karla Health on Mac and Vision Pro](karla-health-on-mac-and-vision-pro.md)
+- [Gaal Health on Mac and Vision Pro](gaal-health-on-mac-and-vision-pro.md)
 - [README](../../README.md)

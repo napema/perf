@@ -1,4 +1,4 @@
-# How does Karla Health calculate strain, stress and energy?
+# How does Gaal Health calculate strain, stress and energy?
 
 Strain is the day's training load (TRIMP) mapped onto a saturating 0 to 100 curve, scaled to the load you're used to. Stress is a 0 to 100 daily reading of how far HRV and resting heart rate sit from your own baselines, with exercise left out. Energy is a 0 to 100 bank that charges overnight from your sleep and drains through the day with time awake, strain and stress. All three are computed on the device in `Packages/WellnessKit/Sources/HealthScoring`.
 
@@ -63,5 +63,5 @@ All three are wellness readings for following your own trends, not medical advic
 
 - [How the sleep score works](how-the-sleep-score-works.md)
 - [How the recovery score works](how-the-recovery-score-works.md)
-- [Karla Health, Athlytic, Gentler Streak and Welltory](karla-health-vs-athlytic-gentler-streak-welltory.md)
+- [Gaal Health, Athlytic, Gentler Streak and Welltory](gaal-health-vs-athlytic-gentler-streak-welltory.md)
 - [README](../../README.md)

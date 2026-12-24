@@ -1,6 +1,6 @@
-# How does Karla Health calculate its sleep score?
+# How does Gaal Health calculate its sleep score?
 
-Karla Health's sleep score is a 0 to 100 weighted mean of up to six parts of last night: duration against your personal sleep need (weight 40), sleep efficiency (15), deep sleep share (15), REM share (10), continuity (10) and the overnight heart rate dip (5). A part with no data is dropped and the remaining weights are rescaled to 100, so a night recorded with duration only is still scored on the same formula. The code is `RealHealthMath.sleepScore` in `Packages/WellnessKit/Sources/HealthScoring/RealHealthMath.swift`.
+Gaal Health's sleep score is a 0 to 100 weighted mean of up to six parts of last night: duration against your personal sleep need (weight 40), sleep efficiency (15), deep sleep share (15), REM share (10), continuity (10) and the overnight heart rate dip (5). A part with no data is dropped and the remaining weights are rescaled to 100, so a night recorded with duration only is still scored on the same formula. The code is `RealHealthMath.sleepScore` in `Packages/WellnessKit/Sources/HealthScoring/RealHealthMath.swift`.
 
 ## Your sleep need
 
@@ -34,7 +34,7 @@ Stage credit is 0.75 at the low edge of the band, rises to 1 at the high edge, a
 
 ## Parts that are left out on purpose
 
-If a night has no awake segment at all, Karla Health drops efficiency and continuity rather than scoring them as perfect, because the device never measured wake (`hypnogramInputs`). A night's own stage hypnogram is used only when its asleep time agrees with that day's sleep total within 15%.
+If a night has no awake segment at all, Gaal Health drops efficiency and continuity rather than scoring them as perfect, because the device never measured wake (`hypnogramInputs`). A night's own stage hypnogram is used only when its asleep time agrees with that day's sleep total within 15%.
 
 ## When the score appears
 
@@ -46,9 +46,9 @@ Sleep debt is a running balance over the 14 nights ending each day (`HealthStats
 
 ## Where the data comes from
 
-Any sleep source that writes stages or asleep time to Apple Health: an Apple Watch, a ring or band whose app writes there, or a bed sensor. Karla Health merges overlapping samples into sessions in `SleepSessionizer.swift`.
+Any sleep source that writes stages or asleep time to Apple Health: an Apple Watch, a ring or band whose app writes there, or a bed sensor. Gaal Health merges overlapping samples into sessions in `SleepSessionizer.swift`.
 
-Karla Health is a wellness app: the score is for following your own trends and isn't medical advice.
+Gaal Health is a wellness app: the score is for following your own trends and isn't medical advice.
 
 ## Related
 

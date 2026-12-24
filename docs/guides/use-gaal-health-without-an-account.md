@@ -1,12 +1,12 @@
-# Can I use Karla Health without an account, with my data only on my phone?
+# Can I use Gaal Health without an account, with my data only on my phone?
 
-Yes. Tap "Not now" on the first onboarding screen and Karla Health runs in local mode: what it reads from Apple Health, your scores, journal, logs and lab results stay on the device. In the build as shipped, the only request carrying anything about you to a service other than Apple's is the weather and air quality card, which sends a location rounded to 0.1 degree (about 11 km) to Open-Meteo.
+Yes. Tap "Not now" on the first onboarding screen and Gaal Health runs in local mode: what it reads from Apple Health, your scores, journal, logs and lab results stay on the device. In the build as shipped, the only request carrying anything about you to a service other than Apple's is the weather and air quality card, which sends a location rounded to 0.1 degree (about 11 km) to Open-Meteo.
 
 This page summarizes [PRIVACY.md](../../PRIVACY.md). That page is the reference, with a source path for every statement.
 
 ## What stays on the device
 
-- What Karla Health reads from Apple Health.
+- What Gaal Health reads from Apple Health.
 - Your scores, worked out on the device by `HealthScoring`.
 - Journal, check-ins, logs, moods and lab results.
 - Blood test photos and PDFs, read with Apple's text recognition on the device.

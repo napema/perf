@@ -1,11 +1,11 @@
-# AGENTS.md: Karla Health
+# AGENTS.md: Gaal Health
 
 Guidance for coding agents, and for people, working in this repository.
 
-Karla Health is a native health app. Swift 6 toolchain (packages in Swift 6 language
+Gaal Health is a native health app. Swift 6 toolchain (packages in Swift 6 language
 mode, the app target in Swift 5 mode), SwiftUI, SwiftData, HealthKit. The Xcode
 project is `App/Prism.xcodeproj`, the app target `Prism`. Entry:
-`App/Prism/PrismApp.swift`. The product is called Karla Health, but the code
+`App/Prism/PrismApp.swift`. The product is called Gaal Health, but the code
 keeps the internal name Prism: targets, schemes, folders, bundle ids and app
 groups stay as they are.
 

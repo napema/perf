@@ -1,6 +1,6 @@
 # Self hosting
 
-Karla Health's backend is the Supabase project in `supabase/`: the database schema with row level security, two storage buckets, and four Edge Functions. You can run your own copy and point the app at it. Your users' accounts, synced records and Ask conversations then live in your project and nowhere else.
+Gaal Health's backend is the Supabase project in `supabase/`: the database schema with row level security, two storage buckets, and four Edge Functions. You can run your own copy and point the app at it. Your users' accounts, synced records and Ask conversations then live in your project and nowhere else.
 
 `supabase/README.md` is the full reference: every table, bucket and function, and the cost of running them. This page is the short path.
 

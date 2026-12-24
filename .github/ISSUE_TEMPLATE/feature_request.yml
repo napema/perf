@@ -1,11 +1,11 @@
 name: Feature request
-description: Suggest something Karla Health should do.
+description: Suggest something Gaal Health should do.
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Check ROADMAP.md and the open issues first; it may already be planned. Karla Health is a wellness app, so ideas that diagnose or treat a condition are out of scope.
+        Check ROADMAP.md and the open issues first; it may already be planned. Gaal Health is a wellness app, so ideas that diagnose or treat a condition are out of scope.
   - type: textarea
     id: problem
     attributes:

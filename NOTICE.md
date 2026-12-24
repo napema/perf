@@ -1,6 +1,6 @@
 # Third party material
 
-Karla Health is copyright Soma Labs, Inc. and licensed under the GNU Affero General Public License v3.0 ([LICENSE](LICENSE)). This repository also holds material that others made. It keeps its own terms, listed here.
+Gaal Health is copyright Soma Labs, Inc. and licensed under the GNU Affero General Public License v3.0 ([LICENSE](LICENSE)). This repository also holds material that others made. It keeps its own terms, listed here.
 
 ## NIH article text
 
@@ -11,7 +11,7 @@ The Explore library, `App/Prism/Core/Articles/ExploreLibrary.json`, holds articl
 
 Their text is a work of the United States federal government and is in the public domain in the United States (17 U.S.C. 105). Each article names its NIH original in the Sources list at the foot of the reader. Soma added two sections to each article, "Easy things to try" and "Keep in mind"; those additions are covered by this repository's license.
 
-NIH has not reviewed or endorsed Karla Health or these adaptations. Each article says so in its own text: "This is general wellness information adapted from an NIH article, not reviewed or endorsed by NIH. It is not personal medical advice." No NIH images are bundled.
+NIH has not reviewed or endorsed Gaal Health or these adaptations. Each article says so in its own text: "This is general wellness information adapted from an NIH article, not reviewed or endorsed by NIH. It is not personal medical advice." No NIH images are bundled.
 
 ## Muscle figure (Z-Anatomy, BodyParts3D)
 
@@ -32,7 +32,7 @@ The body silhouette behind the body figure is drawn from vector paths in `Packag
 
 ## Unsplash photographs
 
-Eighteen photographs in `App/Prism/Assets.xcassets` come from Unsplash and are used under the Unsplash License (https://unsplash.com/license). The license asks for no credit. Karla Health gives one anyway: each of the twelve article covers is credited under the cover, in its article's reader, and the six landscapes in Settings, About. Soma cropped each one to its slot and gave the set one gentle grade (muted colour, soft contrast, lifted blacks, a warm balance); nothing else was changed.
+Eighteen photographs in `App/Prism/Assets.xcassets` come from Unsplash and are used under the Unsplash License (https://unsplash.com/license). The license asks for no credit. Gaal Health gives one anyway: each of the twelve article covers is credited under the cover, in its article's reader, and the six landscapes in Settings, About. Soma cropped each one to its slot and gave the set one gentle grade (muted colour, soft contrast, lifted blacks, a warm balance); nothing else was changed.
 
 Article covers, `Assets.xcassets/Articles` (credits in `App/Prism/Core/Articles/BundledArticles.swift`):
 
@@ -64,7 +64,7 @@ Landscapes, `Assets.xcassets/Landscape` (credits in `App/Prism/Features/Settings
 
 ## Apple symbols and fonts
 
-Karla Health draws SF Symbols and sets its text in SF Pro, both supplied by Apple's operating systems and not included in this repository. They belong to Apple and are used under Apple's terms. The AGPL does not cover them.
+Gaal Health draws SF Symbols and sets its text in SF Pro, both supplied by Apple's operating systems and not included in this repository. They belong to Apple and are used under Apple's terms. The AGPL does not cover them.
 
 ## Swift packages fetched at build time
 

@@ -1,12 +1,12 @@
-# How does Karla Health compare with Athlytic, Gentler Streak and Welltory?
+# How does Gaal Health compare with Athlytic, Gentler Streak and Welltory?
 
-All four read Apple Health on iPhone, but Karla Health is the only one of them that's open source and has no paid tier. Athlytic, Gentler Streak and Welltory are proprietary apps that are free to download and sell a subscription for their full feature set. Karla Health is AGPL-3.0, free, needs no account, and builds for iPhone, iPad, Mac and Vision Pro.
+All four read Apple Health on iPhone, but Gaal Health is the only one of them that's open source and has no paid tier. Athlytic, Gentler Streak and Welltory are proprietary apps that are free to download and sell a subscription for their full feature set. Gaal Health is AGPL-3.0, free, needs no account, and builds for iPhone, iPad, Mac and Vision Pro.
 
 ## The table
 
 As of November 2026, read from each app's App Store listing. Prices change and vary by country, so they're left out: check the listing in your region.
 
-| | Karla Health | Athlytic | Gentler Streak | Welltory |
+| | Gaal Health | Athlytic | Gentler Streak | Welltory |
 |---|---|---|---|---|
 | Source code | Open source, AGPL-3.0 | Not published | Not published | Not published |
 | Price model | Free, no purchases | Free download, Athlytic Pro subscription | Free, Premium subscription | Free download, Pro subscription |
@@ -16,20 +16,20 @@ As of November 2026, read from each app's App Store listing. Prices change and v
 
 Listings read: [Athlytic](https://apps.apple.com/us/app/athlytic-ai-fitness-coach/id1543571755), [Gentler Streak](https://apps.apple.com/us/app/gentler-streak/id1576857102), [Welltory](https://apps.apple.com/app/id1074367771).
 
-## What Karla Health has in common with each
+## What Gaal Health has in common with each
 
-- **Athlytic** is known for a recovery score from HRV and resting heart rate from an Apple Watch. Karla Health does too, against 60 day personal baselines: see [how the recovery score works](how-the-recovery-score-works.md).
-- **Gentler Streak** focuses on activity and rest. Karla Health's strain score and its daily target band, which follows your recovery, cover similar ground: see [strain, stress and energy](how-strain-stress-and-energy-work.md).
-- **Welltory** focuses on stress and energy. Karla Health has a daily stress reading from HRV and resting heart rate, and an energy bank that charges overnight and drains through the day.
+- **Athlytic** is known for a recovery score from HRV and resting heart rate from an Apple Watch. Gaal Health does too, against 60 day personal baselines: see [how the recovery score works](how-the-recovery-score-works.md).
+- **Gentler Streak** focuses on activity and rest. Gaal Health's strain score and its daily target band, which follows your recovery, cover similar ground: see [strain, stress and energy](how-strain-stress-and-energy-work.md).
+- **Welltory** focuses on stress and energy. Gaal Health has a daily stress reading from HRV and resting heart rate, and an energy bank that charges overnight and drains through the day.
 
-## What's different about Karla Health
+## What's different about Gaal Health
 
 - The formulas are public, in `Packages/WellnessKit/Sources/HealthScoring`, so you can read why a score is what it is.
-- No account and no analytics code. In local mode your data stays on the device. See [use Karla Health without an account](use-karla-health-without-an-account.md).
+- No account and no analytics code. In local mode your data stays on the device. See [use Gaal Health without an account](use-gaal-health-without-an-account.md).
 - It runs on Mac and Vision Pro from the same target.
 - It also has a journal, a track log, blood panel reading and fifteen planning tools.
 
-## Where Karla Health falls short
+## Where Gaal Health falls short
 
 No Apple Watch app in this build, no Android release yet, and it's a new project. Its scores are only as good as what your devices write to Apple Health.
 

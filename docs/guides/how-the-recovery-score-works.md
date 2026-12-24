@@ -1,6 +1,6 @@
-# How does Karla Health calculate its recovery score?
+# How does Gaal Health calculate its recovery score?
 
-Karla Health's recovery score starts at 50 and adds or removes points for four signals: HRV against your 60 day baseline (up to ±28), resting heart rate against your 60 day baseline (up to ±20), last night's sleep score (up to ±16) and a rest credit of up to 4 for a calm previous day. Totals above 82 are softened so a 100 is rare, and the result is held to 0 to 100. The code is `RealHealthMath.recoveryBreakdown` in `Packages/WellnessKit/Sources/HealthScoring/RealHealthMath.swift`.
+Gaal Health's recovery score starts at 50 and adds or removes points for four signals: HRV against your 60 day baseline (up to ±28), resting heart rate against your 60 day baseline (up to ±20), last night's sleep score (up to ±16) and a rest credit of up to 4 for a calm previous day. Totals above 82 are softened so a 100 is rare, and the result is held to 0 to 100. The code is `RealHealthMath.recoveryBreakdown` in `Packages/WellnessKit/Sources/HealthScoring/RealHealthMath.swift`.
 
 ## The four terms
 

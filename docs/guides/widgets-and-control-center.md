@@ -1,6 +1,6 @@
-# What widgets and Control Center buttons does Karla Health have?
+# What widgets and Control Center buttons does Gaal Health have?
 
-Karla Health ships five Home Screen and Lock Screen widgets (Scores, Vitals, Strain, Fuel and Log), two Control Center buttons that log a glass of water or a cup of coffee, and Live Activities. They live in the `SomaWidgets` extension (iOS) and read a snapshot of today's scores that the app shares through its app group on the device, so no widget needs a network.
+Gaal Health ships five Home Screen and Lock Screen widgets (Scores, Vitals, Strain, Fuel and Log), two Control Center buttons that log a glass of water or a cup of coffee, and Live Activities. They live in the `SomaWidgets` extension (iOS) and read a snapshot of today's scores that the app shares through its app group on the device, so no widget needs a network.
 
 ## Widgets
 
@@ -33,6 +33,6 @@ The app writes a snapshot of today's scores to the shared app group `group.Soma.
 
 ## Related
 
-- [Karla Health on Mac and Vision Pro](karla-health-on-mac-and-vision-pro.md)
+- [Gaal Health on Mac and Vision Pro](gaal-health-on-mac-and-vision-pro.md)
 - [How strain, stress and energy work](how-strain-stress-and-energy-work.md)
 - [README](../../README.md)

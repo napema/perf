@@ -1,6 +1,6 @@
 # Architecture
 
-Karla Health is one SwiftUI app target built for iPhone, iPad, Mac and Vision Pro, a widget extension, and two local Swift packages that hold most of the reusable code. A Supabase project in `supabase/` is the optional backend.
+Gaal Health is one SwiftUI app target built for iPhone, iPad, Mac and Vision Pro, a widget extension, and two local Swift packages that hold most of the reusable code. A Supabase project in `supabase/` is the optional backend.
 
 ## Repository layout
 

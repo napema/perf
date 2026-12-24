@@ -1,6 +1,6 @@
-# How do I export or delete my data in Karla Health?
+# How do I export or delete my data in Gaal Health?
 
-Settings, Data, Export my data builds one ZIP on the device with a JSON file per record table and one NDJSON file per Apple Health type, then opens the share sheet (a save panel on a Mac). It works without an account. To delete, use Settings, Data, Delete my data when signed in, or Erase data on this iPhone in local mode. Karla Health never deletes anything from Apple Health.
+Settings, Data, Export my data builds one ZIP on the device with a JSON file per record table and one NDJSON file per Apple Health type, then opens the share sheet (a save panel on a Mac). It works without an account. To delete, use Settings, Data, Delete my data when signed in, or Erase data on this iPhone in local mode. Gaal Health never deletes anything from Apple Health.
 
 ## What the export holds
 
@@ -34,11 +34,11 @@ The archive is named `soma-export-<day>.zip`. The file names in `health/` are th
 
 **Local mode.** Settings, Data, Erase data on this iPhone. It erases the journal, track logs, Mind data, sleep places, rituals, Explore's interest log and the Longevity snapshot. Profile, evening check-ins, tool answers and lab results stay until you delete the app.
 
-**Apple Health.** Untouched in both cases. To take back Karla Health's access: Health app, your picture, Apps.
+**Apple Health.** Untouched in both cases. To take back Gaal Health's access: Health app, your picture, Apps.
 
 ## Related
 
-- [Use Karla Health without an account](use-karla-health-without-an-account.md)
+- [Use Gaal Health without an account](use-gaal-health-without-an-account.md)
 - [PRIVACY.md](../../PRIVACY.md)
 - [An open source Apple Health dashboard](open-source-apple-health-dashboard.md)
 - [README](../../README.md)
