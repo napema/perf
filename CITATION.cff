@@ -6,7 +6,7 @@ authors:
   - name: "Soma Labs"
 version: "1.0"
 license: AGPL-3.0
-repository-code: "https://github.com/soma-intelligence/karla-health"
+repository-code: "https://github.com/soma-intelligence/gaal-health"
 url: "https://somalabs.me/prism"
 abstract: >-
   Gaal Health is an open source health and wellness app for iPhone, iPad, Mac and

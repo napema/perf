@@ -21,8 +21,8 @@ Gaal Health reads what Apple Health holds, including what the Oura, Whoop and Wi
 From source, with Xcode 27:
 
 ```bash
-git clone https://github.com/soma-intelligence/karla-health.git
-open karla-health/App/Prism.xcodeproj
+git clone https://github.com/soma-intelligence/gaal-health.git
+open gaal-health/App/Prism.xcodeproj
 ```
 
 Then run the `Prism` scheme on an iPhone simulator (the code keeps the internal name Prism). The simulator has no Health data, so values show as a dash there. For devices, signing and the Mac, see [Try it](#try-it) and [Build it](#build-it).
@@ -39,7 +39,7 @@ Then run the `Prism` scheme on an iPhone simulator (the code keeps the internal 
 | Price | Free. No in-app purchases, no subscription |
 | Account | Optional. "Not now" on the first screen keeps everything on the device |
 | Install | [TestFlight public beta](https://testflight.apple.com/join/15Bvq8Dr), or build from source with Xcode 27 |
-| Build | `git clone https://github.com/soma-intelligence/karla-health.git && open karla-health/App/Prism.xcodeproj` |
+| Build | `git clone https://github.com/soma-intelligence/gaal-health.git && open gaal-health/App/Prism.xcodeproj` |
 | Homepage | [Gaal Health on somalabs.me](https://somalabs.me/prism) |
 | Maker | Soma Labs, Inc. |
 
@@ -159,8 +159,8 @@ The details, request by request, are in [PRIVACY.md](PRIVACY.md).
 You need Xcode 27. The app targets iOS 27, iPadOS 27, macOS 27 and visionOS 27.
 
 ```bash
-git clone https://github.com/soma-intelligence/karla-health.git
-cd karla-health && open App/Prism.xcodeproj
+git clone https://github.com/soma-intelligence/gaal-health.git
+cd gaal-health && open App/Prism.xcodeproj
 ```
 
 Then run the `Prism` scheme on an iOS or visionOS simulator. That needs no account, no team and no setup. HealthKit has no data in the simulator, so values show as a dash there; real numbers need a device.

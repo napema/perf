@@ -10,36 +10,36 @@
 
 ## Docs
 
-- [README](https://github.com/soma-intelligence/karla-health/blob/main/README.md): what Gaal Health is, features, comparison, FAQ, build steps
-- [Privacy](https://github.com/soma-intelligence/karla-health/blob/main/PRIVACY.md): what stays on the device and every request that leaves it, with source paths
-- [Architecture](https://github.com/soma-intelligence/karla-health/blob/main/docs/ARCHITECTURE.md): repository layout, packages, data flow, backend
-- [Comparison](https://github.com/soma-intelligence/karla-health/blob/main/docs/COMPARISON.md): Gaal Health, Apple Health, the Oura app and Bevel, every cell sourced
-- [Self hosting](https://github.com/soma-intelligence/karla-health/blob/main/docs/SELF_HOSTING.md): run the Supabase backend yourself
-- [Roadmap](https://github.com/soma-intelligence/karla-health/blob/main/ROADMAP.md): direct Oura, Whoop and Withings connections, email sign in, Android
-- [Contributing](https://github.com/soma-intelligence/karla-health/blob/main/CONTRIBUTING.md): set up, build and test, design and writing rules, CLA
-- [AGENTS.md](https://github.com/soma-intelligence/karla-health/blob/main/AGENTS.md): rules for coding agents working in the repository
+- [README](https://github.com/soma-intelligence/gaal-health/blob/main/README.md): what Gaal Health is, features, comparison, FAQ, build steps
+- [Privacy](https://github.com/soma-intelligence/gaal-health/blob/main/PRIVACY.md): what stays on the device and every request that leaves it, with source paths
+- [Architecture](https://github.com/soma-intelligence/gaal-health/blob/main/docs/ARCHITECTURE.md): repository layout, packages, data flow, backend
+- [Comparison](https://github.com/soma-intelligence/gaal-health/blob/main/docs/COMPARISON.md): Gaal Health, Apple Health, the Oura app and Bevel, every cell sourced
+- [Self hosting](https://github.com/soma-intelligence/gaal-health/blob/main/docs/SELF_HOSTING.md): run the Supabase backend yourself
+- [Roadmap](https://github.com/soma-intelligence/gaal-health/blob/main/ROADMAP.md): direct Oura, Whoop and Withings connections, email sign in, Android
+- [Contributing](https://github.com/soma-intelligence/gaal-health/blob/main/CONTRIBUTING.md): set up, build and test, design and writing rules, CLA
+- [AGENTS.md](https://github.com/soma-intelligence/gaal-health/blob/main/AGENTS.md): rules for coding agents working in the repository
 
 ## Guides
 
-- [Open source Bevel alternative](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/open-source-bevel-alternative.md): Gaal Health next to Bevel, neutral and sourced
-- [Open source Oura app alternative](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/open-source-oura-app-alternative.md): scoring Oura data through Apple Health without a membership
-- [Gaal Health, Athlytic, Gentler Streak and Welltory](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/gaal-health-vs-athlytic-gentler-streak-welltory.md): license, price model and platforms
-- [Open source Apple Health dashboard](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/open-source-apple-health-dashboard.md): what Gaal Health shows from Apple Health and how it reads it
-- [How the sleep score works](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/how-the-sleep-score-works.md): six weighted parts, personal sleep need, sleep debt
-- [How the recovery score works](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/how-the-recovery-score-works.md): HRV and resting heart rate against 60 day baselines
-- [How strain, stress and energy work](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/how-strain-stress-and-energy-work.md): TRIMP strain curve, daily stress, the energy bank
-- [Use Oura, Whoop, Garmin and Apple Watch data](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/use-oura-whoop-garmin-apple-watch-data.md): sources and how they reach Gaal Health
-- [Use Gaal Health without an account](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/use-gaal-health-without-an-account.md): local mode and what still uses the network
-- [Export and delete your data](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/export-and-delete-your-data.md): ZIP of JSON and NDJSON, delete and erase
-- [Build from source with Xcode](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/build-from-source-with-xcode.md): simulator, device, signing, tests
-- [Gaal Health on Mac and Vision Pro](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/gaal-health-on-mac-and-vision-pro.md): platform builds and what differs
-- [Widgets and Control Center](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/widgets-and-control-center.md): five widgets, two controls, Live Activities
-- [Contribute and sign the CLA](https://github.com/soma-intelligence/karla-health/blob/main/docs/guides/contribute-and-sign-the-cla.md): pull request steps and the contributor license agreement
+- [Open source Bevel alternative](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/open-source-bevel-alternative.md): Gaal Health next to Bevel, neutral and sourced
+- [Open source Oura app alternative](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/open-source-oura-app-alternative.md): scoring Oura data through Apple Health without a membership
+- [Gaal Health, Athlytic, Gentler Streak and Welltory](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/gaal-health-vs-athlytic-gentler-streak-welltory.md): license, price model and platforms
+- [Open source Apple Health dashboard](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/open-source-apple-health-dashboard.md): what Gaal Health shows from Apple Health and how it reads it
+- [How the sleep score works](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/how-the-sleep-score-works.md): six weighted parts, personal sleep need, sleep debt
+- [How the recovery score works](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/how-the-recovery-score-works.md): HRV and resting heart rate against 60 day baselines
+- [How strain, stress and energy work](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/how-strain-stress-and-energy-work.md): TRIMP strain curve, daily stress, the energy bank
+- [Use Oura, Whoop, Garmin and Apple Watch data](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/use-oura-whoop-garmin-apple-watch-data.md): sources and how they reach Gaal Health
+- [Use Gaal Health without an account](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/use-gaal-health-without-an-account.md): local mode and what still uses the network
+- [Export and delete your data](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/export-and-delete-your-data.md): ZIP of JSON and NDJSON, delete and erase
+- [Build from source with Xcode](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/build-from-source-with-xcode.md): simulator, device, signing, tests
+- [Gaal Health on Mac and Vision Pro](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/gaal-health-on-mac-and-vision-pro.md): platform builds and what differs
+- [Widgets and Control Center](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/widgets-and-control-center.md): five widgets, two controls, Live Activities
+- [Contribute and sign the CLA](https://github.com/soma-intelligence/gaal-health/blob/main/docs/guides/contribute-and-sign-the-cla.md): pull request steps and the contributor license agreement
 
 ## Optional
 
-- [Backend reference](https://github.com/soma-intelligence/karla-health/blob/main/supabase/README.md): every table, bucket and Edge Function
-- [Trademarks](https://github.com/soma-intelligence/karla-health/blob/main/TRADEMARKS.md): what a distributed fork must rename
-- [Security](https://github.com/soma-intelligence/karla-health/blob/main/SECURITY.md): how to report a problem privately
-- [License](https://github.com/soma-intelligence/karla-health/blob/main/LICENSE): GNU Affero General Public License v3.0
-- [Citation](https://github.com/soma-intelligence/karla-health/blob/main/CITATION.cff): how to cite Gaal Health
+- [Backend reference](https://github.com/soma-intelligence/gaal-health/blob/main/supabase/README.md): every table, bucket and Edge Function
+- [Trademarks](https://github.com/soma-intelligence/gaal-health/blob/main/TRADEMARKS.md): what a distributed fork must rename
+- [Security](https://github.com/soma-intelligence/gaal-health/blob/main/SECURITY.md): how to report a problem privately
+- [License](https://github.com/soma-intelligence/gaal-health/blob/main/LICENSE): GNU Affero General Public License v3.0
+- [Citation](https://github.com/soma-intelligence/gaal-health/blob/main/CITATION.cff): how to cite Gaal Health

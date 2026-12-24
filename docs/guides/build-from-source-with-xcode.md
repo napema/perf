@@ -10,8 +10,8 @@ Clone the repository, open `App/Prism.xcodeproj` in Xcode 27 and run the `Prism`
 ## Run in the Simulator
 
 ```bash
-git clone https://github.com/soma-intelligence/karla-health.git
-cd karla-health && open App/Prism.xcodeproj
+git clone https://github.com/soma-intelligence/gaal-health.git
+cd gaal-health && open App/Prism.xcodeproj
 ```
 
 Pick the `Prism` scheme and an iPhone or Vision Pro simulator, then Run. Apple Health is empty in the Simulator, so values show as a dash. In a Debug build, the Health seeder in `App/Prism/Features/Dev` writes a month of invented samples so the pages have numbers.

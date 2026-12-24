@@ -7,8 +7,8 @@ Thanks for helping. Bug reports, fixes, tests and documentation are all welcome.
 You need a Mac with Xcode 27. The app targets iOS 27, iPadOS 27, macOS 27 and visionOS 27. Xcode 27 brings the Swift 6 toolchain; the packages compile in Swift 6 language mode and the app target in Swift 5 mode.
 
 ```bash
-git clone https://github.com/soma-intelligence/karla-health.git
-cd karla-health
+git clone https://github.com/soma-intelligence/gaal-health.git
+cd gaal-health
 open App/Prism.xcodeproj
 ```
 
