@@ -22,7 +22,11 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   e il suo abbonamento. Perf scrive la domanda in `atlas_meta`, modulo `allenamenti`, chiave `perf_domande`; il server
   risponde in `perf_claude` attraverso il connettore di Life. `Core/Coach.swift` legge e scrive. Mai un proxy che
   espone l'abbonamento come API, mai porte aperte. In chat Claude può cambiare solo le sedute.
-- **Widget e avvisi**: `iOS/PerfWidget` legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
+- **Quello che dice in chat resta**: Claude chiude le risposte con righe nascoste (`BOTTONE`, `IMPEGNO`, `RICORDA`, `DIMENTICA`).
+  I bottoni si toccano sotto l'ultima risposta; gli impegni con la data valgono più del piano, anche per analisi e Ricalibra.
+  Dopo un cambio in chat le pagine si riscrivono e le proposte vecchie decadono. Le ultime conversazioni tornano anche dopo un riavvio.
+- **Le analisi si leggono in dieci secondi**: riquadri con i numeri, due o tre pezzi corti con titolo, una cosa da fare. Mai un testo unico lungo.
+- **Widget e avvisi**: `iOS/PerfWidget` (uno per misura, più La giornata, Riserva di energia e Claude) legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
   `Core/Avvisi.swift` manda solo avvisi locali.
 - **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
   misure e i consigli per seduta; `perf_piano` il risultato di Ricalibra; `perf_memoria` quello che l'utente vuole

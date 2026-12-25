@@ -38,6 +38,7 @@ struct VistaChiedi: View {
         var testo: String
         var errore = false
         var finita = true
+        var scelte: [String] = []
     }
 
     private var righe: [Riga] {
@@ -45,7 +46,7 @@ struct VistaChiedi: View {
         case .telefono:
             ai.messaggi.map { m in Riga(id: m.id.uuidString, mio: m.mio, testo: m.testo, errore: m.errore, finita: !(ai.scrive && m.id == ai.messaggi.last?.id)) }
         case .claude:
-            coach.scambi.flatMap { x in [Riga(id: x.id, mio: true, testo: x.domanda), Riga(id: x.id + "r", mio: false, testo: x.risposta, errore: x.errore, finita: x.fatto)] }
+            coach.scambi.flatMap { x in [Riga(id: x.id, mio: true, testo: x.domanda), Riga(id: x.id + "r", mio: false, testo: x.risposta, errore: x.errore, finita: x.fatto, scelte: x.scelte ?? [])] }
         }
     }
 
@@ -181,6 +182,8 @@ struct VistaChiedi: View {
                 } else {
                     Text(m.testo).font(.body).textSelection(.enabled).foregroundStyle(m.errore ? Color.secondary : .primary)
                 }
+                // Solo sotto l'ultima risposta: quelle di prima sono già state decise.
+                if m.finita, !m.scelte.isEmpty, m.id == righe.last?.id { scelte(m.scelte) }
                 if !m.testo.isEmpty, m.finita, Rete.s.connesso, chi == .telefono || m.errore {
                     Button("Apri in Claude", systemImage: "arrow.up.right") { Claude.apri(domanda(prima: m)) }.font(.footnote.weight(.medium)).buttonStyle(.glass)
                 }
@@ -188,6 +191,29 @@ struct VistaChiedi: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, 20)
         }
+    }
+
+    private func scelte(_ voci: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(voci, id: \.self) { v in
+                Button {
+                    tocco()
+                    chiedi(v)
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(v).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                        Spacer(minLength: 6)
+                        Image(systemName: "arrow.up").font(.caption.weight(.bold)).foregroundStyle(Color.corallo)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                    .scheda(20, viva: true)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 4)
+        .transition(.opacity)
     }
 
     private func domanda(prima m: Riga) -> String {

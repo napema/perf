@@ -400,6 +400,20 @@ struct Giornata: Codable, Hashable, Sendable {
         }
     }
 
+    /// Quanto si è caricata la riserva di energia da quando sei andato a letto, e quanto ne hai spesa.
+    var carica: FotoWidget.Carica? {
+        guard energia != nil, curvaEnergia.count > 1 else { return nil }
+        let v = curvaEnergia.map(\.valore)
+        var su = 0.0, giu = 0.0, ultima = v[0]
+        for (prima, dopo) in zip(v, v.dropFirst()) {
+            let d = dopo - prima
+            if d > 0 { su += d } else { giu -= d }
+            // Anche un pisolino ricarica: conta l'ultima volta che è salita davvero.
+            if d > 0.5 { ultima = dopo }
+        }
+        return FotoWidget.Carica(ultima: Int(ultima.rounded()), ricaricato: Int(su.rounded()), consumato: Int(giu.rounded()))
+    }
+
     /// L'ora a cui essere a letto: la sveglia abituale meno il sonno che
     /// serve, con un margine perché a letto non si dorme tutto il tempo.
     var aLettoEntro: Double? {

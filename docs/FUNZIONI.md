@@ -9,7 +9,7 @@ già stata provata sull'iPhone con i dati veri.
 | Obiettivo di sforzo | Whoop | C'è. Senza la notte si stima dal carico |
 | Monitor della salute con fascia abituale | Bevel, Whoop | C'è, per le misure che arrivano |
 | Stress: quadrante, durata, da fermo, nel sonno | Bevel | C'è |
-| Energia della giornata | Bevel | C'è, solo con la notte |
+| Energia della giornata, con ultima carica, ricaricato e speso | Bevel | C'è, solo con la notte |
 | Carico cardio con zona ottimale e giorni per stato | Bevel | C'è, stessa formula di Life |
 | Carico muscolare | Bevel | C'è come muscoli pronti, da Life |
 | Dettaglio allenamento: zone, recupero del battito, intertempi, grafici | Bevel | C'è, se l'orologio scrive quei dati in Salute |
@@ -24,7 +24,7 @@ già stata provata sull'iPhone con i dati veri.
 | Fonti dei dati e avviso se l'orologio si ferma | Nessuno | C'è |
 | Coach a parole | Tutti e due | Claude in ogni pagina, in ogni seduta e in Ricalibra, dal server di casa. Apple Intelligence solo se accesa |
 | Alimentazione | Bevel | Solo acqua e caffeina. I pasti restano di Life |
-| Widget: Home e schermata di blocco | Tutti e due | C'è |
+| Widget: Home e schermata di blocco | Tutti e due | Tredici: uno per misura, riserva di energia, giornata, Claude |
 | Avvisi: mattino, letto, orologio fermo, consigli | Tutti e due | Ci sono, locali: senza push possono tardare |
 | Battito dal vivo in allenamento | Whoop | Manca |
 

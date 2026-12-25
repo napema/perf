@@ -24,6 +24,8 @@ final class Coach {
         var fatto = false
         var errore = false
         var quando: Date
+        /// Le risposte pronte da toccare, quando c'è qualcosa da decidere.
+        var scelte: [String]?
     }
 
     /// Una cosa che Claude ha imparato parlando.
@@ -88,6 +90,7 @@ final class Coach {
             guard let i = scambi.firstIndex(where: { $0.id == x.id.t }), !scambi[i].fatto else { continue }
             scambi[i].risposta = x.testo.t
             scambi[i].errore = x.errore.vero
+            scambi[i].scelte = x.scelte.list.compactMap(\.str)
             scambi[i].fatto = x.fatto.vero
         }
         scadute()

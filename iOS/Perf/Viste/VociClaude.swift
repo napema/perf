@@ -123,28 +123,32 @@ struct StatoAnalisi: View {
     }
 }
 
+/// L'analisi da leggere a colpo d'occhio: i numeri in riquadri, poi pezzi corti con il loro titolo, poi che cosa fare.
 struct Approfondimento: View {
     let lettura: Letture.Lettura
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if !lettura.analisi.isEmpty {
-                Text(lettura.analisi).font(.subheadline).foregroundStyle(.primary.opacity(0.88)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 18) {
+            if !lettura.punti.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 8) {
+                    ForEach(lettura.punti, id: \.self) { riquadro($0) }
+                }
             }
-            ForEach(lettura.punti, id: \.self) { p in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Circle().fill(p.segno == "bene" ? Color.verde : p.segno == "attenzione" ? .arancio : .secondary).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(p.nome).font(.footnote.weight(.semibold))
-                        if !p.nota.isEmpty { Text(p.nota).font(.caption).foregroundStyle(.secondary) }
-                    }
-                    Spacer(minLength: 8)
-                    Text(p.valore).font(.subheadline.weight(.semibold)).fontDesign(.rounded).monospacedDigit().multilineTextAlignment(.trailing)
+            ForEach(lettura.parti, id: \.self) { p in
+                VStack(alignment: .leading, spacing: 4) {
+                    if !p.titolo.isEmpty { Text(p.titolo).font(.subheadline.weight(.semibold)) }
+                    Text(p.testo).font(.subheadline).foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 .accessibilityElement(children: .combine)
             }
             if !lettura.fare.isEmpty {
-                Label { Text(lettura.fare).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.right.circle.fill").foregroundStyle(Color.corallo) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Da fare", systemImage: "arrow.right.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(Color.corallo)
+                    Text(lettura.fare).font(.subheadline.weight(.medium)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.corallo.opacity(0.12), in: .rect(cornerRadius: 18, style: .continuous))
             }
             Button("Parlane con Claude", systemImage: "bubble.left.and.text.bubble.right") {
                 tocco()
@@ -152,7 +156,22 @@ struct Approfondimento: View {
             }
             .font(.footnote.weight(.semibold)).buttonStyle(.glass)
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
+    }
+
+    private func riquadro(_ p: Letture.Punto) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Circle().fill(p.segno == "bene" ? Color.verde : p.segno == "attenzione" ? .arancio : .secondary).frame(width: 6, height: 6)
+                Text(p.nome).font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            Text(p.valore).font(.title3.weight(.semibold)).fontDesign(.rounded).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            if !p.nota.isEmpty { Text(p.nota).font(.caption).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -215,8 +234,20 @@ struct ConsiglioSeduta: View {
         if let s = Letture.s.seduta(id) {
             Richiudibile("Consiglio di Claude", piccolo: true) {
                 Text(s.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                if !s.come.isEmpty { parte("Come farla", s.come) }
+                if !s.come.isEmpty { elenco("Come farla", s.come.split(separator: "\n").map(String.init)) }
                 if !s.salti.isEmpty { parte("Se la salti", s.salti) }
+            }
+        }
+    }
+
+    private func elenco(_ nome: String, _ righe: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(nome).font(.footnote.weight(.semibold))
+            ForEach(righe, id: \.self) { r in
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    if righe.count > 1 { Circle().fill(Color.corallo).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 } }
+                    Text(r).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }
             }
         }
     }
@@ -256,7 +287,7 @@ struct SchedaRicalibra: View {
     }
 
     private var fattoAlle: Date? {
-        guard let p = l.piano, p.errore == nil else { return nil }
+        guard let p = l.piano, p.errore == nil, p.superato == nil else { return nil }
         let q = p.applicato ?? p.quando
         return Date().timeIntervalSince(q) < 3600 ? q : nil
     }
@@ -312,7 +343,7 @@ struct VistaRicalibra: View {
                 if !Coach.s.collegato, !l.controlla {
                     Vetro { Label(Coach.s.maiVisto ? "Claude non è ancora collegato." : "Il server di Claude non dà segni di vita.", systemImage: "exclamationmark.circle").font(.subheadline) }
                 }
-                if l.controlla { lavora } else if let p = l.piano { esito(p) }
+                if l.controlla { lavora } else if let p = l.piano, p.superato == nil { esito(p) }
                 if !l.controlla { richiesta }
             }
             .navigationTitle("Ricalibra")
@@ -325,7 +356,7 @@ struct VistaRicalibra: View {
         }
         .onAppear {
             // Quello di poco fa vale ancora, se nel frattempo non è saltato altro.
-            let valido = l.daRicalibrare.isEmpty && l.piano.map { $0.errore == nil && Date().timeIntervalSince($0.quando) < 2 * 3600 } ?? false
+            let valido = l.daRicalibrare.isEmpty && l.piano.map { $0.errore == nil && $0.superato == nil && Date().timeIntervalSince($0.quando) < 2 * 3600 } ?? false
             if !valido, !l.controlla, Coach.s.collegato { Task { await l.controllaPiano() } }
             seleziona()
         }

@@ -9,12 +9,13 @@ assert.match(spiega(new Error('usage limit reached')),/limite/); assert.equal(ad
 
 import * as L from './letture.mjs';
 // Le pagine: solo quelle conosciute, testi ripuliti, segni validi.
-const pag={titolo:'Bene',breve:'Dormito bene — vai.',analisi:'a',fare:'b',punti:[{nome:'Sonno',valore:7.5,segno:'boh'},{nome:'',valore:'1'}]};
+const pag={titolo:'Bene',breve:'Dormito bene — vai.',sezioni:[{titolo:'Perché',testo:'Una frase. '.repeat(60)},{titolo:'x'},'boh'],fare:'b',punti:[{nome:'Sonno',valore:7.5,segno:'boh'},{nome:'',valore:'1'}]};
 const s=L.salute(L.estrai('```json\n'+JSON.stringify({pagine:{oggi:pag,altro:pag,sonno:{breve:''}},misure:{passi:'ok',peso_kg:3},domande:['a','b','c','d']})+'\n```'));
 assert.deepEqual(Object.keys(s.pagine),['oggi']); assert.equal(s.pagine.oggi.breve,'Dormito bene, vai.'); assert.deepEqual(s.pagine.oggi.punti,[{nome:'Sonno',valore:'7.5',nota:'',segno:'neutro'}]); assert.equal(s.domande.length,3);
+assert.equal(s.pagine.oggi.sezioni.length,1); assert.ok(s.pagine.oggi.sezioni[0].testo.length<=300&&s.pagine.oggi.sezioni[0].testo.endsWith('frase.'));
 assert.throws(()=>L.salute({pagine:{}})); assert.throws(()=>L.estrai('niente'));
-const al=L.allenamento({pagine:{fitness:pag},sedute:{a:{breve:'x',salti:'y'},z:{breve:'x'}},allenamenti:{'k':pag,'q':pag}},{sedute:[{id:'a'}],allenamenti:['k']});
-assert.deepEqual(Object.keys(al.sedute),['a']); assert.deepEqual(Object.keys(al.allenamenti),['k']);
+const al=L.allenamento({pagine:{fitness:pag},sedute:{a:{breve:'x',come:['piano','battito basso'],salti:'y'},z:{breve:'x'}},allenamenti:{'k':pag,'q':pag}},{sedute:[{id:'a'}],allenamenti:['k']});
+assert.deepEqual(Object.keys(al.sedute),['a']); assert.equal(al.sedute.a.come,'piano\nbattito basso'); assert.deepEqual(Object.keys(al.allenamenti),['k']);
 // Il piano: passa solo quello che si può applicare.
 const sed=[{id:'v',data:'2026-01-08',titolo:'Vecchia',stato:'saltata',ora:'18:00'},{id:'f',data:'2026-01-09',titolo:'Fatta',stato:'fatta'},{id:'n',data:'2026-01-12',titolo:'Nuova',stato:'da fare',ora:'10:30'}];
 const pp=(m)=>L.piano({sintesi:'ok',modifiche:m,saltate:[{id:'v',scelta:'recupera',testo:'t'},{id:'boh',testo:'t'}],oggi:{testo:'riposo',ora:'99:00'}},sed,g);
@@ -26,5 +27,7 @@ const H=3600_000, ora0=10*H, n={forte:'a',debole:'1',vita:'v'}, q=(prima,nuove,x
 assert.equal(q({},n),'salute,allenamento'); assert.equal(q({...n,quando:0},n),''); assert.equal(q({...n,quando:0},{...n,debole:'2'}),'salute'); assert.equal(q({...n,quando:0},{...n,vita:'w'}),'salute,allenamento');
 assert.equal(q({...n,quando:ora0-H},{...n,vita:'w'}),''); assert.equal(q({...n,quando:ora0-H},{...n,forte:'b'}),'salute,allenamento'); assert.equal(q({},n,{ora:3}),''); assert.equal(q({oggi:12},n),''); assert.equal(q({...n,oggi:12},n,{chiesta:true}),'salute,allenamento');
 // La memoria.
-assert.deepEqual(L.memoria('Va bene.\nRICORDA: corre al mattino\nDIMENTICA: r1'),{testo:'Va bene.',ricorda:['corre al mattino'],dimentica:['r1']}); assert.equal(L.memoria('Ti ricorda: niente').ricorda.length,0);
+assert.deepEqual(L.memoria('Va bene.\nRICORDA: corre al mattino\nDIMENTICA: r1'),{testo:'Va bene.',ricorda:['corre al mattino'],dimentica:['r1'],impegni:[],bottoni:[]}); assert.equal(L.memoria('Ti ricorda: niente').ricorda.length,0);
+const mm=L.memoria('Quale?\nBOTTONE: Sposta a lunedì\nBOTTONE: Lascia così\nBOTTONE: Lascia così\nIMPEGNO: 2026-01-11 gita alle 10\nIMPEGNO: domani gita');
+assert.equal(mm.testo,'Quale?'); assert.deepEqual(mm.bottoni,['Sposta a lunedì','Lascia così']); assert.deepEqual(mm.impegni,[{data:'2026-01-11',testo:'gita alle 10'}]); assert.equal(L.memoria('Quale?\nBOTTO').testo,'Quale?'); assert.equal(L.memoria('Va bene.\nOK').testo,'Va bene.\nOK');
 console.log('ok letture, piano e memoria');

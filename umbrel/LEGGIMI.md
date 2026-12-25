@@ -34,7 +34,7 @@ quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia
 | `IMPEGNO_ANALISI` | quanto ragiona su analisi e Ricalibra | `medium` |
 | `NTFY_URL` | avviso immediato con l'app ntfy, senza dati nel testo | niente |
 
-Per aggiornarlo: nello stack, Pull and redeploy.
+Per aggiornarlo: nello stack, Pull and redeploy. Conversazioni, impegni e ricordi stanno in Life: non si perdono.
 
 ## Quando qualcosa non va
 

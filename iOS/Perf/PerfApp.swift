@@ -42,6 +42,8 @@ final class Giro {
     var chiedi = false
     var diario = false
     var domanda: String?
+    /// Le pagine aperte sopra Oggi: ci arrivano i widget.
+    var percorso = NavigationPath()
 
     func apriChat(_ testo: String) {
         domanda = testo
@@ -66,7 +68,7 @@ struct Schede: View {
                 if nuova == .registra { giro.registra = true } else { giro.scheda = nuova }
             })
         TabView(selection: scelta) {
-            Tab("Oggi", image: "soma.pulse", value: Giro.Scheda.oggi) { NavigationStack { VistaOggi() } }
+            Tab("Oggi", image: "soma.pulse", value: Giro.Scheda.oggi) { NavigationStack(path: $giro.percorso) { VistaOggi() } }
             Tab("Fitness", systemImage: "figure.run", value: Giro.Scheda.fitness) { NavigationStack { VistaFitness() } }
             Tab("Biologia", image: "soma.longevity", value: Giro.Scheda.biologia) { NavigationStack { VistaBiologia() } }
             Tab("Registra", systemImage: "plus", value: Giro.Scheda.registra, role: .prominent) { Color.clear }
@@ -83,6 +85,11 @@ struct Schede: View {
             case "fitness": giro.scheda = .fitness
             case "diario": giro.diario = true
             case "biologia": giro.scheda = .biologia
+            case let h?:
+                giro.scheda = .oggi
+                var p = NavigationPath()
+                if let x = Punteggio(rawValue: h) { p.append(x) } else if let x = Metrica(rawValue: h) { p.append(x) }
+                giro.percorso = p
             default: giro.scheda = .oggi
             }
         }

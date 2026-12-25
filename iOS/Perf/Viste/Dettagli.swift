@@ -325,6 +325,16 @@ private struct DettaglioEnergia: View {
     let g: Giornata
 
     var body: some View {
+        if let c = g.carica {
+            let (da, a) = TintaRiserva.colori(g.energia)
+            Sezione(titolo: "Riserva", nota: "ultima carica al \(c.ultima)%") {
+                Vetro {
+                    BarraRiserva(quota: g.energia.map { Double($0) / 100 }, da: da, a: a, altezza: 44)
+                    PilloleRiserva(ricaricato: c.ricaricato, consumato: c.consumato)
+                    Text("Verde quanto hai ricaricato da quando sei andato a letto, rosso quanto hai speso.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
         if g.curvaEnergia.count > 1 {
             Sezione(titolo: "La giornata") { Vetro { GraficoLinea(punti: g.curvaEnergia, colore: .ambra, aOre: true) } }
         }

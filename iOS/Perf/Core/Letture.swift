@@ -17,12 +17,31 @@ final class Letture {
         var segno: String
     }
 
+    struct Parte: Codable, Hashable, Sendable {
+        var titolo: String
+        var testo: String
+    }
+
     struct Lettura: Codable, Hashable, Sendable {
         var titolo: String
         var breve: String
+        /// Come scriveva Claude prima delle sezioni: un testo solo.
         var analisi: String
         var fare: String
         var punti: [Punto]
+        var sezioni: [Parte]?
+
+        /// Pezzi corti da leggere uno alla volta. Un testo vecchio si divide ogni due frasi.
+        var parti: [Parte] {
+            if let sezioni, !sezioni.isEmpty { return sezioni }
+            var frasi: [String] = []
+            analisi.enumerateSubstrings(in: analisi.startIndex..., options: .bySentences) { f, _, _, _ in
+                if let f = f?.trimmingCharacters(in: .whitespacesAndNewlines), !f.isEmpty { frasi.append(f) }
+            }
+            return stride(from: 0, to: frasi.count, by: 2).map { i in
+                Parte(titolo: "", testo: frasi[i..<min(i + 2, frasi.count)].joined(separator: " "))
+            }
+        }
     }
 
     struct Giorno: Codable, Hashable, Sendable {
@@ -76,6 +95,8 @@ final class Letture {
         var modifiche: [Modifica]
         var errore: String?
         var applicato: Date?
+        /// Il piano è cambiato dopo, in chat: queste proposte non valgono più.
+        var superato: Date?
     }
 
     private struct Copia: Codable {
@@ -170,7 +191,8 @@ final class Letture {
     private static func lettura(_ j: J) -> Lettura? {
         guard let breve = j.breve.str, !breve.isEmpty else { return nil }
         return Lettura(titolo: j.titolo.t, breve: breve, analisi: j.analisi.t, fare: j.fare.t,
-                       punti: j.punti.list.map { Punto(nome: $0.nome.t, valore: $0.valore.t, nota: $0.nota.t, segno: $0.segno.t) })
+                       punti: j.punti.list.map { Punto(nome: $0.nome.t, valore: $0.valore.t, nota: $0.nota.t, segno: $0.segno.t) },
+                       sezioni: j.sezioni.list.map { Parte(titolo: $0.titolo.t, testo: $0.testo.t) })
     }
 
     private func letture(_ v: J) {
@@ -198,7 +220,7 @@ final class Letture {
                     Piano.Modifica(id: m.id.t, azione: m.azione.t, titolo: m.titolo.t, primaData: m.prima.data.t, primaOra: m.prima.ora.str, data: m.data.str, ora: m.ora.str,
                                    dopo: m.dopo.t, perche: m.perche.t, fatta: m.fatta.vero, errore: m.errore.str)
                 },
-                errore: v.errore.str, applicato: Self.data(v.applicato))
+                errore: v.errore.str, applicato: Self.data(v.applicato), superato: Self.data(v.superato))
         }
         if finito, let p = c.piano, p.errore == nil { gestite(p.saltate.map(\.id)) }
         if finito, chiestoPiano?.id == id {
