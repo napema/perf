@@ -100,11 +100,60 @@ private struct Attesa: View {
     }
 }
 
+/// Quello che Claude dice di oggi, scritto dal server di casa.
+private struct SchedaClaude: View {
+    let parola: Coach.Parola
+
+    var body: some View {
+        Vetro(spazio: 10) {
+            HStack {
+                Label(parola.titolo.isEmpty ? "Claude" : parola.titolo, systemImage: "sparkles").font(.subheadline.weight(.semibold)).foregroundStyle(Color.corallo)
+                Spacer()
+                Text("Claude, \(Formati.ora(parola.quando))").font(.caption).foregroundStyle(.secondary)
+            }
+            Text(parola.testo).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Button("Rispondi", systemImage: "arrowshape.turn.up.left") {
+                tocco()
+                Giro.s.chiedi = true
+            }
+            .font(.footnote.weight(.medium)).buttonStyle(.glass)
+        }
+    }
+}
+
+/// Si chiede una volta sola, e solo dopo che ci sono dei numeri da mandare.
+private struct InvitoAvvisi: View {
+    @Binding var chiesti: Bool
+
+    var body: some View {
+        Vetro(spazio: 10) {
+            Label("Vuoi gli avvisi?", systemImage: "bell.badge").font(.subheadline.weight(.semibold))
+            Text("Il recupero al mattino, l'ora di andare a letto, i consigli di Claude e quando l'orologio si ferma.").font(.footnote).foregroundStyle(.secondary)
+            HStack {
+                Button("Attiva") { scegli(true) }.buttonStyle(.glassProminent)
+                Button("No, grazie") { scegli(false) }.buttonStyle(.glass)
+            }
+            .font(.subheadline)
+        }
+    }
+
+    private func scegli(_ si: Bool) {
+        tocco()
+        Task {
+            _ = await Avvisi.accendi(si)
+            withAnimation { chiesti = true }
+        }
+    }
+}
+
 private struct Corpo: View {
     let g: Giornata
+    @State private var avvisiChiesti = Avvisi.chiesti
 
     var body: some View {
         Anelli(g: g)
+        if let p = Coach.s.parola(g.giorno) { SchedaClaude(parola: p) }
+        if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         HStack(spacing: 12) {
             NavigationLink(value: Punteggio.energia) { Mezza(p: .energia, v: g.energia, punti: g.curvaEnergia) }
             NavigationLink(value: Punteggio.stress) { Mezza(p: .stress, v: g.stress, punti: g.curvaStress) }

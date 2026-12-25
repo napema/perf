@@ -18,9 +18,12 @@ struct PerfApp: App {
             case .active:
                 Moduli.s.collega()
                 Moduli.s.visibile(true)
+                Coach.s.visibile(true)
                 Task { await Motore.s.apri() }
             case .background:
                 Moduli.s.visibile(false)
+                Coach.s.visibile(false)
+                Riquadro.aggiorna()
                 Motore.programma()
             default: break
             }
@@ -93,7 +96,7 @@ private struct BarraChiedi: View {
         } label: {
             HStack(spacing: 10) {
                 Image("soma.mark").font(.body.weight(.semibold)).foregroundStyle(Color.corallo)
-                Text("Chiedi qualcosa ai tuoi dati").font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(Coach.s.collegato ? "Chiedi a Claude" : "Chiedi qualcosa ai tuoi dati").font(.subheadline.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(.secondary)
             }

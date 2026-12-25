@@ -22,14 +22,14 @@ già stata provata sull'iPhone con i dati veri.
 | VO2 max | Tutti e due | Garmin non lo passa a Salute: stimato dalle corse, e lo dice |
 | Tutte le misure con ricerca | Bevel | C'è |
 | Fonti dei dati e avviso se l'orologio si ferma | Nessuno | C'è |
-| Coach a parole | Tutti e due | Apple Intelligence nell'app, Claude dalla chat |
+| Coach a parole | Tutti e due | Claude nell'app dal server di casa, Apple Intelligence sul telefono |
 | Alimentazione | Bevel | Solo acqua e caffeina. I pasti restano di Life |
-| Widget e avvisi | Tutti e due | Mancano |
+| Widget: Home e schermata di blocco | Tutti e due | C'è |
+| Avvisi: mattino, letto, orologio fermo, consigli | Tutti e due | Ci sono, locali: senza push possono tardare |
 | Battito dal vivo in allenamento | Whoop | Manca |
 
 ## Che cosa viene dopo
 
 1. La seduta del giorno che si adatta al recupero.
-2. Widget e avvisi.
-3. Fitbit Air con la Google Health API: HRV, respiro, temperatura e fasi del sonno, che Salute non riceve.
-4. I punteggi calcolati sul server.
+2. Fitbit Air con la Google Health API: HRV, respiro, temperatura e fasi del sonno, che Salute non riceve.
+3. I punteggi calcolati sul server.

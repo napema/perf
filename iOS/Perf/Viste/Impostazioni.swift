@@ -52,6 +52,8 @@ struct VistaImpostazioni: View {
                     Text("Serve perché Claude legga i tuoi dati dalla chat e per vedere qui impegni e allenamenti.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            SezioneAvvisi()
+            SezioneCoach()
             Section("Apple Intelligence") {
                 Text(Intelligenza.s.ostacolo ?? "Pronta. Risponde sul telefono, gratis e senza rete.").font(.subheadline)
             }
@@ -106,6 +108,49 @@ struct VistaImpostazioni: View {
         Preferenze.fcMassima = Double(fc)
         Preferenze.eta = Double(eta)
         if prima != (Preferenze.fcMassima, Preferenze.eta) { Task { await Motore.s.aggiorna(subito: true) } }
+    }
+}
+
+private struct SezioneAvvisi: View {
+    @State private var accesi = Avvisi.accesi
+    @State private var singoli = Dictionary(uniqueKeysWithValues: Avvisi.Tipo.allCases.map { ($0, UserDefaults.standard.object(forKey: "perf.avvisi.\($0.rawValue)") as? Bool ?? true) })
+    @State private var negati = false
+
+    var body: some View {
+        Section {
+            Toggle("Avvisi", isOn: Binding(get: { accesi }, set: { si in
+                accesi = si
+                Task {
+                    let ok = await Avvisi.accendi(si)
+                    negati = si && !ok
+                    accesi = Avvisi.accesi
+                }
+            }))
+            if accesi {
+                ForEach(Avvisi.Tipo.allCases) { t in
+                    Toggle(t.nome, isOn: Binding(get: { singoli[t] ?? true }, set: { singoli[t] = $0; Avvisi.imposta(t, $0) }))
+                }
+            }
+            if negati, let u = URL(string: UIApplication.openNotificationSettingsURLString) {
+                Link("Attivali nelle Impostazioni di iPhone", destination: u)
+            }
+        } header: { Text("Avvisi") } footer: {
+            Text("Recupero e consigli arrivano quando iOS sveglia Perf, quindi possono tardare. L'ora di andare a letto è puntuale.")
+        }
+    }
+}
+
+private struct SezioneCoach: View {
+    private var c: Coach { .s }
+
+    var body: some View {
+        Section {
+            LabeledContent("Server di casa", value: c.collegato ? "Acceso" : c.maiVisto ? "Da installare" : "Spento")
+            if let v = c.vivo { LabeledContent("Ultimo segnale", value: "\(Formati.giorno(v)) \(Formati.ora(v))") }
+            Button("Controlla adesso", systemImage: "arrow.clockwise") { Task { await c.leggi() } }
+        } header: { Text("Claude nell'app") } footer: {
+            Text("Claude gira sul tuo server con il tuo abbonamento. Le istruzioni per installarlo sono nella cartella umbrel del codice.")
+        }
     }
 }
 

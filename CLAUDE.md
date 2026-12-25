@@ -17,7 +17,13 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - `Core/Motore.swift` legge Salute, calcola e tiene tutto; `Core/Invio.swift` manda a Life.
 - **Claude dalla chat**: Perf scrive le righe `perf` e `perf_diario` nella tabella `riepiloghi` di Life, con
   il login dell'utente. Il connettore MCP di Life le restituisce con lo strumento `moduli`. Nessuna modifica al server.
-- **Dentro l'app**: Apple Intelligence (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
+- **Claude dentro l'app**: `umbrel/coach.mjs` gira sul server di casa dell'utente (Umbrel) con Claude Code originale
+  e il suo abbonamento. Perf scrive la domanda in `atlas_meta`, modulo `allenamenti`, chiave `perf_domande`; il server
+  risponde in `perf_claude` attraverso il connettore di Life. `Core/Coach.swift` legge e scrive. Mai un proxy che
+  espone l'abbonamento come API, mai porte aperte. In chat Claude può cambiare solo le sedute.
+- **Widget e avvisi**: `iOS/PerfWidget` legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
+  `Core/Avvisi.swift` manda solo avvisi locali.
+- **Apple Intelligence**, la riserva senza rete (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
   che leggono i dati veri.
 - Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
 - **Fitness: le pagine sono di Perf, dati, player e fogli sono di Life**, non copie:
@@ -106,5 +112,5 @@ L'IPA non è firmato. Lo firma e installa la versione modificata di iloader, con
 - iloader aggiunge il team all'id e chiama così anche l'App Group. Il gruppo quindi si ricava
   (`SnapshotStore.appGroup`), non si scrive a mano.
 - La firma dura 7 giorni; con Apple ID gratuito ci stanno 3 app installate e 10 App ID nuovi a
-  settimana (Perf ne usa 1: il widget non c'è ancora).
+  settimana (Perf ne usa 2, con il widget).
 - Niente notifiche push da server, niente Sign in with Apple.

@@ -149,6 +149,9 @@ final class Motore {
         }
         await LifeDati.s.aggiorna()
         await Invio.s.manda()
+        await Coach.s.leggi()
+        await Avvisi.aggiorna()
+        Riquadro.aggiorna()
         riempi()
     }
 

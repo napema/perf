@@ -17,7 +17,43 @@ struct VistaChiedi: View {
     @Environment(\.dismiss) private var chiudi
     @State private var testo = ""
     @FocusState private var attivo: Bool
+    @AppStorage("perf.chi") private var scelta = ""
     private var ai: Intelligenza { .s }
+    private var coach: Coach { .s }
+
+    /// Chi risponde: Claude dal server di casa, o il modello sul telefono.
+    private enum Chi: String { case claude, telefono }
+    private var chi: Chi { Chi(rawValue: scelta) ?? (coach.maiVisto ? .telefono : .claude) }
+
+    private struct Riga: Identifiable, Equatable {
+        var id: String
+        var mio: Bool
+        var testo: String
+        var errore = false
+        var finita = true
+    }
+
+    private var righe: [Riga] {
+        switch chi {
+        case .telefono:
+            ai.messaggi.map { m in Riga(id: m.id.uuidString, mio: m.mio, testo: m.testo, errore: m.errore, finita: !(ai.scrive && m.id == ai.messaggi.last?.id)) }
+        case .claude:
+            coach.scambi.flatMap { x in [Riga(id: x.id, mio: true, testo: x.domanda), Riga(id: x.id + "r", mio: false, testo: x.risposta, errore: x.errore, finita: x.fatto)] }
+        }
+    }
+
+    private var scrive: Bool { chi == .claude ? coach.scrive : ai.scrive }
+
+    private func chiedi(_ t: String) { if chi == .claude { coach.chiedi(t) } else { ai.chiedi(t) } }
+    private func ferma() { if chi == .claude { coach.ferma() } else { ai.ferma() } }
+    private func ricomincia() { if chi == .claude { coach.ricomincia() } else { ai.ricomincia() } }
+
+    private var sottotitolo: String {
+        switch chi {
+        case .claude: coach.collegato ? "Claude, dal server di casa" : coach.maiVisto ? "Claude, da installare" : "Claude, server spento"
+        case .telefono: ai.ostacolo == nil ? "Apple Intelligence, sul telefono" : "Apple Intelligence non pronta"
+        }
+    }
 
     private var idee: [String] {
         switch Motore.s.oggi?.livello {
@@ -33,38 +69,52 @@ struct VistaChiedi: View {
             ScrollViewReader { lettore in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        if ai.messaggi.isEmpty { inizio }
-                        ForEach(ai.messaggi) { m in bolla(m).id(m.id) }
+                        Picker("Chi risponde", selection: Binding(get: { chi }, set: { scelta = $0.rawValue })) {
+                            Text("Claude").tag(Chi.claude)
+                            Text("Sul telefono").tag(Chi.telefono)
+                        }
+                        .pickerStyle(.segmented)
+                        if righe.isEmpty { inizio }
+                        ForEach(righe) { m in bolla(m).id(m.id) }
                     }
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .onChange(of: ai.messaggi.last?.testo) { _, _ in
-                    if let id = ai.messaggi.last?.id { withAnimation { lettore.scrollTo(id, anchor: .bottom) } }
+                .onChange(of: righe.last) { _, _ in
+                    if let id = righe.last?.id { withAnimation { lettore.scrollTo(id, anchor: .bottom) } }
                 }
             }
             .background { SfondoVivo(colori: [.corallo, .lilla, .azzurro]) }
             .safeAreaInset(edge: .bottom) { campo }
             .navigationTitle("Chiedi")
-            .navigationSubtitle(ai.ostacolo == nil ? "Apple Intelligence, sul telefono" : "Apple Intelligence non pronta")
+            .navigationSubtitle(sottotitolo)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { chiudi() } }
-                if !ai.messaggi.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Nuova conversazione", systemImage: "square.and.pencil") { ai.ricomincia() } }
+                if !righe.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Nuova conversazione", systemImage: "square.and.pencil") { ricomincia() } }
                 }
             }
         }
         .onAppear {
             if let d = Giro.s.domanda {
                 Giro.s.domanda = nil
-                ai.chiedi(d)
+                chiedi(d)
             }
         }
     }
 
     @ViewBuilder private var inizio: some View {
-        if let o = ai.ostacolo {
+        if chi == .claude {
+            if !Rete.s.connesso {
+                Vetro { Label("Prima collega Life dal profilo: è da lì che passano domande e risposte.", systemImage: "link").font(.subheadline) }
+            } else if !coach.collegato {
+                Vetro {
+                    Label(coach.maiVisto ? "Il server di Claude non è ancora installato." : "Il server di Claude non dà segni di vita.", systemImage: "exclamationmark.circle").font(.subheadline)
+                    Text("Intanto puoi usare il modello sul telefono, o aprire l'app Claude.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        } else if let o = ai.ostacolo {
             Vetro {
                 Label(o, systemImage: "exclamationmark.circle").font(.subheadline)
                 Text("Intanto puoi chiedere a Claude, che legge gli stessi dati.").font(.footnote).foregroundStyle(.secondary)
@@ -74,7 +124,7 @@ struct VistaChiedi: View {
         ForEach(idee, id: \.self) { i in
             Button {
                 tocco()
-                ai.chiedi(i)
+                chiedi(i)
             } label: {
                 HStack {
                     Text(i).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
@@ -104,7 +154,7 @@ struct VistaChiedi: View {
         .disabled(!Rete.s.connesso)
     }
 
-    @ViewBuilder private func bolla(_ m: Intelligenza.Messaggio) -> some View {
+    @ViewBuilder private func bolla(_ m: Riga) -> some View {
         if m.mio {
             Text(m.testo).font(.body)
                 .padding(.horizontal, 16).padding(.vertical, 11)
@@ -113,11 +163,16 @@ struct VistaChiedi: View {
                 .padding(.leading, 40)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                if m.testo.isEmpty { ProgressView() } else {
+                if m.testo.isEmpty {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        if chi == .claude { Text("Claude guarda i tuoi dati").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                } else {
                     Text(m.testo).font(.body).textSelection(.enabled).foregroundStyle(m.errore ? Color.secondary : .primary)
                 }
-                if !m.testo.isEmpty, !ai.scrive || m.id != ai.messaggi.last?.id, Rete.s.connesso {
-                    Button("Chiedilo a Claude", systemImage: "arrow.up.right") { Claude.apri(domanda(prima: m)) }.font(.footnote.weight(.medium)).buttonStyle(.glass)
+                if !m.testo.isEmpty, m.finita, Rete.s.connesso, chi == .telefono || m.errore {
+                    Button("Apri in Claude", systemImage: "arrow.up.right") { Claude.apri(domanda(prima: m)) }.font(.footnote.weight(.medium)).buttonStyle(.glass)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,25 +180,25 @@ struct VistaChiedi: View {
         }
     }
 
-    private func domanda(prima m: Intelligenza.Messaggio) -> String {
-        guard let i = ai.messaggi.firstIndex(of: m) else { return "" }
-        return ai.messaggi[..<i].last { $0.mio }?.testo ?? ""
+    private func domanda(prima m: Riga) -> String {
+        guard let i = righe.firstIndex(of: m) else { return "" }
+        return righe[..<i].last { $0.mio }?.testo ?? ""
     }
 
     private var campo: some View {
         HStack(spacing: 10) {
-            TextField("Chiedi ai tuoi dati", text: $testo, axis: .vertical)
+            TextField(chi == .claude ? "Scrivi a Claude" : "Chiedi ai tuoi dati", text: $testo, axis: .vertical)
                 .lineLimit(1...4).focused($attivo).submitLabel(.send)
                 .onSubmit(manda)
             Button {
-                if ai.scrive { ai.ferma() } else { manda() }
+                if scrive { ferma() } else { manda() }
             } label: {
-                Image(systemName: ai.scrive ? "stop.fill" : "arrow.up").font(.body.weight(.bold)).foregroundStyle(.white)
+                Image(systemName: scrive ? "stop.fill" : "arrow.up").font(.body.weight(.bold)).foregroundStyle(.white)
                     .frame(width: 34, height: 34).background(Color.corallo, in: .circle)
             }
             .buttonStyle(.plain)
-            .disabled(!ai.scrive && testo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityLabel(ai.scrive ? "Ferma" : "Manda")
+            .disabled(!scrive && testo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel(scrive ? "Ferma" : "Manda")
         }
         .padding(.leading, 18).padding(.trailing, 7).padding(.vertical, 7)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
@@ -151,9 +206,10 @@ struct VistaChiedi: View {
     }
 
     private func manda() {
+        guard !scrive else { return }
         let t = testo
         testo = ""
         tocco()
-        ai.chiedi(t)
+        chiedi(t)
     }
 }

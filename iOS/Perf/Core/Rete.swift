@@ -96,6 +96,7 @@ final class Rete {
         sessione = nil
         Self.scriviPortachiavi(nil)
         Moduli.s.uscito()
+        Coach.s.uscito()
     }
 
     private func auth(_ percorso: String, corpo: J) async throws -> J {

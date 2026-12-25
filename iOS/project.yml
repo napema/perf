@@ -55,6 +55,7 @@ targets:
       - path: Perf
         excludes:
           - Info.plist
+      - path: Comune
       - path: Life/Life/Risorse/logica.js
         buildPhase: resources
       - path: Life/Life/Risorse/esercizi.json
@@ -62,6 +63,8 @@ targets:
     dependencies:
       - target: HealthScoring
       - target: LifeModuli
+      - target: PerfWidget
+        embed: true
     info:
       path: Perf/Info.plist
       properties:
@@ -94,6 +97,28 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  PerfWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PerfWidget
+        excludes:
+          - Info.plist
+      - path: Comune
+    info:
+      path: PerfWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Perf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        # Una parte sola dopo l'id dell'app: è così che il widget trova il gruppo in comune.
+        PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf.widget
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: ""
 schemes:
   Perf:
     build:

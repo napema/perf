@@ -1,0 +1,18 @@
+# Il coach di Perf, da mettere in Portainer sull'Umbrel. Le istruzioni sono in LEGGIMI.md.
+# I due segreti si scrivono in Portainer, mai qui.
+services:
+  coach:
+    build: .
+    restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    environment:
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN}
+      LIFE_MCP_URL: ${LIFE_MCP_URL}
+      MODELLO: ${MODELLO:-sonnet}
+      IMPEGNO: ${IMPEGNO:-low}
+      NTFY_URL: ${NTFY_URL:-}
+    volumes:
+      - dati:/dati
+volumes:
+  dati:

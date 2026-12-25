@@ -35,14 +35,21 @@ workflows:
           cp -R build/Build/Products/Release-iphoneos/Perf.app Payload/
           # Senza questi due Allenamenti e Mobilità restano vuoti
           test -s $APP/logica.js && test -s $APP/esercizi.json
+          codesign --force --sign - $APP/PlugIns/PerfWidget.appex
           codesign --force --sign - --entitlements iOS/Perf/Perf.entitlements $APP
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/PlugIns/PerfWidget.appex/Info.plist)" = it.life.app.perf.widget
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/Info.plist)" = it.life.app.perf
           codesign -d --entitlements - --xml $APP 2>/dev/null | plutil -convert xml1 -o - - > permessi.txt
           grep -q com.apple.developer.healthkit permessi.txt
           zip -qry Perf.ipa Payload
-          ls -lh Perf.ipa
+          # La riserva, se l'Apple ID gratuito non ha più App ID liberi per il widget
+          rm -rf $APP/PlugIns
+          codesign --force --sign - --entitlements iOS/Perf/Perf.entitlements $APP
+          zip -qry Perf-senza-widget.ipa Payload
+          ls -lh Perf.ipa Perf-senza-widget.ipa
     artifacts:
       - Perf.ipa
+      - Perf-senza-widget.ipa
       - build.log
   # La vecchia app, il fork di Gaal in App/. Resta come riferimento.
   foto:
