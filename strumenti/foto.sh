@@ -36,17 +36,69 @@ echo "Compilato in $((SECONDS - INIZIO)) s"
 python3 strumenti/mancanti.py > mancanti.txt || true
 wait $A $B || true
 
-prova() {
-  local nome=$1 sim=$2; shift 2
-  xcodebuild test-without-building "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$sim" \
-    -parallel-testing-enabled NO -resultBundlePath "build-prove/$nome.xcresult" "$@" > "prove-$nome.log" 2>&1
+APP=build-prove/Build/Products/Debug-iphonesimulator/Prism.app
+ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+mkdir -p /tmp/perf-foto
+
+# Apre l'app su una pagina, la scatta, e segnala se è caduta. I test di
+# interfaccia di Apple aspettano la fine delle animazioni, e qui non finiscono.
+scatta() {
+  local sim=$1 nome=$2; shift 2
+  xcrun simctl launch --terminate-running-process "$sim" "$ID" "$@" \
+    -checkin.quiet YES -AppleLanguages "(it)" -AppleLocale it_IT > /dev/null || echo "NON PARTE $nome"
+  sleep 5
+  xcrun simctl io "$sim" screenshot "/tmp/perf-foto/$nome.png" > /dev/null 2>&1 || echo "SENZA FOTO $nome"
+  xcrun simctl spawn "$sim" launchctl list | grep -q "$ID" || echo "CADUTA $nome"
 }
+
+# Ogni pagina: nome, quante schermate in giù, argomenti.
+PAGINE="oggi 4 -app.tab pulse
+tendenze 2 -app.tab pulse -pulse.section trends
+scopri 1 -app.tab pulse -pulse.section explore
+sonno 3 -app.tab pulse -pulse.score sleep
+recupero 2 -app.tab pulse -pulse.score recovery
+sforzo 2 -app.tab pulse -pulse.score strain
+stress 1 -app.tab pulse -pulse.score stress
+energia 1 -app.tab pulse -pulse.score energy
+corpo 3 -app.tab longevity
+mente 1 -app.tab longevity -longevity.section mind
+ambiente 1 -app.tab longevity -longevity.section environment
+diario 1 -app.tab track
+rituali 1 -app.tab track -track.section rituals
+claude 0 -app.tab ask"
+
+giro() {
+  local sim=$1 tipo=$2 filtro=$3; shift 3
+  echo "$PAGINE" | grep -E "$filtro" | while read -r nome giu argomenti; do
+    for ((passo = 0; passo <= giu; passo++)); do
+      # shellcheck disable=SC2086
+      scatta "$sim" "$tipo-$nome-$passo" "$@" $argomenti -onboarding.completed YES -foto.scroll $((passo * 650)) < /dev/null
+    done
+  done
+}
+
 INIZIO=$SECONDS
 STATO=0
-prova uno "$SIM" -only-testing:PrismUITests/FotoUITests/testFotoPiene & A=$!
-prova due "$SIM2" -only-testing:PrismTests -only-testing:PrismUITests/FotoUITests/testFotoVuote \
-  -only-testing:PrismUITests/FotoUITests/testFotoScure -only-testing:PrismUITests/FotoUITests/testFotoPrimoAvvio & B=$!
+(
+  xcodebuild test-without-building "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" \
+    -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
+    -only-testing:PrismTests > prove-app.log 2>&1
+) & A=$!
+(
+  xcrun simctl install "$SIM2" "$APP"
+  giro "$SIM2" pieno '.' -health.fixture YES
+  giro "$SIM2" vuoto '^(oggi|sonno|corpo|diario|claude) ' -health.empty YES
+  xcrun simctl ui "$SIM2" appearance dark
+  giro "$SIM2" scuro '^(oggi|corpo) ' -health.fixture YES
+  xcrun simctl ui "$SIM2" appearance light
+  n=0
+  for passo in focus about connect ready; do
+    scatta "$SIM2" "avvio-$n-$passo" -health.empty YES -onboarding.completed NO -onboarding.step $passo
+    n=$((n + 1))
+  done
+) & B=$!
 wait $A || STATO=$?
+echo "Test finiti dopo $((SECONDS - INIZIO)) s"
 wait $B || STATO=$?
 echo "Provato in $((SECONDS - INIZIO)) s"
 wait $P || { STATO=1; echo "PUNTEGGI FALLITI"; }

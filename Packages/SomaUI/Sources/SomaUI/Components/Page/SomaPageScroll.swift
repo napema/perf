@@ -61,8 +61,33 @@ public struct SomaPageScroll<Content: View>: View {
         .onChange(of: isCurrent) { _, current in
             if current { fadeSink?.receive(last.reading) }
         }
+#if DEBUG
+        .modifier(SomaScreenshotScroll())
+#endif
     }
 }
+
+#if DEBUG
+/// `-foto.scroll 700` opens every page scrolled that many points down, for
+/// screenshots taken from the command line. Debug builds only.
+private struct SomaScreenshotScroll: ViewModifier {
+    @State private var position = ScrollPosition()
+    private let offset = UserDefaults.standard.double(forKey: "foto.scroll")
+
+    func body(content: Content) -> some View {
+        if offset > 0 {
+            content
+                .scrollPosition($position)
+                .task {
+                    try? await Task.sleep(for: .seconds(2))
+                    position.scrollTo(y: offset)
+                }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// The last reading of a page's scroll, held in a box so keeping it does not
 /// redraw the page on every frame of a scroll.
