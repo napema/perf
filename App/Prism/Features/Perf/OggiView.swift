@@ -28,7 +28,11 @@ struct OggiView: View {
                     .padding(.bottom, metrics.spaceS)
                 OggiAnelli(giornata: giornata)
                     .padding(.bottom, metrics.spaceS)
-                if health.status != .ready { HealthStatusCard() }
+                if health.status != .ready {
+                    HealthStatusCard()
+                } else if health.hasReadScores, health.scores?.nightsRecorded ?? 0 == 0 {
+                    OggiCollega()
+                }
                 TileLink(value: ScoreRoute.strain) { OggiSforzo(giornata: giornata) }
                 HStack(spacing: metrics.cardSpacing) {
                     TileLink(value: ScoreRoute.energy) {
@@ -473,6 +477,47 @@ private struct OggiSettimana: View {
                 .foregroundStyle(theme.colors.inkSecondary.color)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Finché Salute non ha una notte: come far arrivare i dati del Fitbit Air.
+/// Google Health li scrive in Apple Salute da sé, una volta collegato.
+private struct OggiCollega: View {
+    @Environment(\.somaTheme) private var theme
+    @Environment(\.openURL) private var openURL
+
+    private let passi = [
+        "Apri Google Health e tocca Connessioni in alto a sinistra.",
+        "Entra in App e servizi e scegli Apple Health.",
+        "Accetta e attiva tutte le categorie.",
+    ]
+
+    var body: some View {
+        SomaCard {
+            VStack(alignment: .leading, spacing: theme.metrics.spaceM) {
+                OggiTitolo(titolo: "Collega il Fitbit Air")
+                Text("Si fa una volta sola, poi i dati arrivano da soli.")
+                    .somaFont(theme.typography.body)
+                    .foregroundStyle(theme.colors.inkSecondary.color)
+                ForEach(passi.indices, id: \.self) { indice in
+                    HStack(alignment: .firstTextBaseline, spacing: theme.metrics.spaceM) {
+                        Text("\(indice + 1)")
+                            .somaFont(theme.typography.rowValue)
+                            .foregroundStyle(theme.colors.inkSecondary.color)
+                        Text(passi[indice])
+                            .somaFont(theme.typography.body)
+                            .foregroundStyle(theme.colors.inkPrimary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Button("Apri Salute") {
+                    if let url = URL(string: "x-apple-health://") { openURL(url) }
+                }
+                .somaFont(theme.typography.body)
+                .foregroundStyle(theme.colors.accent.color)
+                .frame(minHeight: theme.metrics.minimumTapTarget)
+            }
+        }
     }
 }
 
