@@ -56,13 +56,26 @@ final class Moduli {
         if let f = PonteLife.foto(corsoOggi: Motore.s.corsa(Date()) != nil), f != foto { foto = f }
         let s = PonteLife.settimana(0)
         if s != settimana { settimana = s }
-        let da = Formati.iso(Date().addingTimeInterval(-7 * 86_400)), a = Formati.iso(Date())
-        let perse = [PonteLife.settimana(-1), s].compactMap { $0 }.flatMap(\.giorni).flatMap(\.sedute).filter { x in
-            // Una corsa arrivata da Salute conta anche se Life non l'ha ancora vista.
-            x.stato == .saltata && x.data >= da && x.data <= a && !(x.haCorsa && !x.haPalestra && Formati.daISO(x.data).flatMap { Motore.s.corsa($0) } != nil)
-        }.sorted { $0.data > $1.data }
+        let perse = Self.perse([PonteLife.settimana(-1), s])
         if perse != saltate { saltate = perse }
         versione += 1
+    }
+
+    private static func perse(_ settimane: [PonteLife.Settimana?]) -> [PonteLife.Seduta] {
+        let da: String = Formati.iso(Date().addingTimeInterval(-7 * 86_400))
+        let a: String = Formati.iso(Date())
+        var trovate: [PonteLife.Seduta] = []
+        for settimana in settimane {
+            guard let settimana else { continue }
+            for giorno in settimana.giorni {
+                for x in giorno.sedute where x.stato == .saltata && x.data >= da && x.data <= a {
+                    // Una corsa arrivata da Salute conta anche se Life non l'ha ancora vista.
+                    if x.haCorsa, !x.haPalestra, let d = Formati.daISO(x.data), Motore.s.corsa(d) != nil { continue }
+                    trovate.append(x)
+                }
+            }
+        }
+        return trovate.sorted { $0.data > $1.data }
     }
 
     func giri(_ a: Allenamento) -> [PonteLife.Giro] {
