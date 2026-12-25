@@ -14,10 +14,10 @@ xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --bat
 STATO=0
 xcodebuild test -project App/Prism.xcodeproj -scheme Prism -configuration Debug \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build-prove \
-  -only-testing:PrismUITests/FotoUITests -parallel-testing-enabled NO \
+  -only-testing:PrismUITests/FotoUITests -only-testing:PrismTests -parallel-testing-enabled NO \
   CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
   > foto.log 2>&1 || STATO=$?
-grep -E "error:|Test Case.*(passed|failed)|TEST (SUCCEEDED|FAILED)|crashed" foto.log | sort -u | head -60 || true
+grep -E "error:|✘|Test run with|Test Case.*(passed|failed)|TEST (SUCCEEDED|FAILED)|crashed" foto.log | sort -u | head -60 || true
 for f in /tmp/perf-foto/*.png; do sips -Z 1100 -s format jpeg -s formatOptions 75 "$f" --out "foto/$(basename "${f%.png}").jpg" > /dev/null; done
 swift strumenti/fogli.swift foto || echo "Fogli non riusciti"
 ls foto | wc -l
