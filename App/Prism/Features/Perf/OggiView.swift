@@ -33,7 +33,7 @@ struct OggiView: View {
                 } else if health.hasReadScores, health.scores?.nightsRecorded ?? 0 == 0 {
                     OggiCollega()
                 }
-                TileLink(value: ScoreRoute.strain) { OggiSforzo(giornata: giornata) }
+                scheda(.strain) { OggiSforzo(giornata: giornata) }
                 HStack(spacing: metrics.cardSpacing) {
                     TileLink(value: ScoreRoute.energy) {
                         OggiRiquadro(titolo: "Energia", valore: giornata.energia, nota: Self.energia(giornata.energia),
@@ -45,8 +45,8 @@ struct OggiView: View {
                     }
                 }
                 TileLink(value: ScoreRoute.lastNight) { OggiParametri(giornata: giornata) }
-                TileLink(value: ScoreRoute.sleep) { OggiStasera(giornata: giornata) }
-                TileLink(value: ScoreRoute.recovery) { OggiSettimana(giornata: giornata) }
+                scheda(.sleep) { OggiStasera(giornata: giornata) }
+                scheda(.recovery) { OggiSettimana(giornata: giornata) }
                 OggiClaude(domande: ContestoClaude.domande(giornata)) { domanda in
                     ClaudeComando.shared.domandaInAttesa = domanda
                     router.selection = "ask"
@@ -60,6 +60,13 @@ struct OggiView: View {
         .background(theme.colors.canvas.color.ignoresSafeArea())
         .task { await health.loadToday() }
         .scoreInputs(Self.parti, into: $inputs)
+    }
+
+    /// Una scheda che apre la pagina di un anello: lo zoom parte solo
+    /// dall'anello, perché due origini con lo stesso nome si disturbano.
+    private func scheda(_ route: ScoreRoute, @ViewBuilder _ contenuto: () -> some View) -> some View {
+        NavigationLink(value: route) { contenuto().contentShape(.rect) }
+            .buttonStyle(.somaGlassPress)
     }
 
     private static func energia(_ valore: Int?) -> String {
