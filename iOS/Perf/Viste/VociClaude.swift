@@ -3,6 +3,40 @@ import SwiftUI
 
 // Le parole di Claude dentro le pagine. Apple Intelligence compare solo se accesa dalle impostazioni.
 
+/// Una riga che si apre: chiusa occupa poco, aperta mostra tutto.
+struct Richiudibile<Contenuto: View>: View {
+    let titolo: String
+    var piccolo = false
+    @ViewBuilder var contenuto: () -> Contenuto
+    @State private var aperta = false
+
+    init(_ titolo: String, piccolo: Bool = false, @ViewBuilder contenuto: @escaping () -> Contenuto) {
+        self.titolo = titolo
+        self.piccolo = piccolo
+        self.contenuto = contenuto
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                tocco()
+                withAnimation(.snappy) { aperta.toggle() }
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Color.corallo)
+                    Text(titolo).font(piccolo ? .footnote.weight(.medium) : .subheadline.weight(.semibold)).foregroundStyle(piccolo ? .secondary : .primary).multilineTextAlignment(.leading)
+                    Spacer(minLength: 6)
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(aperta ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(aperta ? "Aperto" : "Chiuso")
+            if aperta { contenuto() }
+        }
+    }
+}
+
 /// Il pezzo corto, da mettere dentro una scheda: la conclusione, e sotto l'analisi intera.
 struct TestoClaude: View {
     let pagina: Intelligenza.Pagina
@@ -33,11 +67,17 @@ struct TestoClaude: View {
                 }
                 Spacer(minLength: 0)
                 if l != nil {
-                    Button(aperta ? "Chiudi" : "Approfondisci", systemImage: aperta ? "chevron.up" : "chevron.down") {
+                    Button {
                         tocco()
                         withAnimation(.snappy) { aperta.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(aperta ? "Chiudi" : "Approfondisci")
+                            Image(systemName: "chevron.down").rotationEffect(.degrees(aperta ? 180 : 0))
+                        }
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
                     }
-                    .font(.footnote.weight(.semibold)).buttonStyle(.glass)
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -124,12 +164,16 @@ struct SchedaClaude: View {
 
     var body: some View {
         if let g = giornata {
-            let l = Letture.s.pagina(pagina, g.giorno)
-            if l != nil || riserva != nil || Intelligenza.s.attiva {
-                Vetro(tinta: l == nil ? nil : .corallo) {
-                    if let l, !l.titolo.isEmpty { Text(l.titolo).font(.headline) }
-                    TestoClaude(pagina: pagina, giornata: g, riserva: riserva)
+            if let l = Letture.s.pagina(pagina, g.giorno) {
+                Vetro {
+                    Richiudibile(l.titolo.isEmpty ? "Analisi di Claude" : l.titolo) {
+                        Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        Approfondimento(lettura: l)
+                        Firma(quando: Letture.s.quando(g.giorno))
+                    }
                 }
+            } else if riserva != nil || Intelligenza.s.attiva {
+                Vetro { TestoClaude(pagina: pagina, giornata: g, riserva: riserva) }
             }
         }
     }
@@ -139,23 +183,23 @@ struct SchedaClaude: View {
 struct FraseClaude: View {
     let testo: String
     var body: some View {
-        Vetro(spazio: 8, tinta: .corallo) {
+        Vetro(spazio: 8) {
             Text(testo).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             Firma(quando: Letture.s.quando(Date()))
         }
     }
 }
 
-/// L'analisi di un allenamento fatto, già aperta.
+/// L'analisi di un allenamento fatto.
 struct AnalisiAllenamento: View {
     let a: Allenamento
     var body: some View {
         if let l = Letture.s.allenamento(a) {
-            Vetro(tinta: .corallo) {
-                if !l.titolo.isEmpty { Text(l.titolo).font(.headline) }
-                Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                Approfondimento(lettura: l)
-                Firma()
+            Vetro {
+                Richiudibile(l.titolo.isEmpty ? "Analisi di Claude" : l.titolo) {
+                    Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Approfondimento(lettura: l)
+                }
             }
         }
     }
@@ -166,60 +210,96 @@ struct AnalisiAllenamento: View {
 /// Il consiglio per una seduta: perché conta, come farla, e che cosa fare se salta.
 struct ConsiglioSeduta: View {
     let id: String
-    @State private var scelta: Parte?
-    private enum Parte { case come, salti }
 
     var body: some View {
         if let s = Letture.s.seduta(id) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "sparkles").font(.footnote).foregroundStyle(Color.corallo)
-                    Text(s.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 8) {
-                    if !s.come.isEmpty { tasto("Come farla", .come) }
-                    if !s.salti.isEmpty { tasto("Se la salto", .salti) }
-                }
-                if let scelta {
-                    Text(scelta == .come ? s.come : s.salti).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                }
+            Richiudibile("Consiglio di Claude", piccolo: true) {
+                Text(s.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                if !s.come.isEmpty { parte("Come farla", s.come) }
+                if !s.salti.isEmpty { parte("Se la salti", s.salti) }
             }
         }
     }
 
-    private func tasto(_ nome: String, _ p: Parte) -> some View {
-        Button(nome, systemImage: scelta == p ? "chevron.up" : "chevron.down") {
-            tocco()
-            withAnimation(.snappy) { scelta = scelta == p ? nil : p }
+    private func parte(_ nome: String, _ testo: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(nome).font(.footnote.weight(.semibold))
+            Text(testo).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }
-        .font(.footnote.weight(.semibold)).buttonStyle(.glass)
     }
 }
 
-// MARK: Check plan
+// MARK: Ricalibra
 
-/// La porta del controllo: si fa notare quando c'è una seduta persa.
-struct SchedaCheck: View {
-    @State private var aperto = false
+/// Compare in Fitness solo quando c'è qualcosa da decidere: una seduta saltata nuova o delle proposte in attesa.
+/// Appena fatto resta una riga per un'ora, poi sparisce. Dal più di Fitness si apre sempre.
+struct SchedaRicalibra: View {
+    /// Il foglio lo tiene la pagina: qui la scheda cambia mentre lui è aperto.
+    @Binding var aperto: Bool
+    private var l: Letture { .s }
 
     var body: some View {
-        let perse = Moduli.s.saltate
-        Vetro(tinta: perse.isEmpty ? nil : .ambra) {
-            HStack(spacing: 12) {
-                Icona3D(oggetto: .energia, misura: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(perse.isEmpty ? "Il piano regge?" : perse.count == 1 ? "Una seduta saltata" : "\(perse.count) sedute saltate").font(.headline)
-                    Text(perse.isEmpty ? "Claude lo ricontrolla con recupero e calendario." : perse.prefix(2).map(\.titolo).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                }
-                Spacer(minLength: 0)
+        let perse = l.daRicalibrare
+        Group {
+            if l.controlla {
+                riga("Claude sta ricalibrando", nil, gira: true)
+            } else if !perse.isEmpty {
+                invito(perse)
+            } else if l.proposte > 0 {
+                riga(l.proposte == 1 ? "Una proposta per il piano" : "\(l.proposte) proposte per il piano", "arrow.triangle.2.circlepath")
+            } else if let q = fattoAlle {
+                riga("Piano ricalibrato alle \(Formati.ora(q))", "checkmark.circle.fill")
             }
-            PulsantePieno(testo: "Check plan", simbolo: "checklist", occupato: Letture.s.controlla) { aperto = true }
         }
-        .sheet(isPresented: $aperto) { VistaCheck() }
+        .animation(.snappy, value: perse.count)
+        .animation(.snappy, value: l.controlla)
+    }
+
+    private var fattoAlle: Date? {
+        guard let p = l.piano, p.errore == nil else { return nil }
+        let q = p.applicato ?? p.quando
+        return Date().timeIntervalSince(q) < 3600 ? q : nil
+    }
+
+    private func invito(_ perse: [PonteLife.Seduta]) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.2.circlepath").font(.title3.weight(.semibold))
+                .foregroundStyle(LinearGradient(colors: [.ambra, .corallo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .symbolEffect(.breathe)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(perse.count == 1 ? "Una seduta saltata" : "\(perse.count) sedute saltate").font(.subheadline.weight(.semibold))
+                Text(perse.count == 1 ? perse[0].titolo : "Rimetto in riga il piano").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button("Ricalibra") { tocco(); aperto = true }.font(.subheadline.weight(.semibold)).buttonStyle(.glassProminent)
+        }
+        .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
+        .scheda(tinta: .ambra)
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.ambra.opacity(0.7), .corallo.opacity(0.15), .clear], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .contextMenu { Button("Lascia il piano com'è", systemImage: "eye.slash") { l.ignora(perse) } }
+    }
+
+    private func riga(_ testo: String, _ simbolo: String?, gira: Bool = false) -> some View {
+        Button { tocco(); aperto = true } label: {
+            HStack(spacing: 10) {
+                if gira { ProgressView().controlSize(.small) } else if let simbolo { Image(systemName: simbolo).foregroundStyle(simbolo.hasPrefix("check") ? Color.verde : .ambra) }
+                Text(testo).font(.footnote.weight(.medium))
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .scheda(20, viva: true)
+        }
+        .buttonStyle(.plain)
     }
 }
 
-struct VistaCheck: View {
+struct VistaRicalibra: View {
     @Environment(\.dismiss) private var chiudi
     @State private var nota = ""
     @State private var scelte: Set<String> = []
@@ -235,7 +315,7 @@ struct VistaCheck: View {
                 if l.controlla { lavora } else if let p = l.piano { esito(p) }
                 if !l.controlla { richiesta }
             }
-            .navigationTitle("Check plan")
+            .navigationTitle("Ricalibra")
             .navigationSubtitle(l.controlla ? "Claude sta guardando" : l.piano.map { "\(Formati.giorno($0.quando)), \(Formati.ora($0.quando))" } ?? "")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -244,8 +324,8 @@ struct VistaCheck: View {
             }
         }
         .onAppear {
-            // Un controllo di poco fa vale ancora, uno vecchio no.
-            let valido = l.piano.map { $0.errore == nil && $0.applicato == nil && Date().timeIntervalSince($0.quando) < 2 * 3600 } ?? false
+            // Quello di poco fa vale ancora, se nel frattempo non è saltato altro.
+            let valido = l.daRicalibrare.isEmpty && l.piano.map { $0.errore == nil && Date().timeIntervalSince($0.quando) < 2 * 3600 } ?? false
             if !valido, !l.controlla, Coach.s.collegato { Task { await l.controllaPiano() } }
             seleziona()
         }
@@ -267,7 +347,7 @@ struct VistaCheck: View {
         if let e = p.errore {
             Vetro { Label(e, systemImage: "exclamationmark.circle").font(.subheadline) }
         } else {
-            Vetro(tinta: .corallo) {
+            Vetro {
                 Text(p.titolo).font(.title3.weight(.bold))
                 Text(p.sintesi).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 Firma(quando: p.quando)
@@ -372,7 +452,7 @@ struct VistaCheck: View {
         Vetro {
             Text("Qualcosa che devo sapere?").font(.subheadline.weight(.semibold))
             TextField("Per esempio: oggi ho solo mezz'ora, mi fa male il polpaccio", text: $nota, axis: .vertical).lineLimit(1...4).font(.subheadline).focused($scrive)
-            Button(l.piano == nil ? "Controlla il piano" : "Ricontrolla", systemImage: "arrow.clockwise") {
+            Button(l.piano == nil ? "Ricalibra" : "Ricalibra di nuovo", systemImage: "arrow.clockwise") {
                 tocco()
                 scrive = false
                 let testo = nota.trimmingCharacters(in: .whitespacesAndNewlines)

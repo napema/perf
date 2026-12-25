@@ -58,8 +58,12 @@ struct VistaRegistra: View {
                         if let t = d.voci.first(where: { $0.id == "tensione" }) { RigaVoce(voce: t, giorno: oggi) }
                     }
                     Button("Apri tutto il diario", systemImage: "book") {
-                        Giro.s.scheda = .diario
                         chiudi()
+                        Task {
+                            // Un foglio alla volta: prima si chiude questo.
+                            try? await Task.sleep(for: .seconds(0.6))
+                            Giro.s.diario = true
+                        }
                     }
                     .buttonStyle(.glass)
                 }

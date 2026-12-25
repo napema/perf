@@ -336,10 +336,10 @@ async function analizza(richiesta) {
   await scrivi(CHIAVI.letture, letture);
 }
 
-// ─── Check plan ─────────────────────────────────────────────────────────────
+// ─── Ricalibra ─────────────────────────────────────────────────────────────
 
 async function controllaPiano({ id, nota }) {
-  dice('Check plan');
+  dice('Ricalibra');
   piano = { id, scrive: Date.now(), quando: Date.now() };
   await scrivi(CHIAVI.piano, piano);
   try {
@@ -349,7 +349,7 @@ async function controllaPiano({ id, nota }) {
     const r = await inDati(`${testa}\n\nCalendario, compiti, piano di allenamento, pasti e mobilità, letti da Life:\n${JSON.stringify(v)}\nSpazi liberi: ${JSON.stringify(liberi)}\n\n${L.chiediPiano({ nota: String(nota ?? '').slice(0, 500) })}`, (j) => L.piano(j, v.training.piano ?? [], a.giorno));
     piano = { id, quando: Date.now(), scrive: 0, ...r };
   } catch (e) {
-    dice('Check plan non riuscito:', pulisci(e.message));
+    dice('Ricalibra non riuscito:', pulisci(e.message));
     piano = { id, quando: Date.now(), scrive: 0, errore: spiega(e) };
   }
   await scrivi(CHIAVI.piano, piano);
@@ -416,7 +416,7 @@ async function avvia() {
       if (!controllo && check?.id && check.id !== ultimoCheck && recente(check.quando)) {
         ultimoCheck = check.id;
         ultimaDomanda = Date.now();
-        controllo = controllaPiano(check).catch((e) => dice('Check plan saltato:', pulisci(e.message))).finally(() => { controllo = null; });
+        controllo = controllaPiano(check).catch((e) => dice('Ricalibra saltato:', pulisci(e.message))).finally(() => { controllo = null; });
       }
       if (!controllo && approvate?.quando > ultimaApplica && recente(approvate.quando)) {
         ultimaApplica = approvate.quando;

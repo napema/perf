@@ -11,7 +11,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 
 - Funzioni e disposizione sono quelle di **Bevel**; l'aspetto è Liquid Glass come in Life e Domus, che
   per l'utente sono il modello. Icone tridimensionali di Gaal (`object.*`).
-- Tab: **Oggi, Fitness, Diario, Biologia**, più il tasto più a destra (Registra). Sopra le tab la barra Chiedi.
+- Tab: **Oggi, Fitness, Biologia**, più il tasto più a destra (Registra). Sopra le tab la barra Chiedi. Il Diario è un
+  foglio: si apre da Oggi in fondo e da Registra.
 - `iOS/project.yml` genera il progetto con XcodeGen. Un file in `Core` e uno in `Viste` non possono avere
   lo stesso nome.
 - `Core/Motore.swift` legge Salute, calcola e tiene tutto; `Core/Invio.swift` manda a Life.
@@ -24,9 +25,10 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Widget e avvisi**: `iOS/PerfWidget` legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
   `Core/Avvisi.swift` manda solo avvisi locali.
 - **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
-  misure e i consigli per seduta; `perf_piano` il risultato di Check plan; `perf_memoria` quello che l'utente vuole
+  misure e i consigli per seduta; `perf_piano` il risultato di Ricalibra; `perf_memoria` quello che l'utente vuole
   che sappia (la scrive anche il suo Claude di claude.ai con il connettore). `Core/Letture.swift` legge,
-  `Viste/VociClaude.swift` mostra. Check plan propone: il piano cambia solo con le modifiche approvate.
+  `Viste/VociClaude.swift` mostra. Le analisi stanno chiuse e si aprono a tocco. **Ricalibra** (nel server `check`)
+  compare solo in Fitness e solo con sedute saltate nuove. Propone: il piano cambia solo con le modifiche approvate.
 - **Apple Intelligence** (`Core/Intelligenza.swift`) è spenta di norma: si accende da Impostazioni e scrive solo dove
   Claude non ha scritto.
 - Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
@@ -35,8 +37,9 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   `codemagic.yaml`, lo prepara e gli dà i colori di Perf; `iOS/Ponte` è l'unica parte che Perf vede:
   `Lettura.swift` legge, `Regia.swift` apre player e fogli, `StratoLife` li presenta e sta una volta sola
   alla radice. Per aggiornare si alza il commit. I dati restano di Life. I pasti restano in Life.
-- **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro (`.scheda()`) su notte
-  blu con due aloni sfocati, uno blu fisso e uno del colore della pagina. Deciso dall'utente: niente sfondi a più colori.
+- **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro fumé (`.scheda()`) su
+  grafite quasi nera, con due veli tenui solo in alto. Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
+  colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
   I giorni di Oggi stanno in fila con quello scelto al centro.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.

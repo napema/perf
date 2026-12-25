@@ -225,7 +225,7 @@ struct SchedaMonitor: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .scheda(24, tinta: norma?.colore(su: su), viva: true)
+        .scheda(24, viva: true)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

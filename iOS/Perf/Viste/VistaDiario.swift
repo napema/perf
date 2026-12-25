@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct VistaDiario: View {
+    @Environment(\.dismiss) private var chiudi
     @State private var giorno = Calendar.current.startOfDay(for: Date())
     @State private var pagina = 0
     @State private var nuova = false
@@ -18,8 +19,9 @@ struct VistaDiario: View {
         }
         .navigationTitle("Diario")
         .navigationSubtitle(pagina == 0 ? Formati.giorno(giorno) : "Che cosa ti fa stare meglio")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { chiudi() } }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if pagina == 0 {
                     Button("Giorno prima", systemImage: "chevron.left") { sposta(-1) }

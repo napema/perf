@@ -39,8 +39,8 @@ def tinge(file, prima, dopo):
 def doppio(chiaro, scuro):
     return f'Color(uiColor: UIColor {{ $0.userInterfaceStyle == .dark ? UIColor(Color(hex: "{scuro}")) : UIColor(Color(hex: "{chiaro}")) }})'
 
-cambia("Viste/Stile.swift", "static let sfondoLife = Color(uiColor: .systemGroupedBackground)", "static let sfondoLife = " + doppio("#F2F2F6", "#0C0E17"))
-cambia("Viste/Stile.swift", "static let cartaLife = Color(uiColor: .secondarySystemGroupedBackground)", "static let cartaLife = " + doppio("#FFFFFF", "#1D202E"))
+cambia("Viste/Stile.swift", "static let sfondoLife = Color(uiColor: .systemGroupedBackground)", "static let sfondoLife = " + doppio("#F2F2F6", "#101116"))
+cambia("Viste/Stile.swift", "static let cartaLife = Color(uiColor: .secondarySystemGroupedBackground)", "static let cartaLife = " + doppio("#FFFFFF", "#20222A"))
 cambia("Viste/Stile.swift", ".background(Color.cartaLife, in: RoundedRectangle(cornerRadius: 18, style: .continuous))\n    }\n}\n\n/// Titoletto", ".background(Color.cartaLife, in: RoundedRectangle(cornerRadius: 26, style: .continuous))\n    }\n}\n\n/// Titoletto")
 ARANCIO, LILLA = "#FF8B3D", "#A58CF5"
 cambia("Viste/Training/TrainingHub.swift", 'static let accento = Color(hex: "#FF453A")', f'static let accento = Color(hex: "{ARANCIO}")')

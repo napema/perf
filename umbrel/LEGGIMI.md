@@ -4,7 +4,7 @@ Un piccolo servizio che tiene Claude Code sempre pronto sul server di casa. Quan
 o arrivano la notte o un allenamento, risponde Claude con il tuo abbonamento.
 
 Quando i dati cambiano scrive anche l'analisi di ogni pagina, il consiglio per ogni seduta dei prossimi giorni e,
-quando premi Check plan, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
+quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
 
 - Non apre porte e non espone Claude come API: parla solo verso fuori, con Life e con Anthropic.
 - In chat può leggere i dati di Life e, se glielo chiedi, spostare o cambiare una seduta. Nient'altro.
@@ -31,7 +31,7 @@ quando premi Check plan, propone come rimettere in riga il piano. Il piano cambi
 | --- | --- | --- |
 | `MODELLO` | `haiku`, `sonnet` o `opus` | `sonnet` |
 | `IMPEGNO` | quanto ragiona: `low`, `medium`, `high` | `low` |
-| `IMPEGNO_ANALISI` | quanto ragiona su analisi e Check plan | `medium` |
+| `IMPEGNO_ANALISI` | quanto ragiona su analisi e Ricalibra | `medium` |
 | `NTFY_URL` | avviso immediato con l'app ntfy, senza dati nel testo | niente |
 
 Per aggiornarlo: nello stack, Pull and redeploy.

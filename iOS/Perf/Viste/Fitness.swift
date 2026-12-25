@@ -5,14 +5,15 @@ enum PaginaFitness: Hashable { case palestra, corsa, mobilita, piano }
 
 /// Una pagina sola: in cima cosa fare oggi, sotto le quattro porte, poi come sta andando.
 struct VistaFitness: View {
+    @State private var ricalibra = false
     private var m: Motore { .s }
 
     var body: some View {
         let s = m.storico
         Pagina(colori: [.arancio]) {
             if Rete.s.connesso, Moduli.s.pronti {
+                SchedaRicalibra(aperto: $ricalibra)
                 DaFareOggi()
-                SchedaCheck()
                 SchedaClaude(pagina: .fitness)
                 Porte()
             } else {
@@ -34,6 +35,7 @@ struct VistaFitness: View {
             Domanda(testo: "Che allenamento mi conviene fare domani?")
         }
         .refreshable { await m.aggiorna(subito: true) }
+        .sheet(isPresented: $ricalibra) { VistaRicalibra() }
         .navigationTitle("Fitness")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
@@ -43,6 +45,7 @@ struct VistaFitness: View {
                         Button("Allenamento libero", systemImage: "dumbbell") { Regia.s.allenamentoLibero() }
                         Button("Mobilità", systemImage: "figure.flexibility") { Regia.s.mobilita(Moduli.s.foto.mobilita.tipo) }
                         Divider()
+                        Button("Ricalibra il piano", systemImage: "arrow.triangle.2.circlepath") { ricalibra = true }
                         Button("Corsa nel piano", systemImage: "calendar.badge.plus") { Regia.s.nuovaCorsa() }
                         Button("Risultato di un test", systemImage: "stopwatch") { Regia.s.apri(.test) }
                     }
@@ -326,7 +329,7 @@ private struct Porte: View {
                 }
             }
             .padding(14)
-            .scheda(24, tinta: p == .mobilita ? .lilla : p == .piano ? .ambra : .arancio, viva: true)
+            .scheda(24, viva: true)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

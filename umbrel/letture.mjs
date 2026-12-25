@@ -113,7 +113,7 @@ export function piano(j, sedute, oggi) {
 
 /** La chiamata a Life che applica una modifica approvata. */
 export function comando(m) {
-  const perche = `Check plan di Perf: ${m.perche}`;
+  const perche = `Ricalibrato da Perf: ${m.perche}`;
   if (m.azione === 'sposta') return ['sposta_seduta', { id: m.seduta, data: m.data, ...(m.ora ? { ora: m.ora } : {}), perche }];
   if (m.azione === 'modifica') return ['modifica_seduta', { id: m.seduta, patch: m.patch, perche }];
   return ['elimina_seduta', { id: m.seduta, perche }];

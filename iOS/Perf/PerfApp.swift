@@ -36,10 +36,11 @@ struct PerfApp: App {
 @Observable
 final class Giro {
     static let s = Giro()
-    enum Scheda: Hashable { case oggi, fitness, diario, biologia, registra }
+    enum Scheda: Hashable { case oggi, fitness, biologia, registra }
     var scheda = Scheda.oggi
     var registra = false
     var chiedi = false
+    var diario = false
     var domanda: String?
 
     func apriChat(_ testo: String) {
@@ -67,7 +68,6 @@ struct Schede: View {
         TabView(selection: scelta) {
             Tab("Oggi", image: "soma.pulse", value: Giro.Scheda.oggi) { NavigationStack { VistaOggi() } }
             Tab("Fitness", systemImage: "figure.run", value: Giro.Scheda.fitness) { NavigationStack { VistaFitness() } }
-            Tab("Diario", image: "soma.track", value: Giro.Scheda.diario) { NavigationStack { VistaDiario() } }
             Tab("Biologia", image: "soma.longevity", value: Giro.Scheda.biologia) { NavigationStack { VistaBiologia() } }
             Tab("Registra", systemImage: "plus", value: Giro.Scheda.registra, role: .prominent) { Color.clear }
         }
@@ -75,12 +75,13 @@ struct Schede: View {
         .tabViewBottomAccessory { BarraChiedi() }
         .sheet(isPresented: $giro.registra) { VistaRegistra().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $giro.chiedi) { VistaChiedi() }
+        .sheet(isPresented: $giro.diario) { NavigationStack { VistaDiario() } }
         .onOpenURL { u in
             switch u.host() {
             case "chiedi": giro.chiedi = true
             case "registra": giro.registra = true
             case "fitness": giro.scheda = .fitness
-            case "diario": giro.scheda = .diario
+            case "diario": giro.diario = true
             case "biologia": giro.scheda = .biologia
             default: giro.scheda = .oggi
             }

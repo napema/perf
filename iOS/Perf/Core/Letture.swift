@@ -1,4 +1,5 @@
 import Foundation
+import LifeModuli
 import Observation
 
 /// Quello che Claude ha scritto di ogni pagina, di ogni seduta e del piano. Lo
@@ -86,6 +87,8 @@ final class Letture {
         var memoria = ""
         var dimentica: [String] = []
         var visti: [String: Double] = [:]
+        /// Le sedute saltate di cui ci si è già occupati: non si ripropongono.
+        var gestite: [String] = []
     }
 
     private var c: Copia
@@ -95,6 +98,7 @@ final class Letture {
     private(set) var chiestaAnalisi: Date?
     private(set) var chiestoPiano: (id: String, quando: Date)?
     private(set) var chiestaModifica: Date?
+    @ObservationIgnored private var inEsame: [String] = []
 
     init() { c = Archivio.leggi(Copia.self, "letture") ?? Copia() }
 
@@ -113,6 +117,24 @@ final class Letture {
         func recente(_ d: Date?, _ minuti: Double) -> Bool { d.map { Date().timeIntervalSince($0) < minuti * 60 } ?? false }
         return recente(scrive, 8) || recente(chiestaAnalisi, 1.5)
     }
+    /// Le sedute saltate che aspettano ancora una decisione.
+    var daRicalibrare: [PonteLife.Seduta] { Moduli.s.saltate.filter { !c.gestite.contains($0.id) } }
+    /// Le proposte non ancora applicate, finché sono fresche.
+    var proposte: Int {
+        guard let p = c.piano, p.errore == nil, p.applicato == nil, Date().timeIntervalSince(p.quando) < 86_400 else { return 0 }
+        return p.modifiche.count(where: { !$0.fatta })
+    }
+
+    func ignora(_ sedute: [PonteLife.Seduta]) {
+        gestite(sedute.map(\.id))
+        Archivio.scrivi(c, "letture")
+    }
+
+    private func gestite(_ id: [String]) {
+        let nuove = id.filter { !c.gestite.contains($0) }
+        c.gestite = Array((c.gestite + nuove).suffix(60))
+    }
+
     var controlla: Bool { chiestoPiano != nil }
     var applica: Bool { chiestaModifica != nil }
     /// Finché si aspetta qualcosa conviene guardare più spesso.
@@ -178,7 +200,11 @@ final class Letture {
                 },
                 errore: v.errore.str, applicato: Self.data(v.applicato))
         }
-        if finito, chiestoPiano?.id == id { chiestoPiano = nil }
+        if finito, let p = c.piano, p.errore == nil { gestite(p.saltate.map(\.id)) }
+        if finito, chiestoPiano?.id == id {
+            chiestoPiano = nil
+            if c.piano?.errore == nil { gestite(inEsame) }
+        }
         if let q = chiestaModifica, let a = Self.data(v.applicato), a > q.addingTimeInterval(-60) { chiestaModifica = nil }
     }
 
@@ -206,6 +232,7 @@ final class Letture {
     func controllaPiano(nota: String = "") async {
         let id = UUID().uuidString.lowercased()
         chiestoPiano = (id, Date())
+        inEsame = Moduli.s.saltate.map(\.id)
         await Invio.s.manda(subito: true)
         do {
             try await Coach.s.richiedi(["check": .obj(["id": .str(id), "nota": .str(nota), "quando": Self.ms])])

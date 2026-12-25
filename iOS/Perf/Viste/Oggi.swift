@@ -210,18 +210,23 @@ private struct Corpo: View {
                 }
             }
         }
-        NavigationLink { TutteLeMisure() } label: {
-            HStack {
-                Label("Tutte le misure", systemImage: "square.grid.2x2").font(.subheadline.weight(.semibold))
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .contentShape(Rectangle())
-            .scheda(viva: true)
+        VStack(spacing: 12) {
+            NavigationLink { TutteLeMisure() } label: { porta("Tutte le misure", "square.grid.2x2") }
+            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
         }
         .buttonStyle(.plain)
     }
+}
+
+private func porta(_ nome: String, _ simbolo: String) -> some View {
+    HStack {
+        Label(nome, systemImage: simbolo).font(.subheadline.weight(.semibold))
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+    }
+    .padding(16)
+    .contentShape(Rectangle())
+    .scheda(viva: true)
 }
 
 /// Il monitor della salute: ogni misura della notte contro la sua norma.
@@ -258,7 +263,7 @@ private struct Anelli: View {
     let g: Giornata
 
     var body: some View {
-        Vetro(spazio: 16, tinta: g.recupero == nil ? nil : g.livello.colore) {
+        Vetro(spazio: 16) {
             HStack(alignment: .top) {
                 anello(.sforzo)
                 Spacer(minLength: 4)

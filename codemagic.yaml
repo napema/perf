@@ -9,7 +9,7 @@ workflows:
       xcode: latest
       vars:
         # La versione di Life da cui vengono Allenamenti e Mobilità. Si alza a mano, dopo aver provato.
-        LIFE_COMMIT: 84b5d10e791f477a302da1d95d4ab6326cb084ea
+        LIFE_COMMIT: 1dcad5d0f41266c0a174074b6d188c60e44a9dd6
     scripts:
       - name: Progetto
         script: |

@@ -335,10 +335,7 @@ struct PaginaPiano: View {
                     if let b = s.blocco { Text("Blocco: \(b)").font(.footnote).foregroundStyle(.secondary) }
                     if let n = s.nota { Label(n, systemImage: "quote.bubble").font(.subheadline) }
                 }
-                if spostamento == 0 {
-                    SchedaCheck()
-                    SchedaClaude(pagina: .piano)
-                }
+                if spostamento == 0 { SchedaClaude(pagina: .piano) }
                 ForEach(s.giorni) { riga($0) }
             }
             Domanda(testo: "Questa settimana del piano va bene per come sto?")
