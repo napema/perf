@@ -75,16 +75,13 @@ struct OnboardingTests {
         #expect(reread.profile.chronotypeCategory == .intermediate)
     }
 
-    @Test("Five screens, in order")
+    @Test("Four screens, in order")
     func order() {
         let model = OnboardingModel(store: SomaProfileStore(url: nil)) {}
-        #expect(model.step == .signIn)
-        #expect(model.step.progressIndex == 0)
-        model.advance()
         #expect(model.step == .focus)
+        #expect(model.step.progressIndex == 0)
+        #expect(!model.canGoBack)
         model.back()
-        #expect(model.step == .signIn)
-        model.advance()
         #expect(model.step == .focus)
         model.focus = [.sleep]
         model.advance()
@@ -142,12 +139,12 @@ struct OnboardingTests {
         #expect(store.profile.onboardedAt != nil)
     }
 
-    @Test("Five segments, email counted as sign in")
+    @Test("Four segments, no sign in")
     func progress() {
-        #expect(OnboardingStep.screens.count == 5)
-        #expect(OnboardingStep.signIn.progressIndex == 0)
-        #expect(OnboardingStep.email.progressIndex == 0)
-        #expect(OnboardingStep.ready.progressIndex == 4)
+        #expect(OnboardingStep.screens.count == 4)
+        #expect(!OnboardingStep.screens.contains(.signIn))
+        #expect(OnboardingStep.focus.progressIndex == 0)
+        #expect(OnboardingStep.ready.progressIndex == 3)
     }
 }
 
@@ -177,10 +174,10 @@ struct OnboardingSignInOptionsTests {
     func emailStepUnreachable() {
         let model = OnboardingModel(store: SomaProfileStore(url: nil)) {}
         model.go(to: .email)
-        #expect(model.step == .signIn)
-        model.advance()
         #expect(model.step == .focus)
+        model.advance()
+        #expect(model.step == .about)
         model.back()
-        #expect(model.step == .signIn)
+        #expect(model.step == .focus)
     }
 }

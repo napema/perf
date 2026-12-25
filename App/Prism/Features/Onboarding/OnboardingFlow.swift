@@ -8,11 +8,9 @@ import SomaUI
 
 /// The screens of the first run, in order.
 ///
-/// Five screens (owner, 2026-10-03: "super tight, fast, with all the info,
-/// and with as little text as possible"): sign in, focus, the profile on one
-/// screen, every permission on one screen, and the hand over to Today. Email
-/// is a branch of sign in, not a screen of its own in the count, and is hidden
-/// until accounts support it (``OnboardingSignInOptions/offersEmail``).
+/// Four screens: focus, the profile on one screen, every permission on one
+/// screen, and the hand over to Today. Sign in and email exist upstream and
+/// are not reached here: Perf has no accounts.
 enum OnboardingStep: Int, CaseIterable, Comparable {
     case signIn
     case email
@@ -24,11 +22,11 @@ enum OnboardingStep: Int, CaseIterable, Comparable {
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 
     /// The screens the progress bar counts.
-    static let screens: [OnboardingStep] = [.signIn, .focus, .about, .connect, .ready]
+    static let screens: [OnboardingStep] = [.focus, .about, .connect, .ready]
 
-    /// Where the bar stands on this step. Email counts as sign in.
+    /// Where the bar stands on this step.
     var progressIndex: Int {
-        Self.screens.firstIndex(of: self == .email ? .signIn : self) ?? 0
+        Self.screens.firstIndex(of: self) ?? 0
     }
 }
 
@@ -42,7 +40,9 @@ enum OnboardingStep: Int, CaseIterable, Comparable {
 @MainActor
 @Observable
 final class OnboardingModel {
-    private(set) var step: OnboardingStep = .signIn
+    /// Perf has no accounts, so the run opens on focus: sign in stays in the
+    /// code for upstream merges and is never shown.
+    private(set) var step: OnboardingStep = .focus
 
     /// The focus areas, in the order they were picked.
     var focus: [FocusArea]
@@ -115,8 +115,8 @@ final class OnboardingModel {
     func back() {
         save()
         switch step {
-        case .signIn: return
-        case .email, .focus: go(to: .signIn)
+        case .signIn, .focus: return
+        case .email: go(to: .signIn)
         case .about: go(to: .focus)
         case .connect: go(to: .about)
         case .ready: go(to: .connect)
@@ -131,8 +131,8 @@ final class OnboardingModel {
         step = next
     }
 
-    /// Whether a back chevron is drawn: sign in is the first screen.
-    var canGoBack: Bool { step != .signIn }
+    /// Whether a back chevron is drawn: focus is the first screen.
+    var canGoBack: Bool { step > .focus }
 
     private func save() {
         switch step {

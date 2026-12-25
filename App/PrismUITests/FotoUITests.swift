@@ -50,11 +50,15 @@ final class FotoUITests: XCTestCase {
 
     @MainActor
     func testFotoPrimoAvvio() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-health.empty", "YES", "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
-        app.launch()
-        sleep(4)
-        try save("avvio-0")
+        for (index, step) in ["focus", "about", "connect", "ready"].enumerated() {
+            let app = XCUIApplication()
+            app.launchArguments = ["-health.empty", "YES", "-onboarding.step", step,
+                                   "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
+            app.launch()
+            sleep(3)
+            try save("avvio-\(index)-\(step)")
+            app.terminate()
+        }
     }
 
     @MainActor
