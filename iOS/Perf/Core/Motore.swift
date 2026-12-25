@@ -22,6 +22,7 @@ final class Motore {
     @ObservationIgnored private var base: Base?
     @ObservationIgnored private var inCorso: Task<Void, Never>?
     @ObservationIgnored private var letturaBase: Date?
+    @ObservationIgnored private var inAttesa = false
     @ObservationIgnored private var ultimoOggi = Calendar.current.startOfDay(for: Date())
 
     private init() {
@@ -60,8 +61,19 @@ final class Motore {
     /// Rilegge tutto. Chiamate vicine aspettano la stessa lettura.
     func aggiorna(subito: Bool = false) async {
         guard Preferenze.saluteChiesta else { stato = .daCollegare; return }
-        if let inCorso { await inCorso.value; if !subito { return } }
-        if !subito, let letturaBase, Date().timeIntervalSince(letturaBase) < 60 { return }
+        if let inCorso { await inCorso.value }
+        if !subito, let letturaBase {
+            let passati = Date().timeIntervalSince(letturaBase)
+            // Un dato arrivato subito dopo una lettura non si perde: si aspetta il minuto e si rilegge.
+            if passati < 60 {
+                guard !inAttesa else { return }
+                inAttesa = true
+                try? await Task.sleep(for: .seconds(61 - passati))
+                inAttesa = false
+                await aggiorna()
+                return
+            }
+        }
         let lavoro = Task { await self.leggiTutto() }
         inCorso = lavoro
         await lavoro.value

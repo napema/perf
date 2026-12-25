@@ -6,7 +6,7 @@ enum Claude {
     static func apri(_ domanda: String) {
         guard var c = URLComponents(string: "https://claude.ai/new") else { return }
         let testo = domanda.isEmpty ? "Come sto oggi e che cosa mi conviene fare?" : domanda
-        c.queryItems = [URLQueryItem(name: "q", value: "Leggi i miei dati di Perf con il connettore Life (strumento moduli, modulo perf) e rispondi in italiano: \(testo)")]
+        c.queryItems = [URLQueryItem(name: "q", value: "Usa il connettore Life: chiama lo strumento moduli senza parametri e guarda la voce perf, sono i miei dati di salute e prestazione. Rispondi in italiano: \(testo)")]
         let codificata = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         c.percentEncodedQuery = codificata
         if let u = c.url { UIApplication.shared.open(u) }

@@ -287,12 +287,11 @@ enum Salute {
 
     /// Quando Salute riceve dati nuovi dal bracciale, Perf li legge e li manda
     /// a Life anche in sottofondo.
-    @MainActor
     static func osserva(_ alCambio: @escaping @Sendable () async -> Void) {
         guard disponibile, osservatori.isEmpty else { return }
         let tipi: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.riposo), tipo(.hrv), tipo(.battito), tipo(.passi), tipo(.peso)]
         for t in tipi {
-            let q = HKObserverQuery(sampleType: t, predicate: nil) { _, finito, errore in
+            let q = HKObserverQuery(sampleType: t, predicate: nil) { @Sendable _, finito, errore in
                 guard errore == nil else { finito(); return }
                 Task {
                     await alCambio()
@@ -302,7 +301,7 @@ enum Salute {
             negozio.execute(q)
             osservatori.append(q)
             let spesso = t == tipo(.battito) || t == tipo(.passi)
-            negozio.enableBackgroundDelivery(for: t, frequency: spesso ? .hourly : .immediate) { _, _ in }
+            negozio.enableBackgroundDelivery(for: t, frequency: spesso ? .hourly : .immediate) { @Sendable _, _ in }
         }
     }
 }
