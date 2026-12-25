@@ -100,13 +100,13 @@ final class Intelligenza {
 
     // MARK: Il consiglio di ogni pagina
 
-    enum Pagina: String { case oggi, sonno, recupero, sforzo, fitness, biologia }
+    enum Pagina: String { case oggi, sonno, recupero, sforzo, stress, fitness, biologia }
 
     func consiglio(_ p: Pagina, _ g: Giornata) -> String? { consigli[Self.chiave(p, g)] }
 
     private static func chiave(_ p: Pagina, _ g: Giornata) -> String {
         // Cambia quando cambiano i numeri che contano, non a ogni passo.
-        "\(p.rawValue)|\(Formati.iso(g.giorno))|\(g.recupero ?? -1)|\(g.sonno ?? -1)|\((g.sforzo ?? 0) / 10)|\(g.allenamenti.count)"
+        "\(p.rawValue)|\(Formati.iso(g.giorno))|\(g.recupero ?? -1)|\(g.sonno ?? -1)|\((g.sforzo ?? 0) / 10)|\(g.allenamenti.count)|\(p == .stress ? (g.stress ?? -1) / 15 : 0)"
     }
 
     func prepara(_ p: Pagina, _ g: Giornata) async {
@@ -119,6 +119,7 @@ final class Intelligenza {
         case .sonno: "Dimmi in due frasi com'è andata la notte e una cosa da fare stasera."
         case .recupero: "Dimmi in due frasi perché il recupero è questo e che cosa cambia oggi."
         case .sforzo: "Dimmi in due frasi se oggi devo muovermi ancora o fermarmi, e come."
+        case .stress: "Dimmi in due frasi com'è il mio stress oggi e una cosa semplice da fare adesso."
         case .fitness: "Dimmi in due frasi come sta andando il mio allenamento e che cosa fare nella prossima seduta."
         case .biologia: "Dimmi in due frasi quale abitudine mi conviene cambiare per stare meglio nel tempo."
         }
@@ -140,6 +141,9 @@ enum Contesto {
         var r = ["Dati di \(Formati.giorno(g.giorno).lowercased()) alle \(Formati.ora(g.calcolata)):",
                  "recupero \(v(g.recupero)), sonno \(v(g.sonno)), sforzo \(v(g.sforzo)), energia \(v(g.energia)), stress \(v(g.stress)).",
                  g.motivo, g.consiglioSforzo]
+        if let o = Motore.s.orologio, o.fermo, Calendar.current.isDateInToday(g.giorno) {
+            r.append("Attenzione: \(o.app) non manda dati dal \(Formati.breve(o.ultimo)), quindi notte, battito e allenamenti recenti mancano. Va aperta per sincronizzare.")
+        }
         if g.inTaratura { r.append("I punteggi si stanno ancora tarando: \(g.notti) notti su \(Giornata.nottiPerTarare).") }
         for p in g.parametri where p.valore != nil {
             var t = "\(p.metrica.nome) \(p.metrica.testo(p.valore)) \(p.metrica.unita)"
@@ -152,6 +156,12 @@ enum Contesto {
         if g.aLettoEntro != nil { r.append("Stasera a letto entro le \(Formati.ora(g.aLettoEntro)).") }
         if let p = g.valore(.passi) { r.append("Passi \(Metrica.passi.testo(p)).") }
         for a in g.allenamenti { r.append(allenamento(a)) }
+        if Calendar.current.isDateInToday(g.giorno) {
+            let c = Carico.quadro(Motore.s.storico.carico)
+            r.append("Carico: \(c.stato.rawValue), fatica \(Formati.numero(c.faticaOggi, decimali: 1)) contro forma \(Formati.numero(c.formaOggi, decimali: 1)).")
+            let stanchi = Moduli.s.muscoli.filter { $0.pronto < 60 }
+            if !stanchi.isEmpty { r.append("Muscoli ancora stanchi: " + stanchi.map { "\($0.nome) pronti al \($0.pronto)%" }.joined(separator: ", ") + ".") }
+        }
         r += LifeDati.s.del(g.giorno).prefix(8).map(impegno)
         return r.joined(separator: "\n")
     }

@@ -188,6 +188,8 @@ struct Allenamento: Codable, Hashable, Identifiable, Sendable {
     var cardio: Bool
     var carico: Double
 
+    var corsa: Bool { simbolo.hasPrefix("figure.run") }
+
     /// Minuti al chilometro, solo dove ha senso.
     var passo: String? {
         guard cardio, let km, km > 0.3, simbolo.contains("run") || simbolo.contains("walk") || simbolo.contains("hiking") else { return nil }
@@ -332,7 +334,7 @@ enum Livello: String, Codable, Sendable {
 
     var titolo: String {
         switch self {
-        case .impara: "Sto imparando i tuoi valori"
+        case .impara: "Recupero non misurato"
         case .recupera: "Oggi recupera"
         case .misura: "Allenati con misura"
         case .spingi: "Oggi puoi spingere"
@@ -375,6 +377,11 @@ struct Giornata: Codable, Hashable, Sendable {
     var valori: [String: Double]
     var allenamenti: [Allenamento]
     var ritmo: Ritmo?
+    /// Lo stress medio da sveglio e fermo, e quello nel sonno.
+    var stressVeglia: Int?
+    var stressSonno: Int?
+    /// Senza la notte l'obiettivo di sforzo viene dal carico delle ultime settimane.
+    var obiettivoStimato = false
 
     static let nottiPerTarare = 7
 
@@ -403,8 +410,8 @@ struct Giornata: Codable, Hashable, Sendable {
     /// Che cosa ha mosso il recupero, in una frase.
     var motivo: String {
         guard recupero != nil else {
-            if notte == nil { return notti == 0 ? "Indossa il bracciale stanotte: domattina trovi il primo recupero." : "Non vedo la notte appena passata. Se hai dormito con il bracciale, apri Google Health per sincronizzarlo." }
-            return "Manca il battito a riposo di oggi: arriva quando il bracciale si sincronizza."
+            if notte == nil { return notti == 0 ? "Dormi con l'orologio: domattina trovi il primo recupero." : "Manca la notte appena passata, quindi oggi il recupero non c'è. Se hai dormito con l'orologio, apri Garmin Connect per sincronizzarlo." }
+            return "Manca il battito a riposo di oggi: arriva quando l'orologio si sincronizza."
         }
         let veri = termini.filter { $0.tipo != "rest" }
         guard let primo = veri.max(by: { abs($0.punti) < abs($1.punti) }), abs(primo.punti) >= 2 else {
@@ -425,7 +432,7 @@ struct Giornata: Codable, Hashable, Sendable {
     }
 
     var consiglioSforzo: String {
-        guard let da = obiettivoDa, let a = obiettivoA else { return "L'obiettivo arriva con il primo recupero." }
+        guard let da = obiettivoDa, let a = obiettivoA else { return "L'obiettivo arriva con le prime due settimane di allenamenti." }
         guard let sforzo else { return "Obiettivo di oggi: da \(da) a \(a)." }
         if sforzo < da { return "Ti mancano \(da - sforzo) punti per entrare nell'obiettivo, da \(da) a \(a)." }
         if sforzo <= a { return "Sei nell'obiettivo, da \(da) a \(a): puoi fermarti qui." }
@@ -455,6 +462,11 @@ struct Storico: Codable, Sendable {
     func serie(_ p: Punteggio) -> [Double?] { punteggi[p.rawValue] ?? [] }
     func serie(_ m: Metrica) -> [Double?] { metriche[m.rawValue] ?? [] }
     func indice(_ giorno: Date) -> Int? { giorni.firstIndex { Calendar.current.isDate($0, inSameDayAs: giorno) } }
+
+    /// La fascia abituale di una serie, senza contare l'ultimo giorno.
+    static func fascia(_ serie: [Double?], margine: Double) -> (Double, Double)? {
+        Parametro.fascia(Array(serie.dropLast().suffix(30)), margine: margine).map { (max(0, $0.0), $0.1) }
+    }
 
     func punti(_ valori: [Double?], ultimi: Int) -> [Punto] {
         guard valori.count == giorni.count else { return [] }
@@ -550,5 +562,71 @@ enum Preferenze {
         set { d.set(newValue, forKey: "perf.saluteChiesta") }
     }
 
-    static func fcMassima(eta: Double?) -> Double { fcMassima ?? SomaScoringEngine.maxHeartRate(ageYears: eta) }
+    /// Quelle scelte in Life, copiate qui per averle anche senza rete.
+    static var fcMassimaLife: Double? {
+        get { let v = d.double(forKey: "perf.fcMassimaLife"); return v > 0 ? v : nil }
+        set { d.set(newValue ?? 0, forKey: "perf.fcMassimaLife") }
+    }
+
+    static var limitiLife: [Double]? {
+        get { d.array(forKey: "perf.limitiLife") as? [Double] }
+        set { d.set(newValue, forKey: "perf.limitiLife") }
+    }
+
+    /// Quella scritta qui, poi quella di Life, poi la stima dall'età.
+    static func fcMassima(eta: Double?) -> Double { fcMassima ?? fcMassimaLife ?? SomaScoringEngine.maxHeartRate(ageYears: eta) }
+}
+
+/// Le cinque zone di battito. Se in Life ci sono le tue, valgono quelle: la zona 2 è una sola.
+struct ZoneFC: Equatable, Sendable {
+    /// Il battito da cui comincia ogni zona, dalla 1 alla 5.
+    var inizio: [Double]
+
+    init(massima: Double, limiti: [Double]? = Preferenze.limitiLife) {
+        if let l = limiti, l.count == 4 {
+            inizio = [min(massima * 0.5, l[0] - 1), l[0], l[1] + 1, l[2] + 1, l[3] + 1]
+        } else {
+            inizio = [0.5, 0.6, 0.7, 0.8, 0.9].map { (massima * $0).rounded() }
+        }
+    }
+
+    static var tue: ZoneFC { ZoneFC(massima: Preferenze.fcMassima(eta: Preferenze.eta)) }
+
+    func zona(_ bpm: Double) -> Int { inizio.lastIndex { bpm >= $0 }.map { $0 + 1 } ?? 0 }
+
+    func testo(_ z: Int) -> String {
+        let n = inizio.map { Int($0.rounded()) }
+        switch z {
+        case 0: return "sotto \(n[0])"
+        case 5: return "da \(n[4])"
+        default: return "\(n[z - 1])-\(n[z] - 1)"
+        }
+    }
+}
+
+/// Un valore contro i trenta giorni prima.
+enum Norma: Equatable, Sendable {
+    case sotto, dentro, sopra
+
+    var testo: String {
+        switch self {
+        case .sotto: "Sotto la norma"
+        case .dentro: "Nella norma"
+        case .sopra: "Sopra la norma"
+        }
+    }
+
+    init?(_ valore: Double?, _ fascia: (Double, Double)?) {
+        guard let valore, let fascia else { return nil }
+        self = valore < fascia.0 ? .sotto : valore > fascia.1 ? .sopra : .dentro
+    }
+
+    /// Verde se va bene, arancione se va guardato. `su`: salire è un bene.
+    func buono(su: Bool?) -> Bool {
+        switch self {
+        case .dentro: true
+        case .sopra: su == true
+        case .sotto: su == false
+        }
+    }
 }

@@ -95,6 +95,7 @@ final class Rete {
     func esci() {
         sessione = nil
         Self.scriviPortachiavi(nil)
+        Moduli.s.uscito()
     }
 
     private func auth(_ percorso: String, corpo: J) async throws -> J {
@@ -110,6 +111,7 @@ final class Rete {
         let s = Sessione(access: access, refresh: refresh, scade: Date().timeIntervalSince1970 + durata, userId: r.user.id.t, email: r.user.email.str)
         sessione = s
         Self.scriviPortachiavi(s)
+        Moduli.s.collega()
     }
 
     /// Un token valido, rinnovandolo se serve.

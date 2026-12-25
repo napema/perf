@@ -7,15 +7,16 @@ workflows:
     max_build_duration: 30
     environment:
       xcode: latest
+      vars:
+        # La versione di Life da cui vengono Allenamenti e Mobilità. Si alza a mano, dopo aver provato.
+        LIFE_COMMIT: 84b5d10e791f477a302da1d95d4ab6326cb084ea
     scripts:
       - name: Progetto
         script: |
           set -e
           xcodebuild -version | grep "Xcode 27"
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          # Indirizzo e chiave pubblica del database stanno nella repo di Life, non qui
-          curl -fsS https://raw.githubusercontent.com/napema/life-ios/main/Life/Core/Config.swift -o iOS/Perf/Core/Config.swift
-          grep -q supabaseUrl iOS/Perf/Core/Config.swift
+          bash strumenti/prendi-life.sh "$LIFE_COMMIT"
           cd iOS && xcodegen generate
       - name: Compila per iPhone
         script: |

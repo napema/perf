@@ -16,6 +16,10 @@ final class Motore {
     private(set) var storico = Storico()
     private(set) var giornate: [Date: Giornata] = [:]
     private(set) var letto: Date?
+    /// L'orologio visto in Salute e il suo ultimo dato.
+    private(set) var orologio: Fonti.Orologio?
+    /// Quello che si ricava solo leggendo il battito di ogni giorno: si riempie piano, in sottofondo.
+    private(set) var extra: [String: Extra] = [:]
     /// Il giorno scelto in Oggi.
     var giorno = Calendar.current.startOfDay(for: Date())
 
@@ -32,8 +36,19 @@ final class Motore {
             letto = copia.oggi.calcolata
             stato = .pronto
         }
+        extra = Archivio.leggi([String: Extra].self, "extra") ?? [:]
+        orologio = Archivio.leggi(Fonti.Orologio.self, "orologio")
         if !Preferenze.saluteChiesta { stato = .daCollegare }
     }
+
+    struct Extra: Codable, Sendable {
+        var stressVeglia: Double?
+        var stressSonno: Double?
+        /// Secondi in ogni zona, dalla 0 alla 5.
+        var zone: [Double]
+    }
+
+    func serie(_ campo: KeyPath<Extra, Double?>) -> [Double?] { storico.giorni.map { extra[Formati.iso($0)]?[keyPath: campo] } }
 
     struct Copia: Codable {
         var storico: Storico
@@ -56,6 +71,15 @@ final class Motore {
     func avvia() {
         guard Preferenze.saluteChiesta else { return }
         Salute.osserva { await Motore.s.aggiorna() }
+    }
+
+    /// A ogni apertura: se Perf ha imparato a leggere cose nuove, iOS lo chiede una volta.
+    func apri() async {
+        guard Preferenze.saluteChiesta else { return }
+        if await Salute.daRichiedere() { try? await Salute.chiediPermesso() }
+        avvia()
+        // Di solito si torna qui dopo aver sincronizzato l'orologio: si rilegge subito.
+        await aggiorna(subito: letturaBase.map { Date().timeIntervalSince($0) > 10 } ?? true)
     }
 
     /// Rilegge tutto. Chiamate vicine aspettano la stessa lettura.
@@ -85,11 +109,16 @@ final class Motore {
     private func leggiTutto() async {
         if oggi == nil { stato = .legge }
         let adesso = Date()
-        let nuova = await Salute.leggi(adesso: adesso)
+        var nuova = await Salute.leggi(adesso: adesso)
         // Con il telefono bloccato Salute non risponde: si tiene quello che c'era.
         if nuova.vuota {
             if oggi == nil { stato = .vuoto }
             return
+        }
+        nuova.togliRiposiImpossibili()
+        // Garmin e Apple misurano la HRV in modo diverso: quella scritta a mano vale solo se in Salute non ce n'è.
+        if nuova.serie(.hrv).allSatisfy({ $0 == nil }) {
+            nuova.metriche[.hrv] = nuova.giorni.map { Diario.s.valore(Diario.hrv, $0) }
         }
         base = nuova
         letturaBase = adesso
@@ -98,6 +127,7 @@ final class Motore {
         guard let (g, r) = await Self.calcola(nuova, giorno: oggiInizio, adesso: adesso) else { return }
         storico = Self.storico(nuova, r, oggi: g)
         giornate = [oggiInizio: g]
+        extra[Formati.iso(oggiInizio)] = Extra(stressVeglia: g.stressVeglia.map(Double.init), stressSonno: g.stressSonno.map(Double.init), zone: g.zone)
         letto = adesso
         stato = .pronto
         // Passata la mezzanotte, chi guardava oggi continua a guardare oggi.
@@ -105,8 +135,33 @@ final class Motore {
         ultimoOggi = oggiInizio
         if !cal.isDate(giorno, inSameDayAs: oggiInizio) { await carica(giorno) }
         Archivio.scrivi(Copia(storico: storico, oggi: g), "copia")
+        if let o = await Fonti.orologio() {
+            orologio = o
+            Archivio.scrivi(o, "orologio")
+        }
         await LifeDati.s.aggiorna()
         await Invio.s.manda()
+        riempi()
+    }
+
+    /// Stress e zone dei giorni passati, un giorno alla volta. Quelli già pieni non si rifanno.
+    private func riempi() {
+        let arrivato = orologio?.ultimo ?? Date()
+        // Si rifà quando cambia giorno, o quando l'orologio ha scaricato parecchie ore tutte insieme.
+        let fino = UserDefaults.standard.double(forKey: "perf.riempito")
+        guard let base, arrivato.timeIntervalSince1970 - fino > 6 * 3600 else { return }
+        UserDefaults.standard.set(arrivato.timeIntervalSince1970, forKey: "perf.riempito")
+        Task(priority: .utility) {
+            for d in base.giorni.suffix(30).reversed() {
+                let chiave = Formati.iso(d)
+                let vecchio = extra[chiave]
+                let recente = Date().timeIntervalSince(d) < 3 * 86_400
+                if !recente, vecchio?.stressVeglia != nil { continue }
+                guard let (g, _) = await Self.calcola(base, giorno: d, adesso: Date()) else { continue }
+                extra[chiave] = Extra(stressVeglia: g.stressVeglia.map(Double.init), stressSonno: g.stressSonno.map(Double.init), zone: g.zone)
+            }
+            Archivio.scrivi(extra, "extra")
+        }
     }
 
     /// Calcola un giorno passato quando lo si guarda.
@@ -159,6 +214,26 @@ final class Motore {
             heartRate: battito, dayStart: giorno, now: ora, excluded: esclusi,
             hrv: hrvOggi, hrvBaseline: r.hrvBaseline.last ?? nil,
             restingHR: ultimoRiposo, maxHR: fcMassima)
+        let nottata = r.lastNight.map { n in
+            ScoringIntradayStress.line(heartRate: nelSonno, dayStart: n.start, now: n.end, excluded: [], hrv: hrvOggi, hrvBaseline: r.hrvBaseline.last ?? nil,
+                                       restingHR: ultimoRiposo, maxHR: fcMassima)
+        } ?? []
+
+        // Senza la notte non c'è recupero, ma quanto spingere si può dire lo stesso dal carico.
+        var obiettivoDa = r.recoveryToday == nil ? nil : r.strainTargetToday?.lowerBound
+        var obiettivoA = r.recoveryToday == nil ? nil : r.strainTargetToday?.upperBound
+        var stimato = false
+        if obiettivoDa == nil {
+            let quadro = Carico.quadro(Self.carico(base, fino: indice))
+            let centro: Int? = switch quadro.stato {
+            case .taratura: quadro.formaOggi > 1 ? 30 : nil
+            case .calo, .picco: 40
+            case .mantieni, .produttivo: 32
+            case .affaticato: 20
+            case .troppo: 12
+            }
+            if let centro { (obiettivoDa, obiettivoA, stimato) = (centro - 10, centro + 10, true) }
+        }
 
         let finestre = SomaScoringEngine.nightWindows(from: campioniSonno, days: 15, now: ora, calendar: cal).compactMap { $0 }
         let picco = ScoringPeakDay.resolve(nights: finestre, now: ora, calendar: cal)
@@ -169,21 +244,31 @@ final class Motore {
         let g = Giornata(
             giorno: giorno, calcolata: ora,
             sforzo: r.strainToday, recupero: r.recoveryToday?.score, sonno: r.sleepScoreToday,
-            energia: r.energyToday.map { Int($0.current.rounded()) }, stress: r.stressToday,
-            obiettivoDa: r.recoveryToday == nil ? nil : r.strainTargetToday?.lowerBound,
-            obiettivoA: r.recoveryToday == nil ? nil : r.strainTargetToday?.upperBound,
+            // Senza la notte la carica del mattino sarebbe inventata.
+            energia: r.lastNight == nil ? nil : r.energyToday.map { Int($0.current.rounded()) }, stress: r.stressToday,
+            obiettivoDa: obiettivoDa, obiettivoA: obiettivoA,
             notti: r.nightsRecorded,
             termini: (r.recoveryToday?.terms ?? []).map { Termine(tipo: $0.kind.rawValue, punti: $0.points, valore: $0.value, base: $0.baseline) },
             notte: notteLetta(r, nelSonno: nelSonno, riposo: ultimoRiposo),
             bisognoStanotte: r.sleepNeedHoursToday,
-            curvaEnergia: (r.energyToday?.points ?? []).map { Punto(ora: $0.date, valore: $0.level) },
+            curvaEnergia: (r.lastNight == nil ? [] : r.energyToday?.points ?? []).map { Punto(ora: $0.date, valore: $0.level) },
             curvaStress: linea.map { Punto(ora: $0.start, valore: $0.value) },
             battito: sfoltisci(battito.filter { $0.start >= giorno }, minuti: 10),
             zone: zone(battito.filter { $0.start >= giorno }, fcMassima: fcMassima),
             parametri: parametri(base, indice: indice),
             valori: valori, allenamenti: allenamenti,
-            ritmo: ritmo(r, picco: picco))
+            ritmo: ritmo(r, picco: picco),
+            stressVeglia: media(linea.map(\.value)).map { Int($0.rounded()) },
+            stressSonno: media(nottata.map(\.value)).map { Int($0.rounded()) },
+            obiettivoStimato: stimato)
         return (g, r)
+    }
+
+    /// Il carico di ogni giorno letto, fino a quello chiesto compreso.
+    nonisolated private static func carico(_ base: Base, fino: Int? = nil) -> [Double] {
+        var perGiorno = [Date: Double]()
+        for a in base.allenamenti { perGiorno[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.carico }
+        return base.giorni.prefix((fino ?? base.giorni.count - 1) + 1).map { perGiorno[$0] ?? 0 }
     }
 
     nonisolated private static func notteLetta(_ r: ScoringResult, nelSonno: [ScoringTimedValue], riposo: Double?) -> Notte? {
@@ -232,10 +317,10 @@ final class Motore {
     /// Ogni lettura vale fino alla successiva, al massimo cinque minuti.
     nonisolated static func zone(_ v: [ScoringTimedValue], fcMassima: Double) -> [Double] {
         var z = Array(repeating: 0.0, count: 6)
+        let limiti = ZoneFC(massima: fcMassima)
         for (i, s) in v.enumerated() {
             let durata = i + 1 < v.count ? min(300, max(0, v[i + 1].start.timeIntervalSince(s.start))) : 60
-            let q = s.value / fcMassima
-            z[q < 0.5 ? 0 : min(5, Int((q - 0.4) * 10))] += durata
+            z[limiti.zona(s.value)] += durata
         }
         return z
     }
@@ -253,10 +338,9 @@ final class Motore {
             Punteggio.energia.rawValue: conOggi(r.energyEnd, oggi.energia),
             Punteggio.stress.rawValue: conOggi(r.stress, oggi.stress),
         ]
-        // Senza notte né riposo il motore dà comunque un recupero neutro: non è una misura.
-        let riposi = ultimi(base.serie(.riposo)), hrv = ultimi(base.serie(.hrv))
-        s.punteggi[Punteggio.recupero.rawValue] = s.serie(.recupero).enumerated().map { i, v in
-            riposi[i] == nil && hrv[i] == nil ? (i == n - 1 ? v : nil) : v
+        // Senza la notte il motore dà comunque un recupero vicino a metà: non è una misura.
+        for p in [Punteggio.recupero, .energia] {
+            s.punteggi[p.rawValue] = s.serie(p).enumerated().map { i, v in i < n - 1 && r.sleepHours[i] == nil ? nil : v }
         }
         for m in Metrica.allCases { s.metriche[m.rawValue] = ultimi(base.serie(m)) }
         s.dormite = r.sleepHours
@@ -266,9 +350,7 @@ final class Motore {
         s.profondo = r.deepHours
         s.letto = r.bedHour
         s.sveglia = r.wakeHour
-        var perGiorno = [Date: Double]()
-        for a in base.allenamenti { perGiorno[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.carico }
-        s.carico = base.giorni.map { perGiorno[$0] ?? 0 }
+        s.carico = carico(base)
         s.allenamenti = base.allenamenti.reversed()
         s.eta = base.eta
         s.maschio = base.maschio
@@ -298,6 +380,16 @@ final class Motore {
         let r = BGAppRefreshTaskRequest(identifier: compito)
         r.earliestBeginDate = Date().addingTimeInterval(1800)
         try? BGTaskScheduler.shared.submit(r)
+    }
+}
+
+extension Base {
+    /// Un battito a riposo molto sopra il solito è un giorno senza orologio di notte, non cuore stanco.
+    mutating func togliRiposiImpossibili() {
+        let s = serie(.riposo), veri = s.compactMap { $0 }.sorted()
+        guard veri.count >= 7 else { return }
+        let mediana = veri[veri.count / 2]
+        metriche[.riposo] = s.map { v in v.flatMap { $0 > mediana * 1.35 ? nil : $0 } }
     }
 }
 

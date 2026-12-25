@@ -49,7 +49,7 @@ final class Invio {
     static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, esami: [Esame: Double]) -> J {
         var o: [String: J] = [
             "modulo": "Perf",
-            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute (bracciale Fitbit, corse da Garmin). Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato.",
+            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'orologio Garmin attraverso Garmin Connect; la palestra viene da Life. Se orologio.fermo è vero, Garmin Connect non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprire Garmin Connect. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato.",
             "oggi": giorno(g),
             "ultimi_giorni": .arr(giorni(s, 60)),
             "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
@@ -57,6 +57,16 @@ final class Invio {
         let c = Carico.quadro(s.carico)
         o["carico"] = .obj(["stato": .str(c.stato.rawValue), "significato": .str(c.stato.spiegazione), "forma_42_giorni": tondo(c.formaOggi, 1),
                             "fatica_7_giorni": tondo(c.faticaOggi, 1), "rapporto": tondo(c.rapporto, 2)])
+        o["carico"]?["giorni_per_stato_ultimi_30"] = .obj(Dictionary(grouping: c.stati.suffix(30), by: \.rawValue).mapValues { .n($0.count) })
+        if let r = c.ottimale { o["carico"]?["fatica_ottimale"] = .obj(["da": tondo(r.lowerBound, 1), "a": tondo(r.upperBound, 1)]) }
+        if let w = Motore.s.orologio {
+            o["orologio"] = .obj(["app": .str(w.app), "ultimo_dato": .str("\(Formati.iso(w.ultimo)) \(Formati.ora(w.ultimo))"), "fermo": .bool(w.fermo)])
+        }
+        let zone = ZoneFC.tue
+        o["zone_battito"] = .obj(Dictionary(uniqueKeysWithValues: (1...5).map { ("zona_\($0)", J.str(zone.testo($0) + " bpm")) }))
+        if !Moduli.s.muscoli.isEmpty {
+            o["muscoli_pronti_pct"] = .obj(Dictionary(Moduli.s.muscoli.map { ($0.nome, J.n($0.pronto)) }, uniquingKeysWith: { a, _ in a }))
+        }
         if let e = EtaBiologica.calcola(s, esami: esami) {
             o["eta_biologica"] = .obj(["stima": tondo(e.eta, 1), "scarto_anni": tondo(e.scarto, 1), "margine_anni": tondo(e.margine),
                                        "che_cosa_pesa": .arr(e.pezzi.map { .obj(["nome": .str($0.nome), "anni": tondo($0.anni, 1), "valore": .str($0.valore)]) })])
@@ -88,7 +98,7 @@ final class Invio {
     static func allenamento(_ a: Allenamento) -> J {
         .obj(["data": .str(Formati.iso(a.inizio)), "ora": .str(Formati.ora(a.inizio)), "tipo": .str(a.nome), "minuti": tondo(a.minuti),
               "km": tondo(a.km, 2), "passo": .opz(a.passo), "fc_media": tondo(a.fc), "fc_max": tondo(a.fcMax), "kcal": tondo(a.kcal),
-              "carico": tondo(a.carico), "fonte": .str(a.fonte)])
+              "carico": tondo(a.carico), "fonte": .str(a.fonte), "sensazioni": Diario.s.nota(a.id).isEmpty ? .null : .str(Diario.s.nota(a.id))])
     }
 
     static func giorno(_ g: Giornata) -> J {
@@ -96,6 +106,8 @@ final class Invio {
             "data": .str(Formati.iso(g.giorno)), "calcolato_alle": .str(Formati.ora(g.calcolata)),
             "recupero": intero(g.recupero), "sonno": intero(g.sonno), "sforzo": intero(g.sforzo), "energia": intero(g.energia), "stress": intero(g.stress),
             "giudizio": .str(g.livello.titolo), "perche": .str(g.motivo), "sforzo_consiglio": .str(g.consiglioSforzo),
+            "stress_da_sveglio": intero(g.stressVeglia), "stress_nel_sonno": intero(g.stressSonno), "obiettivo_stimato_dal_carico": .bool(g.obiettivoStimato),
+            "obiettivo_sforzo": g.obiettivoDa == nil ? .null : .obj(["da": intero(g.obiettivoDa), "a": intero(g.obiettivoA)]),
             "in_taratura": .bool(g.inTaratura), "notti_registrate": .n(g.notti),
             "zone_battito_minuti": .arr(g.zone.map { tondo($0 / 60) }),
             "allenamenti": .arr(g.allenamenti.map(allenamento)),

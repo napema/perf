@@ -76,7 +76,8 @@ enum Salute {
     // MARK: Permessi
 
     private static var daScrivere: Set<HKSampleType> {
-        [tipo(.peso), tipo(.acqua), tipo(.caffeina), HKCategoryType(.sleepAnalysis)]
+        // Gli allenamenti li salvano le pagine di Life, che qui usano i permessi di Perf.
+        [tipo(.peso), tipo(.acqua), tipo(.caffeina), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.energia)]
     }
 
     private static var daLeggere: Set<HKObjectType> {
@@ -85,6 +86,7 @@ enum Salute {
         tipi.insert(HKObjectType.workoutType())
         tipi.insert(HKQuantityType(.height))
         tipi.insert(HKQuantityType(.distanceCycling))
+        tipi.insert(HKQuantityType(.runningPower))
         tipi.insert(HKCharacteristicType(.dateOfBirth))
         tipi.insert(HKCharacteristicType(.biologicalSex))
         return tipi
@@ -94,6 +96,12 @@ enum Salute {
         guard disponibile else { throw ErroreRete(messaggio: "Salute non è disponibile su questo dispositivo.") }
         try await negozio.requestAuthorization(toShare: daScrivere, read: daLeggere)
         Preferenze.saluteChiesta = true
+    }
+
+    /// Vero se c'è qualcosa che iOS non ha ancora mai chiesto alla persona.
+    static func daRichiedere() async -> Bool {
+        guard disponibile else { return false }
+        return (try? await negozio.statusForAuthorizationRequest(toShare: daScrivere, read: daLeggere)) == .shouldRequest
     }
 
     // MARK: Lettura
@@ -116,7 +124,7 @@ enum Salute {
         let eta = etaDaSalute(adesso) ?? Preferenze.eta
         let lista = await allenamenti(da: primo, a: adesso, fcMassima: Preferenze.fcMassima(eta: eta))
 
-        // Fitbit non scrive i minuti di esercizio: si ricavano dagli allenamenti.
+        // Garmin e Fitbit non scrivono i minuti di esercizio: si ricavano dagli allenamenti.
         if (metriche[.esercizio] ?? []).allSatisfy({ $0 == nil }) {
             var minuti = [Date: Double]()
             for a in lista { minuti[c.startOfDay(for: a.inizio), default: 0] += a.minuti }
@@ -191,10 +199,15 @@ enum Salute {
                 fc = valore(s?.averageQuantity(), .battito)
                 massima = valore(s?.maximumQuantity(), .battito)
             }
-            let (nome, simbolo, cardio) = descrizione(w.workoutActivityType)
+            var (nome, simbolo, cardio) = descrizione(w.workoutActivityType)
+            if w.workoutActivityType == .running, w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true {
+                (nome, simbolo) = ("Corsa su tapis", "figure.run.treadmill")
+            }
             let distanza = w.statistics(for: tipo(.distanza))?.sumQuantity() ?? w.statistics(for: HKQuantityType(.distanceCycling))?.sumQuantity()
             let km = distanza.map { $0.doubleValue(for: .meterUnit(with: .kilo)) }.flatMap { $0 > 0.05 ? $0 : nil }
             let minuti = max(0, w.duration / 60)
+            // Una seduta aperta e chiusa subito non è un allenamento.
+            if minuti < 3 && km == nil { continue }
             letti.append(Allenamento(
                 id: w.uuid.uuidString, nome: nome, simbolo: simbolo, inizio: w.startDate, fine: w.endDate, minuti: minuti,
                 kcal: w.statistics(for: tipo(.energia))?.sumQuantity().flatMap { valore($0, .energia) },
@@ -204,7 +217,7 @@ enum Salute {
         return senzaDoppioni(letti)
     }
 
-    /// Bracciale, orologio e Life possono registrare la stessa seduta. Ne resta
+    /// Orologio, bracciale e Life possono registrare la stessa seduta. Ne resta
     /// una: Garmin per le corse, poi chi ha il battito.
     static func senzaDoppioni(_ tutti: [Allenamento]) -> [Allenamento] {
         func pregio(_ a: Allenamento) -> Int {
@@ -212,11 +225,14 @@ enum Salute {
             return (f.contains("garmin") || f.contains("connect") ? 4 : 0) + (a.fc != nil ? 2 : 0) + (a.km != nil ? 1 : 0)
         }
         var tenuti: [Allenamento] = []
-        for a in tutti.sorted(by: { pregio($0) > pregio($1) }) {
+        for a in tutti.sorted(by: { (pregio($0), $0.inizio) > (pregio($1), $1.inizio) }) {
             let doppio = tenuti.contains { b in
                 let comune = min(a.fine, b.fine).timeIntervalSince(max(a.inizio, b.inizio))
                 let corto = min(a.fine.timeIntervalSince(a.inizio), b.fine.timeIntervalSince(b.inizio))
-                return comune > 0 && comune >= corto * 0.5
+                if comune > 0 && comune >= corto * 0.5 { return true }
+                // La stessa seduta salvata più volte a ore diverse: stessa app, stesso giorno, stessi numeri.
+                return a.fonte == b.fonte && a.nome == b.nome && !a.cardio && Calendar.current.isDate(a.inizio, inSameDayAs: b.inizio)
+                    && abs(a.minuti - b.minuti) < 0.1 && abs((a.kcal ?? 0) - (b.kcal ?? 0)) < 0.5
             }
             if !doppio { tenuti.append(a) }
         }
@@ -244,6 +260,17 @@ enum Salute {
         case .volleyball: ("Pallavolo", "figure.volleyball", true)
         default: ("Allenamento", "figure.mixed.cardio", true)
         }
+    }
+
+    /// Le letture dentro un allenamento, solo dall'app che l'ha registrato: il
+    /// telefono in tasca conta gli stessi passi e li raddoppierebbe.
+    static func dentro(_ a: Allenamento, _ tipo: HKQuantityType, _ unita: HKUnit) async -> [ScoringTimedValue] {
+        let filtro = HKQuery.predicateForSamples(withStart: a.inizio.addingTimeInterval(-2), end: a.fine.addingTimeInterval(2))
+        let q = HKSampleQueryDescriptor(predicates: [HKSamplePredicate.quantitySample(type: tipo, predicate: filtro)],
+                                        sortDescriptors: [SortDescriptor(\HKQuantitySample.startDate)])
+        return ((try? await q.result(for: negozio)) ?? [])
+            .filter { $0.sourceRevision.source.name == a.fonte }
+            .map { ScoringTimedValue(start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: unita)) }
     }
 
     // MARK: Chi sei
@@ -285,7 +312,7 @@ enum Salute {
 
     private static var osservatori: [HKObserverQuery] = []
 
-    /// Quando Salute riceve dati nuovi dal bracciale, Perf li legge e li manda
+    /// Quando Salute riceve dati nuovi dall'orologio, Perf li legge e li manda
     /// a Life anche in sottofondo.
     static func osserva(_ alCambio: @escaping @Sendable () async -> Void) {
         guard disponibile, osservatori.isEmpty else { return }
@@ -337,10 +364,14 @@ enum Carico {
     struct Quadro {
         var forma: [Double]
         var fatica: [Double]
+        /// Lo stato di ogni giorno, l'ultimo è oggi.
+        var stati: [Stato]
         var stato: Stato
         var rapporto: Double?
         var formaOggi: Double { forma.last ?? 0 }
         var faticaOggi: Double { fatica.last ?? 0 }
+        /// Dove deve stare la fatica per tenere o alzare la forma senza esagerare.
+        var ottimale: ClosedRange<Double>? { stato == .taratura && formaOggi < 3 ? nil : formaOggi * 0.8...formaOggi * 1.3 }
     }
 
     /// Forma a 42 giorni e fatica a 7, come in Life.
@@ -353,19 +384,23 @@ enum Carico {
             forma.append(f)
             fatica.append(s)
         }
-        let attivi = carico.suffix(42).filter { $0 > 5 }.count
-        let rapporto = f > 1 ? s / f : nil
-        let massima = forma.suffix(42).max() ?? 0
-        let stato: Stato
-        if attivi < 10 { stato = .taratura } else {
-            switch rapporto ?? 1 {
-            case ..<0.8: stato = f > massima * 0.92 ? .picco : .calo
-            case ..<1.0: stato = .mantieni
-            case ..<1.3: stato = .produttivo
-            case ..<1.5: stato = .affaticato
-            default: stato = .troppo
+        let stati = carico.indices.map { i -> Stato in
+            let da = max(0, i - 41)
+            guard carico[da...i].filter({ $0 > 5 }).count >= 10 else { return .taratura }
+            let massima = forma[da...i].max() ?? 0
+            switch forma[i] > 1 ? fatica[i] / forma[i] : 1 {
+            case ..<0.8: return forma[i] > massima * 0.92 ? .picco : .calo
+            case ..<1.0: return .mantieni
+            case ..<1.3: return .produttivo
+            case ..<1.5: return .affaticato
+            default: return .troppo
             }
         }
-        return Quadro(forma: forma, fatica: fatica, stato: stato, rapporto: rapporto)
+        return Quadro(forma: forma, fatica: fatica, stati: stati, stato: stati.last ?? .taratura, rapporto: f > 1 ? s / f : nil)
+    }
+
+    /// Quanto pesa da solo un allenamento, da 0 a 100, sulla stessa scala dello sforzo del giorno.
+    static func sforzo(_ carico: Double, forma: Double) -> Int {
+        Int((100 * (1 - exp(-carico / min(1500, max(200, forma * 4.5))))).rounded())
     }
 }

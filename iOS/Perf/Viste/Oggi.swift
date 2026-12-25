@@ -11,6 +11,7 @@ struct VistaOggi: View {
     var body: some View {
         Pagina(colori: colori) {
             Settimana()
+            if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
             } else {
@@ -88,7 +89,7 @@ private struct Attesa: View {
                 }
             case .vuoto:
                 Intestazione(oggetto: .cuore, titolo: "Salute non mi dà dati")
-                Text("Controlla due cose:\n1. In Google Health, apri Connessioni, poi App e servizi, Apple Health, e attiva tutte le categorie.\n2. In Impostazioni, Salute, Accesso dati e dispositivi, Perf, attiva tutto.")
+                Text("Controlla due cose:\n1. Apri Garmin Connect, cerca nelle impostazioni le app collegate, poi Apple Salute, e attivala.\n2. In Impostazioni, Salute, Accesso dati e dispositivi, Perf, attiva tutto.")
                     .font(.subheadline)
                 PulsantePieno(testo: "Riprova", simbolo: "arrow.clockwise") { Task { await m.aggiorna(subito: true) } }
             default:
@@ -109,17 +110,9 @@ private struct Corpo: View {
         }
         .buttonStyle(.plain)
         if Calendar.current.isDateInToday(g.giorno), g.ritmo != nil { Stasera(g: g) }
+        Monitor(g: g)
+        if Calendar.current.isDateInToday(g.giorno) { Sezione(titolo: "Carico") { SchedaCarico() } }
         Linea(g: g)
-        if !g.parametri.isEmpty {
-            let letti = g.parametri.compactMap(\.posizione)
-            Sezione(titolo: "Parametri della notte", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) nella norma") {
-                Vetro(spazio: 14) {
-                    ForEach(g.parametri) { p in
-                        NavigationLink(value: p.metrica) { RigaFascia(parametro: p) }.buttonStyle(.plain)
-                    }
-                }
-            }
-        }
         Sezione(titolo: "Movimento") {
             Vetro {
                 HStack {
@@ -128,6 +121,46 @@ private struct Corpo: View {
                     }
                 }
             }
+        }
+        NavigationLink { TutteLeMisure() } label: {
+            HStack {
+                Label("Tutte le misure", systemImage: "square.grid.2x2").font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .contentShape(Rectangle())
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Il monitor della salute: ogni misura della notte contro la sua norma.
+private struct Monitor: View {
+    let g: Giornata
+
+    var body: some View {
+        let s = Motore.s.storico
+        let letti = g.parametri.compactMap(\.posizione)
+        // Le ore dormite si confrontano come le altre misure.
+        let fine = s.indice(g.giorno) ?? s.dormite.count
+        let fascia = Parametro.fascia(Array(s.dormite.prefix(fine).suffix(30)), margine: 0.5)
+        let sonno = Parametro(metrica: .esercizio, valore: g.notte?.dormite, basso: fascia?.0, alto: fascia?.1)
+        Sezione(titolo: "Monitor della salute", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) nella norma") {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                NavigationLink(value: Punteggio.sonno) {
+                    SchedaMonitor(nome: "Sonno", oggetto: .sonno, valore: g.notte.map { Formati.durata($0.dormite) }, norma: Norma(sonno.valore, fascia), su: true, frazione: sonno.frazione)
+                }
+                ForEach(g.parametri) { p in
+                    NavigationLink(value: p.metrica) {
+                        SchedaMonitor(nome: p.metrica == .riposo ? "A riposo" : p.metrica == .polso ? "Temp. polso" : p.metrica == .temperatura ? "Temperatura" : p.metrica.nome, oggetto: p.metrica.oggetto,
+                                      valore: p.valore.map { p.metrica.testo($0) }, unita: p.metrica.unita,
+                                      norma: Norma(p.valore, p.basso.flatMap { b in p.alto.map { (b, $0) } }), su: p.metrica.megliosu, frazione: p.frazione)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -243,6 +276,7 @@ private struct Linea: View {
         var colore: Color
         var fatto: Bool
         var allenamento: Allenamento?
+        var daFare = false
         var quando: Date { ora ?? .distantPast }
     }
 
@@ -260,7 +294,7 @@ private struct Linea: View {
             let passato = (i.fine ?? i.inizio) < adesso && !i.tuttoIlGiorno
             return Voce(id: i.id, ora: i.tuttoIlGiorno ? nil : i.inizio, titolo: i.titolo, sotto: i.dettaglio ?? (i.tipo == .compito ? "Da fare" : ""),
                         simbolo: i.tipo == .allenamento ? "figure.run" : i.tipo == .compito ? "checklist" : "calendar",
-                        colore: i.tipo == .allenamento ? .arancio : .azzurro, fatto: i.fatto || passato)
+                        colore: i.tipo == .allenamento ? .arancio : .azzurro, fatto: i.fatto || passato, daFare: i.tipo == .allenamento && !i.fatto)
         }
         return v.sorted { $0.quando < $1.quando }
     }
@@ -276,6 +310,13 @@ private struct Linea: View {
                 ForEach(mostrate) { v in
                     if let a = v.allenamento {
                         NavigationLink(value: a) { riga(v) }.buttonStyle(.plain)
+                    } else if v.daFare, Calendar.current.isDateInToday(g.giorno) {
+                        Button {
+                            tocco()
+                            Giro.s.fitness = .oggi
+                            Giro.s.scheda = .fitness
+                        } label: { riga(v) }
+                            .buttonStyle(.plain)
                     } else { riga(v) }
                 }
                 if lista.count > mostrate.count || tutto && lista.count > 5 {
@@ -300,7 +341,7 @@ private struct Linea: View {
                 if !v.sotto.isEmpty { Text(v.sotto).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            if v.allenamento != nil { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
+            if v.allenamento != nil || v.daFare { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
         }
         .opacity(v.fatto && v.allenamento == nil && v.id != "notte" ? 0.55 : 1)
         .contentShape(Rectangle())

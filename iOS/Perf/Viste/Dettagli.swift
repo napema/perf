@@ -12,7 +12,11 @@ struct VistaPunteggio: View {
         let v = g?.punteggio(punteggio)
         Pagina(colori: [punteggio.colore(v), punteggio.colore(v).opacity(0.5)]) {
             if let g {
-                testa(g, v)
+                if punteggio == .stress {
+                    Quadrante(valore: v, giudizio: punteggio.giudizio(v))
+                } else {
+                    testa(g, v)
+                }
                 switch punteggio {
                 case .sonno: DettaglioSonno(g: g)
                 case .recupero: DettaglioRecupero(g: g)
@@ -48,9 +52,11 @@ struct VistaPunteggio: View {
     }
 
     private func testa(_ g: Giornata, _ v: Int?) -> some View {
-        Vetro(tinta: punteggio.colore(v)) {
+        var fascia: ClosedRange<Double>?
+        if punteggio == .sforzo, let a = g.obiettivoDa, let b = g.obiettivoA, a < b { fascia = Double(a) / 100...Double(b) / 100 }
+        return Vetro(tinta: punteggio.colore(v)) {
             HStack(spacing: 18) {
-                Anello(valore: v.map { Double($0) / 100 }, colore: punteggio.colore(v), misura: 118, spessore: 12) {
+                Anello(valore: v.map { Double($0) / 100 }, colore: punteggio.colore(v), misura: 118, spessore: 12, fascia: fascia) {
                     VStack(spacing: 0) {
                         Icona3D(oggetto: punteggio.oggetto, misura: 30)
                         Text(Formati.intero(v)).font(.largeTitle.weight(.bold)).fontDesign(.rounded).monospacedDigit()
@@ -63,7 +69,7 @@ struct VistaPunteggio: View {
                     case .recupero: Consiglio(pagina: .recupero, giornata: g, riserva: g.motivo)
                     case .sforzo: Consiglio(pagina: .sforzo, giornata: g, riserva: g.consiglioSforzo)
                     case .energia: Text("Si carica dormendo e si consuma con movimento e stress.").font(.subheadline)
-                    case .stress: Text("Quanto il cuore lavora più del necessario mentre sei fermo. Sonno e allenamenti non contano.").font(.subheadline)
+                    case .stress: EmptyView()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +78,7 @@ struct VistaPunteggio: View {
     }
 
     private func fraseSonno(_ g: Giornata) -> String {
-        guard let n = g.notte else { return "Non vedo la notte. Se hai dormito con il bracciale, apri Google Health per sincronizzarlo." }
+        guard let n = g.notte else { return "Non vedo la notte. Se hai dormito con l'orologio, apri Garmin Connect per sincronizzarlo." }
         let manca = n.bisogno - n.dormite
         return manca > 0.25 ? "Hai dormito \(Formati.durata(n.dormite)): ne mancano \(Formati.durata(manca))." : "Hai dormito \(Formati.durata(n.dormite)): ti è bastato."
     }
@@ -234,7 +240,7 @@ private struct DettaglioRecupero: View {
                 Vetro(spazio: 14) {
                     ForEach(g.parametri) { p in NavigationLink(value: p.metrica) { RigaFascia(parametro: p) }.buttonStyle(.plain) }
                     if !g.parametri.contains(where: { $0.metrica == .hrv }) {
-                        Text("La HRV non arriva: Google Health non la passa a Salute. Il recupero per ora usa battito a riposo e sonno.").font(.caption).foregroundStyle(.secondary)
+                        Text("Manca la HRV: Garmin non la passa a Salute. Se la scrivi tu da Registra entra nel recupero, altrimenti contano battito a riposo e sonno.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -249,7 +255,7 @@ private struct DettaglioSforzo: View {
 
     var body: some View {
         if let a = g.obiettivoDa, let b = g.obiettivoA {
-            Sezione(titolo: "Obiettivo di oggi", nota: "da \(a) a \(b)") {
+            Sezione(titolo: "Sforzo ottimale", nota: "da \(a) a \(b)%") {
                 Vetro {
                     GeometryReader { geo in
                         let l = geo.size.width
@@ -261,13 +267,22 @@ private struct DettaglioSforzo: View {
                     }
                     .frame(height: 18)
                     Text(g.consiglioSforzo).font(.subheadline)
+                    if g.obiettivoStimato { Text("Manca il recupero di oggi: questo obiettivo viene dal carico delle ultime settimane.").font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
+        Vetro {
+            HStack {
+                Dato(nome: "In allenamento", valore: Formati.durata(g.allenamenti.reduce(0) { $0 + $1.minuti } / 60))
+                Dato(nome: "Calorie attive", valore: Metrica.energia.testo(g.valore(.energia)), unita: "kcal")
+                Dato(nome: "Passi", valore: Metrica.passi.testo(g.valore(.passi)))
+            }
+        }
+        SchedaCarico()
         if g.zone.reduce(0, +) > 0 { Sezione(titolo: "Zone del battito") { Vetro { ZoneBattito(zone: g.zone) } } }
         if !g.allenamenti.isEmpty {
-            Sezione(titolo: "Allenamenti") {
-                Vetro(spazio: 14) { ForEach(g.allenamenti) { a in NavigationLink(value: a) { RigaAllenamento(a: a) }.buttonStyle(.plain) } }
+            Sezione(titolo: "Che cosa ha pesato") {
+                Vetro(spazio: 14) { ForEach(g.allenamenti) { a in NavigationLink(value: a) { RigaAllenamento(a: a, conSforzo: true) }.buttonStyle(.plain) } }
             }
         }
         if g.battito.count > 3 {
@@ -278,29 +293,11 @@ private struct DettaglioSforzo: View {
     }
 }
 
-struct ZoneBattito: View {
-    let zone: [Double]
-    private let nomi = ["Riposo", "Zona 1, molto facile", "Zona 2, facile", "Zona 3, medio", "Zona 4, duro", "Zona 5, massimo"]
-    private let colori: [Color] = [.secondary, .azzurro, .verde, .ambra, .arancio, .corallo]
-
-    var body: some View {
-        // Il riposo riempie sempre la giornata: si guarda da uno in su.
-        let massimo = max(1, zone.dropFirst().max() ?? 1)
-        ForEach(Array(zone.indices.dropFirst().reversed()), id: \.self) { i in
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(nomi[i]).font(.subheadline)
-                    Barra(quota: zone[i] / massimo, colore: colori[i], altezza: 6)
-                }
-                Text(Formati.durata(zone[i] / 3600)).font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 72, alignment: .trailing)
-            }
-        }
-    }
-}
-
 struct RigaAllenamento: View {
     let a: Allenamento
     var conData = false
+    /// Nella pagina dello sforzo conta quanto ha pesato, non quanto era lungo.
+    var conSforzo = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -312,8 +309,8 @@ struct RigaAllenamento: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(a.km.map { "\(Formati.numero($0, decimali: 2)) km" } ?? Formati.durata(a.minuti / 60)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                Text(a.passo ?? a.fc.map { "\(Formati.numero($0)) bpm" } ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(conSforzo ? "+\(Carico.sforzo(a.carico, forma: Carico.quadro(Motore.s.storico.carico).formaOggi))%" : a.km.map { "\(Formati.numero($0, decimali: 2)) km" } ?? Formati.durata(a.minuti / 60)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(conSforzo ? Formati.durata(a.minuti / 60) : a.passo ?? a.fc.map { "\(Formati.numero($0)) bpm" } ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .contentShape(Rectangle())
@@ -321,47 +318,7 @@ struct RigaAllenamento: View {
     }
 }
 
-struct VistaAllenamento: View {
-    let a: Allenamento
-    @State private var battito: [Punto] = []
-    @State private var zone: [Double] = []
-
-    var body: some View {
-        Pagina(colori: [.arancio, .corallo]) {
-            Vetro(tinta: .arancio) {
-                HStack {
-                    Dato(nome: "Durata", valore: Formati.durata(a.minuti / 60))
-                    if let km = a.km { Dato(nome: "Distanza", valore: Formati.numero(km, decimali: 2), unita: "km") }
-                    if let p = a.passo { Dato(nome: "Passo", valore: p.replacingOccurrences(of: " /km", with: ""), unita: "/km") }
-                }
-                HStack {
-                    Dato(nome: "Battito medio", valore: a.fc.map { Formati.numero($0) } ?? "-", unita: "bpm")
-                    Dato(nome: "Battito massimo", valore: a.fcMax.map { Formati.numero($0) } ?? "-", unita: "bpm")
-                    Dato(nome: "Calorie", valore: a.kcal.map { Formati.numero($0) } ?? "-", unita: "kcal")
-                }
-                HStack {
-                    Dato(nome: "Carico", valore: Formati.numero(a.carico))
-                    Dato(nome: "Registrato da", valore: a.fonte)
-                }
-            }
-            if battito.count > 2 {
-                Sezione(titolo: "Battito") { Vetro { GraficoLinea(punti: battito, colore: .corallo, unita: "bpm", aOre: true) } }
-                Sezione(titolo: "Zone") { Vetro { ZoneBattito(zone: zone) } }
-            }
-            Domanda(testo: "Com'è andata la mia ultima seduta di \(a.nome.lowercased()) rispetto alle altre?")
-        }
-        .navigationTitle(a.nome)
-        .navigationSubtitle("\(Formati.giorno(a.inizio)), \(Formati.ora(a.inizio))")
-        .toolbarTitleDisplayMode(.inline)
-        .task {
-            let letti = await Salute.campioni(.battito, da: a.inizio, a: a.fine)
-            battito = Motore.sfoltisci(letti, minuti: a.minuti > 90 ? 2 : 0.5)
-            zone = Motore.zone(letti, fcMassima: Preferenze.fcMassima(eta: Motore.s.storico.eta))
-        }
-    }
-}
-
-// MARK: Energia e stress
+// MARK: Energia e respiro
 
 private struct DettaglioEnergia: View {
     let g: Giornata
@@ -381,27 +338,6 @@ private struct DettaglioEnergia: View {
                 }
             }
         }
-    }
-}
-
-private struct DettaglioStress: View {
-    let g: Giornata
-
-    var body: some View {
-        if g.curvaStress.count > 1 {
-            let alto = g.curvaStress.filter { $0.valore >= 60 }.count, medio = g.curvaStress.filter { $0.valore >= 30 && $0.valore < 60 }.count
-            Sezione(titolo: "La giornata") {
-                Vetro {
-                    GraficoLinea(punti: g.curvaStress, colore: .azzurro, scala: 0...100, aOre: true)
-                    HStack {
-                        Dato(nome: "Alto", valore: Formati.durata(Double(alto) / 2))
-                        Dato(nome: "Medio", valore: Formati.durata(Double(medio) / 2))
-                        Dato(nome: "Calmo", valore: Formati.durata(Double(g.curvaStress.count - alto - medio) / 2))
-                    }
-                }
-            }
-        }
-        Sezione(titolo: "Calmati adesso") { Vetro { Respiro() } }
     }
 }
 

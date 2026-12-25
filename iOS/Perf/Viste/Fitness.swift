@@ -1,29 +1,122 @@
+import LifeModuli
 import SwiftUI
 
+/// Fitness ha cinque parti: la prima è di Perf, le altre sono proprio quelle di Life.
 struct VistaFitness: View {
+    enum Parte: String, CaseIterable, Identifiable {
+        case carico = "Riepilogo", oggi = "Allenati", palestra = "Palestra", mobilita = "Mobilità", piano = "Piano"
+        var id: String { rawValue }
+
+        var simbolo: String {
+            switch self {
+            case .carico: "chart.line.uptrend.xyaxis"
+            case .oggi: "play.fill"
+            case .palestra: "dumbbell.fill"
+            case .mobilita: "figure.flexibility"
+            case .piano: "calendar"
+            }
+        }
+
+        var pagina: PaginaLife.Scheda? {
+            switch self {
+            case .carico: nil
+            case .oggi: .oggi
+            case .palestra: .palestra
+            case .mobilita: .mobilita
+            case .piano: .piano
+            }
+        }
+    }
+
+    private var giro: Giro { .s }
+
+    var body: some View {
+        Group {
+            if let pagina = giro.fitness.pagina {
+                if Moduli.s.pronti, Rete.s.connesso {
+                    // Una pagina nuova per parte: quella di prima smette di lavorare.
+                    PaginaLife(pagina).id(giro.fitness)
+                } else {
+                    DaCollegare()
+                }
+            } else {
+                Riepilogo()
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { scelta }
+        .toolbarTitleDisplayMode(.inline)
+        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0) }
+        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0) }
+    }
+
+    private var scelta: some View {
+        ScrollViewReader { lettore in
+            ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        ForEach(Parte.allCases) { p in
+                            let attiva = p == giro.fitness
+                            Button {
+                                tocco()
+                                giro.fitness = p
+                            } label: {
+                                Label(p.rawValue, systemImage: p.simbolo)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(attiva ? Color.white : .primary)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 38)
+                                    .contentShape(Capsule())
+                                    .glassEffect(attiva ? .regular.tint(.arancio).interactive() : .regular.interactive(), in: .capsule)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(attiva ? .isSelected : [])
+                            .id(p)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                }
+            }
+            .onChange(of: giro.fitness) { _, p in withAnimation { lettore.scrollTo(p, anchor: .center) } }
+        }
+    }
+}
+
+private struct DaCollegare: View {
+    var body: some View {
+        Pagina(colori: [.arancio, .corallo]) {
+            Vetro {
+                Intestazione(oggetto: .attivita, titolo: "I tuoi allenamenti di Life")
+                if Rete.s.connesso {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Preparo allenamenti e mobilità.").font(.subheadline)
+                    }
+                } else {
+                    Text("Palestra, corse, mobilità e piano sono gli stessi di Life: entra con il tuo account e li usi da qui.").font(.subheadline)
+                    NavigationLink { Accesso() } label: { Text("Collega Life").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 34) }
+                        .buttonStyle(.glassProminent)
+                }
+            }
+        }
+        .navigationTitle("Fitness")
+    }
+}
+
+private struct Riepilogo: View {
     private var m: Motore { .s }
 
     var body: some View {
         let s = m.storico
-        let q = Carico.quadro(s.carico)
         Pagina(colori: [.arancio, .ambra, .corallo]) {
             Adesso()
             SettimanaAllenamenti()
-            Sezione(titolo: "Carico", nota: q.stato.rawValue) {
-                Vetro(tinta: colore(q.stato)) {
-                    HStack {
-                        Dato(nome: "Forma, 6 settimane", valore: Formati.numero(q.formaOggi, decimali: 1))
-                        Dato(nome: "Fatica, 7 giorni", valore: Formati.numero(q.faticaOggi, decimali: 1))
-                        Dato(nome: "Rapporto", valore: q.rapporto.map { Formati.numero($0, decimali: 2) } ?? "-")
-                    }
-                    GraficoCarico(quadro: q)
-                    Text(q.stato.spiegazione).font(.subheadline)
-                }
-            }
+            Sezione(titolo: "Carico") { SchedaCarico() }
+            SchedaMuscoli()
             Cardio()
             Sezione(titolo: "Storico", nota: "\(s.allenamenti.count) in 4 mesi") {
                 Vetro(spazio: 14) {
-                    if s.allenamenti.isEmpty { Text("Nessun allenamento in Salute. Le corse arrivano da Garmin Connect, la palestra da Life.").font(.subheadline).foregroundStyle(.secondary) }
+                    if s.allenamenti.isEmpty { Text("Nessun allenamento in Salute. Le corse arrivano da Garmin Connect, la palestra da qui o da Life.").font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(s.allenamenti.prefix(6)) { a in NavigationLink(value: a) { RigaAllenamento(a: a, conData: true) }.buttonStyle(.plain) }
                     if s.allenamenti.count > 6 {
                         NavigationLink { TuttiAllenamenti() } label: { Text("Vedi tutti").font(.subheadline.weight(.medium)) }
@@ -34,19 +127,6 @@ struct VistaFitness: View {
         }
         .refreshable { await m.aggiorna(subito: true) }
         .navigationTitle("Fitness")
-        .toolbarTitleDisplayMode(.inlineLarge)
-        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0) }
-        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0) }
-    }
-
-    private func colore(_ s: Carico.Stato) -> Color {
-        switch s {
-        case .taratura: .azzurro
-        case .calo: .ambra
-        case .mantieni, .produttivo, .picco: .verde
-        case .affaticato: .arancio
-        case .troppo: .corallo
-        }
     }
 }
 
@@ -59,9 +139,7 @@ private struct Adesso: View {
                 Intestazione(oggetto: .attivita, titolo: seduta.map { $0.fatto ? "Fatta: \($0.titolo)" : $0.titolo } ?? "Oggi", coda: seduta.map { Formati.ora($0.inizio) })
                 Consiglio(pagina: .fitness, giornata: g, riserva: riserva(g, seduta))
                 if let seduta, !seduta.fatto {
-                    PulsantePieno(testo: "Apri in Life", simbolo: "arrow.up.right") {
-                        if let u = URL(string: "life://modulo/allenamenti") { UIApplication.shared.open(u) }
-                    }
+                    PulsantePieno(testo: "Vai alla seduta", simbolo: "play.fill") { withAnimation { Giro.s.fitness = .oggi } }
                 }
             }
         }
@@ -119,40 +197,11 @@ private struct SettimanaAllenamenti: View {
     }
 }
 
-private struct GraficoCarico: View {
-    let quadro: Carico.Quadro
-
-    var body: some View {
-        let c = Calendar.current
-        let oggi = c.startOfDay(for: Date())
-        let n = min(60, quadro.forma.count)
-        func punti(_ v: [Double]) -> [Punto] {
-            v.suffix(n).enumerated().compactMap { i, x in c.date(byAdding: .day, value: i - n + 1, to: oggi).map { Punto(ora: $0, valore: x) } }
-        }
-        let forma = punti(quadro.forma), fatica = punti(quadro.fatica)
-        let massimo = max(5, (forma + fatica).map(\.valore).max() ?? 5) * 1.1
-        return VStack(alignment: .leading, spacing: 6) {
-            ZStack {
-                Lineetta(punti: forma, colore: .verde, scala: 0...massimo)
-                Lineetta(punti: fatica, colore: .arancio, scala: 0...massimo)
-            }
-            .frame(height: 44)
-            HStack(spacing: 14) {
-                Label("Forma", systemImage: "circle.fill").foregroundStyle(Color.verde)
-                Label("Fatica", systemImage: "circle.fill").foregroundStyle(Color.arancio)
-                Spacer()
-                Text("ultimi 60 giorni").foregroundStyle(.secondary)
-            }
-            .font(.caption2)
-        }
-    }
-}
-
 private struct Cardio: View {
     var body: some View {
         let s = Motore.s.storico
         let c = Calendar.current
-        let corse = s.allenamenti.filter { $0.simbolo == "figure.run" && ($0.km ?? 0) > 0.5 }
+        let corse = s.allenamenti.filter { $0.corsa && ($0.km ?? 0) > 0.5 }
         let da = c.date(byAdding: .day, value: -28, to: Date()) ?? Date()
         let mese = corse.filter { $0.inizio >= da }
         Sezione(titolo: "Cardio", nota: "ultimi 28 giorni") {

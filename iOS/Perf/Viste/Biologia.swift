@@ -28,8 +28,7 @@ struct VistaBiologia: View {
                     }
                 }
             }
-            Sezione(titolo: "Cuore e respiro") { griglia([.hrv, .riposo, .vo2, .respiro, .ossigeno, .polso]) }
-            Sezione(titolo: "Corpo") { griglia([.peso, .grasso, .temperatura, .sistolica, .diastolica]) }
+            biomarcatori
             Sezione(titolo: "Esami del sangue", nota: esami.valori.isEmpty ? nil : Formati.breve(esami.data)) {
                 Vetro {
                     if esami.valori.isEmpty {
@@ -55,19 +54,16 @@ struct VistaBiologia: View {
     }
 
     @ViewBuilder private func testa(_ e: EtaBiologica.Esito?) -> some View {
-        Vetro(tinta: .lilla) {
-            if let e {
-                HStack(spacing: 16) {
-                    Icona3D(oggetto: .cuore, misura: 64)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Età biologica").font(.subheadline).foregroundStyle(.secondary)
-                        Text(Formati.numero(e.eta, decimali: 1)).font(.system(size: 46, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text(abs(e.scarto) < 0.3 ? "Come la tua età" : "\(Formati.numero(abs(e.scarto), decimali: 1)) anni \(e.scarto < 0 ? "in meno" : "in più") della tua età")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(e.scarto <= 0.3 ? Color.verde : .arancio)
-                    }
-                }
+        if let e {
+            VStack(spacing: 6) {
+                ArcoEta(esito: e)
+                Text(abs(e.scarto) < 0.3 ? "Come la tua età" : "\(Formati.numero(abs(e.scarto), decimali: 1)) anni \(e.scarto < 0 ? "in meno" : "in più") della tua età")
+                    .font(.headline).foregroundStyle(e.scarto <= 0.3 ? Color.verde : .arancio)
                 Text("Stima su \(e.giorni) giorni, più o meno \(Formati.numero(e.margine)) anni. Non è una diagnosi.").font(.caption).foregroundStyle(.secondary)
-            } else {
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            Vetro(tinta: .lilla) {
                 Intestazione(oggetto: .cuore, titolo: "Età biologica")
                 if s.eta == nil {
                     Text("Serve la tua data di nascita: scrivila in Salute, oppure metti l'età nelle impostazioni di Perf.").font(.subheadline)
@@ -82,28 +78,116 @@ struct VistaBiologia: View {
         }
     }
 
-    private func griglia(_ m: [Metrica]) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(m) { x in
-                let ultimo = s.ultimo(x)
-                NavigationLink(value: x) {
-                    Vetro(spazio: 6) {
-                        Intestazione(oggetto: x.oggetto, titolo: x.nome).lineLimit(1).minimumScaleFactor(0.75)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(x.testo(ultimo?.valore)).font(.title2.weight(.bold)).fontDesign(.rounded).monospacedDigit()
-                            Text(ultimo == nil ? "" : x.unita).font(.caption).foregroundStyle(.secondary)
-                        }
-                        let punti = s.punti(s.serie(x), ultimi: 30)
-                        if punti.count > 2, let a = punti.map(\.valore).min(), let b = punti.map(\.valore).max() {
-                            Lineetta(punti: punti, colore: .corallo, scala: (a - x.margine)...(b + x.margine))
-                        } else {
-                            Text(ultimo.map { Formati.giorno($0.giorno) } ?? "Nessuna misura").font(.caption).foregroundStyle(.secondary).frame(height: 44, alignment: .top)
-                        }
+    /// Prima quelli che hanno dati; gli altri in una riga sola.
+    @ViewBuilder private var biomarcatori: some View {
+        let tutti: [Metrica] = [.peso, .hrv, .riposo, .vo2, .grasso, .respiro, .ossigeno, .polso, .temperatura, .sistolica, .diastolica]
+        let pieni = tutti.filter { s.ultimo($0) != nil }
+        let vuoti = tutti.filter { s.ultimo($0) == nil }
+        Sezione(titolo: "Biomarcatori") {
+            ForEach(pieni) { m in NavigationLink(value: m) { RigaBiomarcatore(m: m) }.buttonStyle(.plain) }
+            if !vuoti.isEmpty {
+                Text("In Salute non trovo: \(vuoti.map { $0 == .hrv || $0 == .vo2 ? $0.nome : $0.nome.lowercased() }.joined(separator: ", ")).")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
+            NavigationLink { TutteLeMisure() } label: { Text("Mostra tutte le misure").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).frame(height: 30) }
+                .buttonStyle(.glass)
+        }
+    }
+}
+
+/// L'arco dell'età: al centro quella anagrafica, cinque anni per parte.
+private struct ArcoEta: View {
+    let esito: EtaBiologica.Esito
+
+    var body: some View {
+        let quota = min(1, max(0, (esito.eta - esito.anagrafica + 5) / 10))
+        let colore: Color = esito.scarto <= 0.3 ? .verde : .arancio
+        ZStack(alignment: .bottom) {
+            Canvas { contesto, spazio in
+                let raggio = min(spazio.width / 2 - 16, spazio.height - 34)
+                let centro = CGPoint(x: spazio.width / 2, y: raggio + 14)
+                func punto(_ q: Double, _ r: Double) -> CGPoint {
+                    let angolo = (180 + 180 * q) * .pi / 180
+                    return CGPoint(x: centro.x + cos(angolo) * r, y: centro.y + sin(angolo) * r)
+                }
+                for i in 0...80 {
+                    let q = Double(i) / 80
+                    let anno = i % 8 == 0
+                    var tacca = Path()
+                    tacca.move(to: punto(q, raggio - (anno ? 16 : 9)))
+                    tacca.addLine(to: punto(q, raggio))
+                    let dentro = q >= min(0.5, quota) && q <= max(0.5, quota)
+                    contesto.stroke(tacca, with: .color(dentro ? colore : Color.primary.opacity(anno ? 0.4 : 0.18)), style: StrokeStyle(lineWidth: anno ? 2.5 : 1.5, lineCap: .round))
+                }
+                // Bianco l'età vera, colorato quella del corpo.
+                let vera = punto(0.5, raggio - 8), corpo = punto(quota, raggio - 8)
+                contesto.fill(Path(ellipseIn: CGRect(x: vera.x - 5, y: vera.y - 5, width: 10, height: 10)), with: .color(.primary))
+                contesto.fill(Path(ellipseIn: CGRect(x: corpo.x - 9, y: corpo.y - 9, width: 18, height: 18)), with: .color(colore))
+                for (q, eta) in [(0.0, esito.anagrafica - 5), (1.0, esito.anagrafica + 5)] {
+                    let p = punto(q, raggio - 6)
+                    contesto.draw(Text(Formati.numero(eta)).font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: p.x, y: p.y + 14))
+                }
+            }
+            VStack(spacing: 0) {
+                Icona3D(oggetto: .cuore, misura: 44)
+                Text("Età biologica").font(.subheadline).foregroundStyle(.secondary)
+                Text(Formati.numero(esito.eta, decimali: 1)).font(.system(size: 60, weight: .bold, design: .rounded)).monospacedDigit()
+                Text("La tua età: \(Formati.numero(esito.anagrafica, decimali: 1))").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 14)
+        }
+        .frame(height: 214)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Età biologica \(Formati.numero(esito.eta, decimali: 1)), la tua età è \(Formati.numero(esito.anagrafica, decimali: 1))")
+    }
+}
+
+/// Una misura per riga: come va e quanto vale, con la linea a destra.
+private struct RigaBiomarcatore: View {
+    let m: Metrica
+
+    /// Le ultime due settimane contro le sei prima.
+    private func tendenza(_ punti: [Punto]) -> (String, String, Color) {
+        let taglio = Date().addingTimeInterval(-14 * 86_400), inizio = Date().addingTimeInterval(-56 * 86_400)
+        let ora = punti.filter { $0.ora >= taglio }.map(\.valore), prima = punti.filter { $0.ora < taglio && $0.ora >= inizio }.map(\.valore)
+        guard ora.count >= 2, prima.count >= 3, let a = Motore.media(ora), let b = Motore.media(prima) else {
+            return ("Tendenza in arrivo", "clock", .secondary)
+        }
+        let scarto = a - b
+        if abs(scarto) < m.margine { return ("Stabile", "arrow.right.circle.fill", .secondary) }
+        let sale = scarto > 0
+        let colore: Color = m.megliosu == nil ? .azzurro : m.megliosu == sale ? .verde : .arancio
+        return (sale ? "In salita" : "In discesa", sale ? "arrow.up.right.circle.fill" : "arrow.down.right.circle.fill", colore)
+    }
+
+    var body: some View {
+        let s = Motore.s.storico
+        let punti = s.punti(s.serie(m), ultimi: 90)
+        let (parola, simbolo, colore) = tendenza(punti)
+        Vetro {
+            HStack(spacing: 12) {
+                Icona3D(oggetto: m.oggetto, misura: 32)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(m.nome).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 5) {
+                        Image(systemName: simbolo).foregroundStyle(colore)
+                        Text(parola).foregroundStyle(colore)
+                    }
+                    .font(.caption.weight(.medium))
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(m.testo(s.ultimo(m)?.valore)).font(.title3.weight(.bold)).fontDesign(.rounded).monospacedDigit()
+                        Text(m.unita).font(.caption2).foregroundStyle(.secondary)
                     }
                 }
-                .buttonStyle(.plain)
+                Spacer(minLength: 6)
+                if punti.count > 2 {
+                    LineaFascia(punti: punti, colore: colore == .secondary ? .azzurro : colore, fascia: Storico.fascia(s.serie(m), margine: m.margine)).frame(width: 118)
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

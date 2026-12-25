@@ -68,9 +68,10 @@ struct VistaImpostazioni: View {
                     Text("anni").foregroundStyle(.secondary)
                 }
             } header: { Text("Tu") } footer: {
-                Text("Il battito massimo decide zone e carico. Se lo lasci vuoto lo stimo dall'età. L'età conta solo se in Salute manca la data di nascita.")
+                Text("Il battito massimo decide zone e carico. Se lo lasci vuoto uso quello di Life, o lo stimo dall'età. L'età conta solo se in Salute manca la data di nascita.")
             }
             Section("Salute") {
+                NavigationLink { PaginaFonti() } label: { Label("Fonti dei dati", systemImage: "antenna.radiowaves.left.and.right") }
                 Button("Rivedi i permessi", systemImage: "heart.text.square") { Task { try? await Salute.chiediPermesso(); await Motore.s.aggiorna(subito: true) } }
                 Button("Rileggi tutto", systemImage: "arrow.clockwise") { Task { await Motore.s.aggiorna(subito: true) } }
             }

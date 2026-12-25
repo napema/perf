@@ -29,6 +29,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf.punteggi
         SWIFT_VERSION: "6.0"
         DEFINES_MODULE: YES
+  # Allenamenti e Mobilità di Life. La compilazione scarica in iOS/Life il commit fissato in
+  # codemagic.yaml; qui dentro si aggiunge solo Ponte, l'unica parte che Perf vede.
+  LifeModuli:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Life/Life
+        excludes:
+          - Risorse/**
+          - Info.plist
+          - "*.entitlements"
+          - Assets.xcassets
+          - Core/Rete.swift
+      - path: Life/Condiviso
+      - path: Ponte
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf.moduli
+        DEFINES_MODULE: YES
   Perf:
     type: application
     platform: iOS
@@ -36,8 +55,13 @@ targets:
       - path: Perf
         excludes:
           - Info.plist
+      - path: Life/Life/Risorse/logica.js
+        buildPhase: resources
+      - path: Life/Life/Risorse/esercizi.json
+        buildPhase: resources
     dependencies:
       - target: HealthScoring
+      - target: LifeModuli
     info:
       path: Perf/Info.plist
       properties:
@@ -53,7 +77,9 @@ targets:
           - UIInterfaceOrientationPortrait
         CADisableMinimumFrameDurationOnPhone: true
         NSHealthShareUsageDescription: Perf legge sonno, battito, movimento, allenamenti e misure del corpo per calcolare recupero, sonno e sforzo.
-        NSHealthUpdateUsageDescription: Perf salva in Salute il peso, l'acqua, la caffeina e i pisolini che registri qui.
+        NSHealthUpdateUsageDescription: Perf salva in Salute gli allenamenti di palestra e mobilità che fai qui, il peso, l'acqua, la caffeina e i pisolini.
+        NSCameraUsageDescription: Per scattare le foto dei progressi di Mobilità.
+        NSPhotoLibraryUsageDescription: Per scegliere le foto dei progressi di Mobilità.
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:

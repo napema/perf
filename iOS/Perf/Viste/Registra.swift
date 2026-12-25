@@ -6,6 +6,8 @@ struct VistaRegistra: View {
     @State private var peso = 70.0
     @State private var mostraPeso = false
     @State private var mostraPisolino = false
+    @State private var mostraHRV = false
+    @State private var hrv = 60.0
     @State private var minuti = 20.0
     @State private var fatto: String?
     @State private var errore: String?
@@ -22,9 +24,22 @@ struct VistaRegistra: View {
                         tasto("Espresso", "cup.and.saucer.fill", .arancio, sotto: totale("caffeina", "mg")) { caffeina(65, "Espresso segnato") }
                         tasto("Caffè lungo", "mug.fill", .arancio, sotto: "120 mg") { caffeina(120, "Caffè segnato") }
                         tasto("Acqua", "drop.fill", .azzurro, sotto: totale("acqua", "ml")) { acqua() }
-                        tasto("Peso", "scalemass.fill", .lilla, sotto: Motore.s.storico.ultimo(.peso).map { "\(Metrica.peso.testo($0.valore)) kg" }) { withAnimation { mostraPeso.toggle(); mostraPisolino = false } }
-                        tasto("Pisolino", "powersleep", .lilla, sotto: nil) { withAnimation { mostraPisolino.toggle(); mostraPeso = false } }
+                        tasto("Peso", "scalemass.fill", .lilla, sotto: Motore.s.storico.ultimo(.peso).map { "\(Metrica.peso.testo($0.valore)) kg" }) { withAnimation { mostraPeso.toggle(); mostraPisolino = false; mostraHRV = false } }
+                        tasto("Pisolino", "powersleep", .lilla, sotto: nil) { withAnimation { mostraPisolino.toggle(); mostraPeso = false; mostraHRV = false } }
                         tasto("Alcol", "wineglass.fill", .corallo, sotto: totale("alcol", "")) { d.aggiungi("alcol", 1, oggi); ok("Bicchiere segnato") }
+                        tasto("HRV della notte", "waveform.path.ecg", .verde, sotto: d.valore(Diario.hrv, oggi).map { "\(Formati.numero($0)) ms" }) { withAnimation { mostraHRV.toggle(); mostraPeso = false; mostraPisolino = false } }
+                    }
+                    if mostraHRV {
+                        Vetro {
+                            Stepper(value: $hrv, in: 10...250, step: 1) { Text("\(Formati.numero(hrv)) ms").font(.title2.weight(.bold)).monospacedDigit() }
+                            Text("La trovi in Garmin Connect, stato HRV, media della notte. Dopo cinque notti entra nel recupero. Se un'altra app la scrive in Salute, vale quella.").font(.caption).foregroundStyle(.secondary)
+                            PulsantePieno(testo: "Salva la HRV") {
+                                d.segna(Diario.hrv, hrv, oggi)
+                                ok("HRV salvata")
+                                mostraHRV = false
+                                Task { await Motore.s.aggiorna(subito: true) }
+                            }
+                        }
                     }
                     if mostraPeso {
                         Vetro {
@@ -55,7 +70,10 @@ struct VistaRegistra: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fatto", systemImage: "checkmark") { chiudi() } } }
         }
-        .onAppear { if let p = Motore.s.storico.ultimo(.peso)?.valore { peso = (p * 10).rounded() / 10 } }
+        .onAppear {
+            if let h = Motore.s.storico.ultimo(.hrv)?.valore { hrv = h.rounded() }
+            if let p = Motore.s.storico.ultimo(.peso)?.valore { peso = (p * 10).rounded() / 10 }
+        }
     }
 
     private func totale(_ voce: String, _ unita: String) -> String? {

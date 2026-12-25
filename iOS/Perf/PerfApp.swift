@@ -15,9 +15,11 @@ struct PerfApp: App {
         .onChange(of: fase) { _, nuova in
             switch nuova {
             case .active:
-                Motore.s.avvia()
-                Task { await Motore.s.aggiorna() }
+                Moduli.s.collega()
+                Moduli.s.visibile(true)
+                Task { await Motore.s.apri() }
             case .background:
+                Moduli.s.visibile(false)
                 Motore.programma()
             default: break
             }
@@ -32,6 +34,7 @@ final class Giro {
     static let s = Giro()
     enum Scheda: Hashable { case oggi, fitness, diario, biologia, registra }
     var scheda = Scheda.oggi
+    var fitness = VistaFitness.Parte.carico
     var registra = false
     var chiedi = false
     var domanda: String?

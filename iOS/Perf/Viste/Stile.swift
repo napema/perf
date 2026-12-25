@@ -350,6 +350,8 @@ struct GraficoLinea: View {
     var scala: ClosedRange<Double>? = nil
     var aOre = false
     var altezza: CGFloat = 170
+    /// Per i numeri che si scrivono in un altro modo, come il passo.
+    var formato: ((Double) -> String)?
     @State private var scelto: Date?
 
     private var vicino: Punto? {
@@ -372,7 +374,7 @@ struct GraficoLinea: View {
                 .frame(maxWidth: .infinity, minHeight: 70)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text(vicino.map { "\(aOre ? Formati.ora($0.ora) : Formati.giorno($0.ora)): \(Formati.numero($0.valore, decimali: decimali)) \(unita)" } ?? " ")
+                Text(vicino.map { "\(aOre ? Formati.ora($0.ora) : Formati.giorno($0.ora)): \(formato?($0.valore) ?? "\(Formati.numero($0.valore, decimali: decimali)) \(unita)")" } ?? " ")
                     .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
                 Chart {
                     if let fascia, let da = punti.first?.ora, let a = punti.last?.ora {
@@ -395,7 +397,16 @@ struct GraficoLinea: View {
                 }
                 .chartYScale(domain: dominio)
                 .chartXSelection(value: $scelto)
-                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) }
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { v in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let n = v.as(Double.self) {
+                                Text(formato?(n).replacingOccurrences(of: " /km", with: "") ?? n.formatted(.number.precision(.fractionLength(0...2)).locale(Formati.it)))
+                            }
+                        }
+                    }
+                }
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                         AxisGridLine()

@@ -55,3 +55,6 @@ punteggi.log
 iOS/Perf/Core/Config.swift
 iOS/*.xcodeproj
 iOS/Perf/Info.plist
+
+# Il codice di Life scaricato dalla compilazione
+iOS/Life/
