@@ -24,26 +24,27 @@ print(udid, tipo, sistema)')
 echo "Simulatore $TIPO, $SISTEMA"
 SIM2=$(xcrun simctl create "Perf 2" "$TIPO" "$SISTEMA")
 
-# I simulatori si accendono mentre si compila.
-accendi() {
-  xcrun simctl boot "$1" || true
-  xcrun simctl bootstatus "$1" -b > /dev/null
-  xcrun simctl status_bar "$1" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-}
-accendi "$SIM" & A=$!
-accendi "$SIM2" & B=$!
-# I test dei punteggi non dipendono dall'app: girano intanto che si compila.
-(cd Packages/WellnessKit && swift test --jobs 4) > punteggi.log 2>&1 & P=$!
 
 INIZIO=$SECONDS
-if ! xcodebuild build-for-testing "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" > foto.log 2>&1; then
+if ! xcodebuild build-for-testing "${OPZIONI[@]}" -destination "generic/platform=iOS Simulator" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO > foto.log 2>&1; then
   echo "NON COMPILA"
   grep -E "error:" foto.log | sort -u | head -60
   exit 1
 fi
 echo "Compilato in $((SECONDS - INIZIO)) s"
 python3 strumenti/mancanti.py > mancanti.txt || true
+
+# I test dei punteggi non dipendono dall'app: girano mentre i simulatori si accendono.
+(cd Packages/WellnessKit && swift test --jobs 4) > punteggi.log 2>&1 & P=$!
+accendi() {
+  xcrun simctl boot "$1" || true
+  perl -e 'alarm 300; exec @ARGV' xcrun simctl bootstatus "$1" -b > /dev/null || echo "Avvio lento: $1"
+  xcrun simctl status_bar "$1" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+}
+accendi "$SIM" & A=$!
+accendi "$SIM2" & B=$!
 wait $A $B || true
+echo "Simulatori accesi a $SECONDS s"
 
 APP=build-prove/Build/Products/Debug-iphonesimulator/Prism.app
 ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
