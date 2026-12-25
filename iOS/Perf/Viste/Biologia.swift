@@ -9,6 +9,7 @@ struct VistaBiologia: View {
         let e = Motore.s.eta
         Pagina(colori: [.lilla]) {
             testa(e)
+            SchedaClaude(pagina: .biologia)
             if let e {
                 RitmoEta(esito: e)
                 Sezione(titolo: "Che cosa la muove", nota: "anni, media di 6 mesi") {

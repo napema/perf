@@ -65,7 +65,7 @@ struct VistaRegistra: View {
                 }
                 .padding(16)
             }
-            .background { SfondoVivo(colori: [.corallo, .azzurro]) }
+            .background { SfondoVivo(colori: [.corallo]) }
             .navigationTitle("Registra")
             .toolbarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fatto", systemImage: "checkmark") { chiudi() } } }

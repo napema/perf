@@ -15,6 +15,8 @@ struct VistaOggi: View {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
+            } else if m.giorno > Date() {
+                GiornoFuturo(giorno: m.giorno)
             } else {
                 Attesa()
             }
@@ -24,6 +26,11 @@ struct VistaOggi: View {
         .navigationSubtitle(m.letto.map { "Dati delle \(Formati.ora($0))" } ?? "Leggo Salute")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
+            if !Calendar.current.isDateInToday(m.giorno) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Oggi") { tocco(); withAnimation(.snappy) { m.giorno = Calendar.current.startOfDay(for: Date()) } }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { VistaImpostazioni() } label: { Image(systemName: "person.crop.circle") }
                     .accessibilityLabel("Profilo e impostazioni")
@@ -36,45 +43,98 @@ struct VistaOggi: View {
     }
 }
 
-/// Gli ultimi sette giorni, con l'anello del recupero.
+/// I giorni in fila, con quello scelto sempre al centro: a sinistra com'è andata, a destra che cosa viene.
 private struct Settimana: View {
     private var m: Motore { .s }
 
     var body: some View {
         let c = Calendar.current
         let oggi = c.startOfDay(for: Date())
-        let indietro = max(6, c.dateComponents([.day], from: m.giorno, to: oggi).day ?? 0)
-        let giorni = (0...min(29, indietro + 7)).compactMap { c.date(byAdding: .day, value: -$0, to: oggi) }.reversed()
+        let giorni = (-32...10).compactMap { c.date(byAdding: .day, value: $0, to: oggi) }
+        let recuperi = m.storico.serie(.recupero)
         ScrollViewReader { lettore in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Array(giorni), id: \.self) { d in
-                        let valore = m.storico.indice(d).flatMap { m.storico.serie(.recupero).indices.contains($0) ? m.storico.serie(.recupero)[$0] : nil }.map { Int($0) }
-                        let scelto = c.isDate(d, inSameDayAs: m.giorno)
-                        Button {
-                            tocco()
-                            withAnimation { m.giorno = d }
-                        } label: {
-                            VStack(spacing: 5) {
-                                Text(d.formatted(.dateTime.weekday(.narrow).locale(Formati.it))).font(.caption2).foregroundStyle(.secondary)
-                                Anello(valore: valore.map { Double($0) / 100 }, colore: valore == nil ? .secondary : Livello(valore).colore, misura: 32, spessore: 3.5) {
-                                    Text(d.formatted(.dateTime.day())).font(.caption.weight(scelto ? .bold : .regular)).monospacedDigit()
-                                }
+                HStack(spacing: 0) {
+                    ForEach(giorni, id: \.self) { d in
+                        cella(d, oggi: oggi, recupero: m.storico.indice(d).flatMap { recuperi.indices.contains($0) ? recuperi[$0] : nil }.map { Int($0) })
+                            // Sette per volta: tre prima, tre dopo.
+                            .containerRelativeFrame(.horizontal, count: 7, spacing: 0)
+                            .id(d)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .onAppear { lettore.scrollTo(m.giorno, anchor: .center) }
+            // Alla prima apertura le misure arrivano un attimo dopo.
+            .task { lettore.scrollTo(m.giorno, anchor: .center) }
+            .onChange(of: m.giorno) { _, d in withAnimation(.snappy) { lettore.scrollTo(d, anchor: .center) } }
+        }
+        .padding(.vertical, 6)
+        .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .scheda()
+    }
+
+    private func cella(_ d: Date, oggi: Date, recupero: Int?) -> some View {
+        let c = Calendar.current
+        let scelto = c.isDate(d, inSameDayAs: m.giorno), eOggi = d == oggi, futuro = d > oggi
+        let seduta = futuro ? LifeDati.s.seduta(d) : nil
+        let lontano = (c.dateComponents([.day], from: oggi, to: d).day ?? 0) > 7
+        return Button {
+            tocco()
+            withAnimation(.snappy) { m.giorno = d }
+        } label: {
+            VStack(spacing: 5) {
+                Text(eOggi ? "Oggi" : d.formatted(.dateTime.weekday(.narrow).locale(Formati.it)))
+                    .font(.caption2.weight(eOggi ? .bold : .medium)).foregroundStyle(eOggi ? Color.corallo : .secondary).lineLimit(1).fixedSize()
+                Anello(valore: recupero.map { Double($0) / 100 }, colore: recupero == nil ? .secondary : Livello(recupero).colore, misura: 34, spessore: 3.5) {
+                    Text(d.formatted(.dateTime.day())).font(.footnote.weight(scelto ? .bold : .medium)).monospacedDigit()
+                }
+                .opacity(futuro ? 0.6 : 1)
+                Circle().fill(seduta == nil ? Color.clear : .arancio).frame(width: 4, height: 4)
+            }
+            .padding(.top, 8).padding(.bottom, 5)
+            .frame(maxWidth: .infinity)
+            .background { if scelto { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.12)).padding(.horizontal, 2) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(lontano)
+        .accessibilityLabel(futuro ? "\(Formati.giorno(d)), \(seduta?.titolo ?? "niente in programma")" : "\(Formati.giorno(d)), recupero \(Formati.intero(recupero))")
+        .accessibilityAddTraits(scelto ? .isSelected : [])
+    }
+}
+
+/// Un giorno che deve ancora venire: gli impegni e che cosa dice Claude della seduta.
+private struct GiornoFuturo: View {
+    let giorno: Date
+
+    var body: some View {
+        let voci = LifeDati.s.del(giorno)
+        Sezione(titolo: "In programma", nota: Rete.s.connesso ? nil : "Life non è collegata") {
+            Vetro(spazio: 16) {
+                if voci.isEmpty { Text("Niente in programma.").font(.subheadline).foregroundStyle(.secondary) }
+                ForEach(voci) { v in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Text(v.tuttoIlGiorno ? "Giorno" : Formati.ora(v.inizio)).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(v.titolo).font(.subheadline.weight(.medium))
+                                if let d = v.dettaglio, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                             }
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 7)
-                            .background { if scelto { Capsule().fill(Color.primary.opacity(0.10)) } }
+                            Spacer(minLength: 0)
+                            if v.tipo == .allenamento, Moduli.s.pronti {
+                                Button("Apri", systemImage: "chevron.right") { tocco(); Regia.s.dettaglio(id(v)) }.labelStyle(.iconOnly).font(.caption.weight(.semibold)).buttonStyle(.glass)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(Formati.giorno(d)), recupero \(Formati.intero(valore))")
-                        .id(d)
+                        if v.tipo == .allenamento { ConsiglioSeduta(id: id(v)) }
                     }
                 }
             }
-            .onAppear { lettore.scrollTo(m.giorno, anchor: .trailing) }
-            .onChange(of: m.giorno) { _, d in withAnimation { lettore.scrollTo(d, anchor: .center) } }
         }
     }
+
+    private func id(_ v: Impegno) -> String { v.id.hasPrefix("seduta|") ? String(v.id.dropFirst(7)) : v.id }
 }
 
 private struct Attesa: View {
@@ -96,27 +156,6 @@ private struct Attesa: View {
             default:
                 Text("Per questo giorno non c'è nessun dato.").font(.subheadline).foregroundStyle(.secondary)
             }
-        }
-    }
-}
-
-/// Quello che Claude dice di oggi, scritto dal server di casa.
-private struct SchedaClaude: View {
-    let parola: Coach.Parola
-
-    var body: some View {
-        Vetro(spazio: 10) {
-            HStack {
-                Label(parola.titolo.isEmpty ? "Claude" : parola.titolo, systemImage: "sparkles").font(.subheadline.weight(.semibold)).foregroundStyle(Color.corallo)
-                Spacer()
-                Text("Claude, \(Formati.ora(parola.quando))").font(.caption).foregroundStyle(.secondary)
-            }
-            Text(parola.testo).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            Button("Rispondi", systemImage: "arrowshape.turn.up.left") {
-                tocco()
-                Giro.s.chiedi = true
-            }
-            .font(.footnote.weight(.medium)).buttonStyle(.glass)
         }
     }
 }
@@ -152,7 +191,6 @@ private struct Corpo: View {
 
     var body: some View {
         Anelli(g: g)
-        if let p = Coach.s.parola(g.giorno) { SchedaClaude(parola: p) }
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         HStack(spacing: 12) {
             NavigationLink(value: Punteggio.energia) { Mezza(p: .energia, v: g.energia, punti: g.curvaEnergia) }
@@ -180,7 +218,7 @@ private struct Corpo: View {
             }
             .padding(16)
             .contentShape(Rectangle())
-            .scheda()
+            .scheda(viva: true)
         }
         .buttonStyle(.plain)
     }
@@ -220,7 +258,7 @@ private struct Anelli: View {
     let g: Giornata
 
     var body: some View {
-        Vetro(spazio: 16) {
+        Vetro(spazio: 16, tinta: g.recupero == nil ? nil : g.livello.colore) {
             HStack(alignment: .top) {
                 anello(.sforzo)
                 Spacer(minLength: 4)
@@ -234,7 +272,7 @@ private struct Anelli: View {
                     Circle().fill(g.livello.colore).frame(width: 9, height: 9)
                     Text(g.livello.titolo).font(.headline)
                 }
-                Consiglio(pagina: .oggi, giornata: g, riserva: "\(g.motivo) \(g.consiglioSforzo)")
+                TestoClaude(pagina: .oggi, giornata: g, riserva: "\(g.motivo) \(g.consiglioSforzo)")
                 if g.inTaratura {
                     Text("Punteggi in taratura: \(g.notti) notti su \(Giornata.nottiPerTarare).").font(.caption).foregroundStyle(.secondary)
                 }

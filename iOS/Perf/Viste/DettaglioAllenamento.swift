@@ -52,6 +52,7 @@ struct VistaAllenamento: View {
     var body: some View {
         Pagina(colori: [.arancio, .corallo]) {
             testa
+            AnalisiAllenamento(a: a)
             riflessione
             numeri
             cuore

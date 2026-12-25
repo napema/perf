@@ -17,6 +17,7 @@ struct PaginaPalestra: View {
         let f = Moduli.s.foto, p = f.palestra
         Pagina(colori: [.arancio]) {
             if let b = f.oggi.bozza { SchedaRipresa(bozza: b) }
+            SchedaClaude(pagina: .palestra)
             ForEach(f.oggi.sedute.filter { $0.haPalestra && !$0.fattaPalestra && $0.stato == .daFare }) { SchedaSeduta(s: $0, parte: .palestra) }
             if let a = p.attenzione { Label(a, systemImage: "bandage").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4) }
             Sezione(titolo: "Routine", nota: "tocca per modificare") {
@@ -150,6 +151,7 @@ struct PaginaCorsa: View {
         let corse = Motore.s.storico.allenamenti.filter { $0.corsa && ($0.km ?? 0) > 0.5 }
         Pagina(colori: [.arancio]) {
             ForEach(f.oggi.sedute.filter(\.haCorsa)) { SchedaSeduta(s: $0, parte: .corsa) }
+            SchedaClaude(pagina: .corsa)
             if c.stima5k > 0 { obiettivo(c) }
             Cardio()
             if !c.ritmi.isEmpty {
@@ -240,6 +242,7 @@ struct PaginaMobilita: View {
                 Toggle("Oggi ho corso", isOn: Binding(get: { corso }, set: { Regia.s.segnaMobilita(corso: $0, ridotta: m.ridotta) })).font(.subheadline)
                 Toggle("Ho solo due minuti", isOn: Binding(get: { m.ridotta }, set: { Regia.s.segnaMobilita(corso: corso, ridotta: $0) })).font(.subheadline)
             }
+            SchedaClaude(pagina: .mobilita)
             Sezione(titolo: "Costanza", nota: "ultimi 28 giorni") {
                 Vetro(spazio: 14) {
                     HStack {
@@ -332,6 +335,10 @@ struct PaginaPiano: View {
                     if let b = s.blocco { Text("Blocco: \(b)").font(.footnote).foregroundStyle(.secondary) }
                     if let n = s.nota { Label(n, systemImage: "quote.bubble").font(.subheadline) }
                 }
+                if spostamento == 0 {
+                    SchedaCheck()
+                    SchedaClaude(pagina: .piano)
+                }
                 ForEach(s.giorni) { riga($0) }
             }
             Domanda(testo: "Questa settimana del piano va bene per come sto?")
@@ -398,6 +405,7 @@ struct PaginaPiano: View {
                 }
                 ForEach(g.sedute) { s in
                     Button { tocco(); Regia.s.dettaglio(s.id) } label: { seduta(s) }.buttonStyle(.plain)
+                    if s.stato == .daFare, !fatta(s) { ConsiglioSeduta(id: s.id).padding(.horizontal, 6) }
                 }
             }
         }
@@ -422,7 +430,7 @@ struct PaginaPiano: View {
             }
         }
         .padding(12)
-        .scheda(18)
+        .scheda(20, viva: true)
         .contentShape(Rectangle())
     }
 }

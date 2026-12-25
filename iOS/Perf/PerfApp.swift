@@ -96,7 +96,7 @@ private struct BarraChiedi: View {
         } label: {
             HStack(spacing: 10) {
                 Image("soma.mark").font(.body.weight(.semibold)).foregroundStyle(Color.corallo)
-                Text(Coach.s.collegato ? "Chiedi a Claude" : "Chiedi qualcosa ai tuoi dati").font(.subheadline.weight(.medium)).lineLimit(1)
+                Text("Chiedi a Claude").font(.subheadline.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(.secondary)
             }

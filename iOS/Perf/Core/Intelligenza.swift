@@ -16,6 +16,8 @@ final class Intelligenza {
         var errore = false
     }
 
+    /// Spenta di partenza: parla Claude. Si accende solo dalle impostazioni.
+    var attiva = UserDefaults.standard.bool(forKey: "perf.apple") { didSet { UserDefaults.standard.set(attiva, forKey: "perf.apple") } }
     private(set) var messaggi: [Messaggio] = []
     private(set) var scrive = false
     private(set) var consigli: [String: String] = [:]
@@ -100,9 +102,9 @@ final class Intelligenza {
 
     // MARK: Il consiglio di ogni pagina
 
-    enum Pagina: String { case oggi, sonno, recupero, sforzo, stress, fitness, biologia }
+    enum Pagina: String { case oggi, sonno, recupero, sforzo, energia, stress, biologia, diario, fitness, carico, corsa, palestra, mobilita, piano }
 
-    func consiglio(_ p: Pagina, _ g: Giornata) -> String? { consigli[Self.chiave(p, g)] }
+    func consiglio(_ p: Pagina, _ g: Giornata) -> String? { attiva ? consigli[Self.chiave(p, g)] : nil }
 
     private static func chiave(_ p: Pagina, _ g: Giornata) -> String {
         // Cambia quando cambiano i numeri che contano, non a ogni passo.
@@ -111,7 +113,7 @@ final class Intelligenza {
 
     func prepara(_ p: Pagina, _ g: Giornata) async {
         let k = Self.chiave(p, g)
-        guard consigli[k] == nil, !inCorso.contains(k), ostacolo == nil, !g.vuota else { return }
+        guard attiva, consigli[k] == nil, !inCorso.contains(k), ostacolo == nil, !g.vuota else { return }
         inCorso.insert(k)
         defer { inCorso.remove(k) }
         let tema = switch p {
@@ -121,6 +123,9 @@ final class Intelligenza {
         case .sforzo: "Dimmi in due frasi se oggi devo muovermi ancora o fermarmi, e come."
         case .stress: "Dimmi in due frasi com'è il mio stress oggi e una cosa semplice da fare adesso."
         case .fitness: "Dimmi in due frasi come sta andando il mio allenamento e che cosa fare nella prossima seduta."
+        case .energia: "Dimmi in due frasi quanta energia mi resta e come usarla."
+        case .carico, .corsa, .palestra, .mobilita, .piano: "Dimmi in due frasi come va il mio allenamento, guardando \(p.rawValue)."
+        case .diario: "Dimmi in due frasi quali abitudini mi fanno bene e quali male."
         case .biologia: "Dimmi in due frasi quale abitudine mi conviene cambiare per stare meglio nel tempo."
         }
         let s = LanguageModelSession(instructions: Self.regole + "\nAl massimo due frasi brevi. Non ripetere tutti i numeri.")

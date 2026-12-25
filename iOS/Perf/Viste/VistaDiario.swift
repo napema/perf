@@ -13,6 +13,7 @@ struct VistaDiario: View {
                 Text("Effetti").tag(1)
             }
             .pickerStyle(.segmented)
+            SchedaClaude(pagina: .diario)
             if pagina == 0 { compila } else { Effetti() }
         }
         .navigationTitle("Diario")

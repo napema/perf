@@ -3,8 +3,12 @@
 Un piccolo servizio che tiene Claude Code sempre pronto sul server di casa. Quando fai una domanda in Perf,
 o arrivano la notte o un allenamento, risponde Claude con il tuo abbonamento.
 
+Quando i dati cambiano scrive anche l'analisi di ogni pagina, il consiglio per ogni seduta dei prossimi giorni e,
+quando premi Check plan, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
+
 - Non apre porte e non espone Claude come API: parla solo verso fuori, con Life e con Anthropic.
 - In chat può leggere i dati di Life e, se glielo chiedi, spostare o cambiare una seduta. Nient'altro.
+- Ricorda quello che gli scrivi in "Cosa sa di te" e quello che impara parlando. Lo leggi e lo cancelli da Perf.
 - I due segreti stanno solo in Portainer. Mai nella repo.
 
 ## Installarlo
@@ -27,6 +31,7 @@ o arrivano la notte o un allenamento, risponde Claude con il tuo abbonamento.
 | --- | --- | --- |
 | `MODELLO` | `haiku`, `sonnet` o `opus` | `sonnet` |
 | `IMPEGNO` | quanto ragiona: `low`, `medium`, `high` | `low` |
+| `IMPEGNO_ANALISI` | quanto ragiona su analisi e Check plan | `medium` |
 | `NTFY_URL` | avviso immediato con l'app ntfy, senza dati nel testo | niente |
 
 Per aggiornarlo: nello stack, Pull and redeploy.
@@ -34,10 +39,11 @@ Per aggiornarlo: nello stack, Pull and redeploy.
 ## Quando qualcosa non va
 
 - **"L'accesso a Claude non vale più"**: rifai i passi 4, 5 e 6.
-- **"Hai raggiunto il limite del tuo piano"**: domande e consigli consumano lo stesso abbonamento della chat.
+- **"Hai raggiunto il limite del tuo piano"**: domande e consigli consumano lo stesso abbonamento della chat. Le analisi pesano di più: al massimo dodici
+  volte al giorno, mai di notte. Per consumare meno metti `IMPEGNO_ANALISI` a `low`.
 - **Server spento in Perf**: guarda i Logs del contenitore.
 
 ## Provarlo senza Umbrel
 
-`node umbrel/coach.test.mjs` controlla quando partono i consigli. `node umbrel/prova.mjs` fa due domande vere a Claude
+`node umbrel/coach.test.mjs` e `node umbrel/insieme.test.mjs` controllano tutto il giro con un Claude finto, senza consumare. `node umbrel/prova.mjs` fa due domande vere a Claude
 contro una Life finta, e dice quanto ci mette.

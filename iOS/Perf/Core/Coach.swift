@@ -26,6 +26,13 @@ final class Coach {
         var quando: Date
     }
 
+    /// Una cosa che Claude ha imparato parlando.
+    struct Ricordo: Identifiable, Hashable, Codable, Sendable {
+        var id: String
+        var testo: String
+        var quando: Date
+    }
+
     private struct Copia: Codable {
         var parole: [Parola] = []
         var scambi: [Scambio] = []
@@ -40,6 +47,9 @@ final class Coach {
     private(set) var scambi: [Scambio] = []
     /// L'ultimo segno di vita del server.
     private(set) var vivo: Date?
+    private(set) var ricordi: [Ricordo] = []
+    /// Le richieste ancora vive: la riga è una sola, e una non deve cancellare l'altra.
+    @ObservationIgnored private var richieste: [String: J] = [:]
     @ObservationIgnored private var lavoro: Task<Void, Never>?
     @ObservationIgnored private var giro: Task<Void, Never>?
     @ObservationIgnored private var nuova = false
@@ -67,6 +77,7 @@ final class Coach {
         let v = riga.valore
         func data(_ j: J) -> Date { Date(timeIntervalSince1970: j.d / 1000) }
         if v.vivo.vero { vivo = data(v.vivo) }
+        ricordi = v.ricordi.list.compactMap { x in x.testo.str.map { Ricordo(id: x.id.t, testo: $0, quando: data(x.quando)) } }
         let gia = Set(parole.map(\.id))
         let lette = v.consigli.list.compactMap { x -> Parola? in
             guard let id = x.id.str, let testo = x.testo.str, !testo.isEmpty else { return nil }
@@ -103,9 +114,25 @@ final class Coach {
         giro = Task {
             while !Task.isCancelled {
                 if lavoro == nil { await leggi() }
-                try? await Task.sleep(for: .seconds(45))
+                await Letture.s.leggi()
+                try? await Task.sleep(for: .seconds(Letture.s.attesa ? 4 : 45))
             }
         }
+    }
+
+    /// Ricomincia a guardare subito: è appena partita una richiesta.
+    func guarda() { visibile(true) }
+
+    func scrivi(_ chiave: String, _ valore: J) async throws {
+        guard let utente = Rete.s.sessione?.userId else { throw ErroreRete(messaggio: "prima collega Life dal profilo.") }
+        try await Rete.s.upsert("atlas_meta", [.obj([
+            "user_id": .str(utente), "modulo": .str(Self.modulo), "chiave": .str(chiave), "up": .num((Date().timeIntervalSince1970 * 1000).rounded()), "valore": valore,
+        ])], conflitto: "user_id,modulo,chiave")
+    }
+
+    func richiedi(_ nuove: [String: J]) async throws {
+        richieste.merge(nuove) { _, n in n }
+        try await scrivi(Self.mie, .obj(richieste))
     }
 
     // MARK: Chiedere
@@ -136,13 +163,9 @@ final class Coach {
     }
 
     private func manda(_ x: Scambio, daCapo: Bool) async throws {
-        guard let utente = Rete.s.sessione?.userId else { throw ErroreRete(messaggio: "prima collega Life dal profilo.") }
         let ms = (x.quando.timeIntervalSince1970 * 1000).rounded()
         let d: J = .obj(["id": .str(x.id), "testo": .str(String(x.domanda.prefix(2000))), "quando": .num(ms), "nuova": .bool(daCapo)])
-        try await Rete.s.upsert("atlas_meta", [.obj([
-            "user_id": .str(utente), "modulo": .str(Self.modulo), "chiave": .str(Self.mie), "up": .num((Date().timeIntervalSince1970 * 1000).rounded()),
-            "valore": .obj(["domande": .arr([d])]),
-        ])], conflitto: "user_id,modulo,chiave")
+        try await richiedi(["domande": .arr([d])])
     }
 
     private func chiude(_ id: String, _ testo: String) {
@@ -170,7 +193,10 @@ final class Coach {
     func uscito() {
         ricomincia()
         parole = []
+        ricordi = []
+        richieste = [:]
         vivo = nil
+        Letture.s.uscito()
         Archivio.scrivi(Copia(), "coach")
     }
 }

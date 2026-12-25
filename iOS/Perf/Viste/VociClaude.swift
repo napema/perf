@@ -1,0 +1,435 @@
+import LifeModuli
+import SwiftUI
+
+// Le parole di Claude dentro le pagine. Apple Intelligence compare solo se accesa dalle impostazioni.
+
+/// Il pezzo corto, da mettere dentro una scheda: la conclusione, e sotto l'analisi intera.
+struct TestoClaude: View {
+    let pagina: Intelligenza.Pagina
+    let giornata: Giornata
+    var riserva: String?
+    @State private var aperta = false
+
+    var body: some View {
+        let l = Letture.s.pagina(pagina, giornata.giorno)
+        // In Oggi vince la più fresca: il consiglio del momento o l'analisi della giornata.
+        let parola = pagina == .oggi ? Coach.s.parola(giornata.giorno) : nil
+        let quando = Letture.s.quando(giornata.giorno)
+        let fresca = parola.map { $0.quando > (quando ?? .distantPast) } ?? false
+        let claude = fresca ? parola?.testo : l?.breve
+        let apple = claude == nil ? Intelligenza.s.consiglio(pagina, giornata) : nil
+        VStack(alignment: .leading, spacing: 10) {
+            if let t = claude ?? apple ?? riserva {
+                Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).contentTransition(.opacity)
+            }
+            if aperta, let l { Approfondimento(lettura: l) }
+            HStack(spacing: 8) {
+                if claude != nil {
+                    Firma(quando: fresca ? parola?.quando : quando)
+                } else if apple != nil {
+                    Label("Apple Intelligence", systemImage: "apple.intelligence").font(.caption2).foregroundStyle(.secondary)
+                } else if pagina == .oggi, Calendar.current.isDateInToday(giornata.giorno) {
+                    StatoAnalisi()
+                }
+                Spacer(minLength: 0)
+                if l != nil {
+                    Button(aperta ? "Chiudi" : "Approfondisci", systemImage: aperta ? "chevron.up" : "chevron.down") {
+                        tocco()
+                        withAnimation(.snappy) { aperta.toggle() }
+                    }
+                    .font(.footnote.weight(.semibold)).buttonStyle(.glass)
+                }
+            }
+        }
+        .animation(.default, value: claude)
+        .task(id: "\(pagina.rawValue)\(giornata.giorno)\(giornata.recupero ?? -1)\(giornata.sonno ?? -1)\(claude == nil)") {
+            if claude == nil { await Intelligenza.s.prepara(pagina, giornata) }
+        }
+    }
+}
+
+private struct Firma: View {
+    var quando: Date?
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "sparkles").foregroundStyle(Color.corallo)
+            Text(quando.map { "Claude, \(Formati.ora($0))" } ?? "Claude")
+        }
+        .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+    }
+}
+
+/// Che cosa sta facendo Claude quando la pagina non ha ancora parole sue.
+struct StatoAnalisi: View {
+    var body: some View {
+        let l = Letture.s
+        if l.analizza {
+            HStack(spacing: 7) {
+                ProgressView().controlSize(.mini)
+                Text("Claude sta analizzando i tuoi dati")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        } else if !Rete.s.connesso {
+            Text("Collega Life dal profilo per avere Claude.").font(.caption).foregroundStyle(.secondary)
+        } else if !Coach.s.collegato {
+            Text(Coach.s.maiVisto ? "Claude non è ancora collegato." : "Il server di Claude è spento.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            Button(l.errore == nil ? "Fai analizzare a Claude" : "Riprova l'analisi", systemImage: "sparkles") {
+                tocco()
+                Task { await l.rianalizza() }
+            }
+            .font(.footnote.weight(.semibold)).buttonStyle(.glass)
+        }
+    }
+}
+
+struct Approfondimento: View {
+    let lettura: Letture.Lettura
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !lettura.analisi.isEmpty {
+                Text(lettura.analisi).font(.subheadline).foregroundStyle(.primary.opacity(0.88)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            ForEach(lettura.punti, id: \.self) { p in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Circle().fill(p.segno == "bene" ? Color.verde : p.segno == "attenzione" ? .arancio : .secondary).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.nome).font(.footnote.weight(.semibold))
+                        if !p.nota.isEmpty { Text(p.nota).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 8)
+                    Text(p.valore).font(.subheadline.weight(.semibold)).fontDesign(.rounded).monospacedDigit().multilineTextAlignment(.trailing)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if !lettura.fare.isEmpty {
+                Label { Text(lettura.fare).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.right.circle.fill").foregroundStyle(Color.corallo) }
+            }
+            Button("Parlane con Claude", systemImage: "bubble.left.and.text.bubble.right") {
+                tocco()
+                Giro.s.chiedi = true
+            }
+            .font(.footnote.weight(.semibold)).buttonStyle(.glass)
+        }
+        .padding(.top, 2)
+    }
+}
+
+/// Una scheda intera per la pagina. Se Claude non ha ancora scritto niente non c'è, salvo una frase di riserva.
+struct SchedaClaude: View {
+    let pagina: Intelligenza.Pagina
+    var giornata: Giornata? = Motore.s.oggi
+    var riserva: String?
+
+    var body: some View {
+        if let g = giornata {
+            let l = Letture.s.pagina(pagina, g.giorno)
+            if l != nil || riserva != nil || Intelligenza.s.attiva {
+                Vetro(tinta: l == nil ? nil : .corallo) {
+                    if let l, !l.titolo.isEmpty { Text(l.titolo).font(.headline) }
+                    TestoClaude(pagina: pagina, giornata: g, riserva: riserva)
+                }
+            }
+        }
+    }
+}
+
+/// Un testo solo, per una misura.
+struct FraseClaude: View {
+    let testo: String
+    var body: some View {
+        Vetro(spazio: 8, tinta: .corallo) {
+            Text(testo).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Firma(quando: Letture.s.quando(Date()))
+        }
+    }
+}
+
+/// L'analisi di un allenamento fatto, già aperta.
+struct AnalisiAllenamento: View {
+    let a: Allenamento
+    var body: some View {
+        if let l = Letture.s.allenamento(a) {
+            Vetro(tinta: .corallo) {
+                if !l.titolo.isEmpty { Text(l.titolo).font(.headline) }
+                Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Approfondimento(lettura: l)
+                Firma()
+            }
+        }
+    }
+}
+
+// MARK: Le sedute
+
+/// Il consiglio per una seduta: perché conta, come farla, e che cosa fare se salta.
+struct ConsiglioSeduta: View {
+    let id: String
+    @State private var scelta: Parte?
+    private enum Parte { case come, salti }
+
+    var body: some View {
+        if let s = Letture.s.seduta(id) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "sparkles").font(.footnote).foregroundStyle(Color.corallo)
+                    Text(s.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    if !s.come.isEmpty { tasto("Come farla", .come) }
+                    if !s.salti.isEmpty { tasto("Se la salto", .salti) }
+                }
+                if let scelta {
+                    Text(scelta == .come ? s.come : s.salti).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }
+            }
+        }
+    }
+
+    private func tasto(_ nome: String, _ p: Parte) -> some View {
+        Button(nome, systemImage: scelta == p ? "chevron.up" : "chevron.down") {
+            tocco()
+            withAnimation(.snappy) { scelta = scelta == p ? nil : p }
+        }
+        .font(.footnote.weight(.semibold)).buttonStyle(.glass)
+    }
+}
+
+// MARK: Check plan
+
+/// La porta del controllo: si fa notare quando c'è una seduta persa.
+struct SchedaCheck: View {
+    @State private var aperto = false
+
+    var body: some View {
+        let perse = Moduli.s.saltate
+        Vetro(tinta: perse.isEmpty ? nil : .ambra) {
+            HStack(spacing: 12) {
+                Icona3D(oggetto: .energia, misura: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(perse.isEmpty ? "Il piano regge?" : perse.count == 1 ? "Una seduta saltata" : "\(perse.count) sedute saltate").font(.headline)
+                    Text(perse.isEmpty ? "Claude lo ricontrolla con recupero e calendario." : perse.prefix(2).map(\.titolo).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            PulsantePieno(testo: "Check plan", simbolo: "checklist", occupato: Letture.s.controlla) { aperto = true }
+        }
+        .sheet(isPresented: $aperto) { VistaCheck() }
+    }
+}
+
+struct VistaCheck: View {
+    @Environment(\.dismiss) private var chiudi
+    @State private var nota = ""
+    @State private var scelte: Set<String> = []
+    @FocusState private var scrive: Bool
+    private var l: Letture { .s }
+
+    var body: some View {
+        NavigationStack {
+            Pagina(colori: [.arancio]) {
+                if !Coach.s.collegato, !l.controlla {
+                    Vetro { Label(Coach.s.maiVisto ? "Claude non è ancora collegato." : "Il server di Claude non dà segni di vita.", systemImage: "exclamationmark.circle").font(.subheadline) }
+                }
+                if l.controlla { lavora } else if let p = l.piano { esito(p) }
+                if !l.controlla { richiesta }
+            }
+            .navigationTitle("Check plan")
+            .navigationSubtitle(l.controlla ? "Claude sta guardando" : l.piano.map { "\(Formati.giorno($0.quando)), \(Formati.ora($0.quando))" } ?? "")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { chiudi() } }
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fatto") { scrive = false } }
+            }
+        }
+        .onAppear {
+            // Un controllo di poco fa vale ancora, uno vecchio no.
+            let valido = l.piano.map { $0.errore == nil && $0.applicato == nil && Date().timeIntervalSince($0.quando) < 2 * 3600 } ?? false
+            if !valido, !l.controlla, Coach.s.collegato { Task { await l.controllaPiano() } }
+            seleziona()
+        }
+        .onChange(of: l.piano) { _, _ in seleziona() }
+    }
+
+    private func seleziona() { scelte = Set(l.piano?.modifiche.filter { !$0.fatta }.map(\.id) ?? []) }
+
+    private var lavora: some View {
+        Vetro {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Guardo sedute saltate, recupero, carico e calendario. Può volerci un minuto: puoi anche uscire e tornare.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func esito(_ p: Letture.Piano) -> some View {
+        if let e = p.errore {
+            Vetro { Label(e, systemImage: "exclamationmark.circle").font(.subheadline) }
+        } else {
+            Vetro(tinta: .corallo) {
+                Text(p.titolo).font(.title3.weight(.bold))
+                Text(p.sintesi).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Firma(quando: p.quando)
+            }
+            if let o = p.oggi, Calendar.current.isDateInToday(p.quando) {
+                Sezione(titolo: "Oggi") {
+                    Vetro {
+                        if !o.titolo.isEmpty { Text(o.titolo).font(.headline) }
+                        Text(o.testo).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if o.ora != nil || o.minuti != nil {
+                            HStack {
+                                if let h = o.ora { Dato(nome: "Alle", valore: h) }
+                                if let m = o.minuti { Dato(nome: "Durata", valore: "\(m)", unita: "min") }
+                            }
+                        }
+                    }
+                }
+            }
+            if !p.saltate.isEmpty {
+                Sezione(titolo: "Sedute saltate") {
+                    Vetro(spazio: 16) { ForEach(p.saltate) { saltata($0) } }
+                }
+            }
+            if !p.modifiche.isEmpty { modifiche(p) }
+        }
+    }
+
+    private func saltata(_ s: Letture.Piano.Saltata) -> some View {
+        let (nome, colore): (String, Color) = s.scelta == "recupera" ? ("Recupera", .verde) : s.scelta == "accorcia" ? ("Accorcia", .ambra) : ("Lascia andare", .secondary)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(s.titolo).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Spacer(minLength: 8)
+                Text(nome).font(.caption.weight(.semibold)).foregroundStyle(colore)
+            }
+            Text(s.testo).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private func modifiche(_ p: Letture.Piano) -> some View {
+        let aperte = p.modifiche.filter { !$0.fatta }
+        Sezione(titolo: "Che cosa cambio", nota: aperte.isEmpty ? "fatto" : "scegli tu") {
+            Vetro(spazio: 16) {
+                ForEach(p.modifiche) { m in
+                    Button {
+                        tocco()
+                        if scelte.contains(m.id) { scelte.remove(m.id) } else { scelte.insert(m.id) }
+                    } label: { modifica(m) }
+                        .buttonStyle(.plain)
+                        .disabled(m.fatta || l.applica)
+                        .accessibilityAddTraits(scelte.contains(m.id) ? .isSelected : [])
+                }
+            }
+            if aperte.isEmpty {
+                Button("Vedi le modifiche in Life", systemImage: "clock.arrow.circlepath") {
+                    chiudi()
+                    Task {
+                        // Il registro si apre dalla radice: prima deve chiudersi questo foglio.
+                        try? await Task.sleep(for: .seconds(0.6))
+                        Regia.s.apri(.registro)
+                    }
+                }
+                .font(.subheadline.weight(.medium)).buttonStyle(.glass)
+            } else {
+                PulsantePieno(testo: scelte.count == 1 ? "Applica una modifica" : "Applica \(scelte.count) modifiche", simbolo: "checkmark", occupato: l.applica) { Task { await l.applica(scelte) } }
+                    .disabled(scelte.isEmpty)
+                Text("Il piano cambia solo adesso, e solo per quelle scelte.").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private func modifica(_ m: Letture.Piano.Modifica) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: m.fatta || scelte.contains(m.id) ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(m.fatta ? Color.verde : scelte.contains(m.id) ? .corallo : .secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(m.titolo).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(giorno(m.primaData, m.primaOra))
+                    if m.azione == "sposta" {
+                        Image(systemName: "arrow.right")
+                        Text(giorno(m.data ?? m.primaData, m.ora ?? m.primaOra)).foregroundStyle(Color.corallo)
+                    } else {
+                        Text(m.azione == "togli" ? "da togliere" : "da cambiare").foregroundStyle(Color.corallo)
+                    }
+                }
+                .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                if !m.dopo.isEmpty, m.azione != "togli" { Text(m.dopo).font(.footnote).multilineTextAlignment(.leading) }
+                Text(m.perche).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                if let e = m.errore { Text(e).font(.footnote).foregroundStyle(Color.arancio) }
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func giorno(_ iso: String, _ ora: String?) -> String {
+        let g = Formati.daISO(iso).map { $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Formati.it)) } ?? iso
+        return ora.map { "\(g), \($0)" } ?? g
+    }
+
+    private var richiesta: some View {
+        Vetro {
+            Text("Qualcosa che devo sapere?").font(.subheadline.weight(.semibold))
+            TextField("Per esempio: oggi ho solo mezz'ora, mi fa male il polpaccio", text: $nota, axis: .vertical).lineLimit(1...4).font(.subheadline).focused($scrive)
+            Button(l.piano == nil ? "Controlla il piano" : "Ricontrolla", systemImage: "arrow.clockwise") {
+                tocco()
+                scrive = false
+                let testo = nota.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { await l.controllaPiano(nota: testo) }
+            }
+            .font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+            .disabled(!Coach.s.collegato)
+        }
+    }
+}
+
+// MARK: La memoria
+
+/// Quello che Claude sa di te. La memoria di claude.ai non arriva da sola: si porta qui con un tocco.
+struct VistaMemoria: View {
+    @State private var testo = Letture.s.memoria
+    @State private var errore: String?
+    @FocusState private var scrive: Bool
+
+    private static let richiesta = "Usa il connettore Life. Scrivi in italiano, in seconda persona e in meno di 600 parole, quello che sai di me dalla tua memoria e che serve a un allenatore: obiettivi, orari, lavoro o studio, sport, infortuni, cibo, sonno, preferenze, come voglio che mi parli. Salvalo con lo strumento scrivi_config_modulo: modulo allenamenti, chiave perf_memoria, patch con il solo campo testo. Poi dimmi che cosa hai scritto."
+
+    var body: some View {
+        Form {
+            Group {
+                Section {
+                    Button("Portala dal mio Claude", systemImage: "square.and.arrow.down") { Claude.apri(diretta: Self.richiesta) }
+                    TextField("Obiettivi, orari, infortuni, come vuoi che ti parli", text: $testo, axis: .vertical).lineLimit(4...24).focused($scrive)
+                    if testo != Letture.s.memoria { Button("Salva") { salva { try await Letture.s.scriviMemoria(testo) } } }
+                    if let errore { Text(errore).font(.footnote).foregroundStyle(Color.arancio) }
+                } header: { Text("Chi sei") } footer: {
+                    Text("Il primo tasto apre Claude, che scrive qui quello che ricorda di te dalle vostre chat. Ripetilo quando cambia qualcosa di importante. Resta nel tuo database di Life.")
+                }
+                let ricordi = Coach.s.ricordi.filter { !Letture.s.dimenticato($0.id) }
+                Section {
+                    if ricordi.isEmpty { Text("Ancora niente.").foregroundStyle(.secondary) }
+                    ForEach(ricordi.reversed()) { r in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.testo).font(.subheadline)
+                            Text(Formati.giorno(r.quando)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .swipeActions { Button("Dimentica", role: .destructive) { salva { try await Letture.s.dimentica(r.id) } } }
+                    }
+                } header: { Text("Imparato parlando") } footer: { Text("Scorri a sinistra per far dimenticare una cosa.") }
+            }
+            .listRowBackground(Color("Scheda").opacity(0.7))
+        }
+        .scrollContentBackground(.hidden)
+        .background { SfondoVivo(colori: [.corallo]) }
+        .navigationTitle("Cosa sa di te")
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fatto") { scrive = false } } }
+        .task { await Letture.s.leggi() }
+        .onChange(of: Letture.s.memoria) { prima, dopo in if testo == prima { testo = dopo } }
+    }
+
+    private func salva(_ fai: @escaping () async throws -> Void) {
+        errore = nil
+        Task { do { try await fai(); toccoRiuscito() } catch { errore = "Non salvato: \(error.localizedDescription)" } }
+    }
+}

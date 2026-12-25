@@ -3,6 +3,13 @@ import SwiftUI
 /// Claude con i dati di Perf: si apre l'app Claude con la domanda pronta, e i
 /// numeri li legge dal connettore di Life. Nella domanda non c'è nessun dato.
 enum Claude {
+    /// Una richiesta così com'è, senza chiedere prima di leggere i dati.
+    static func apri(diretta: String) {
+        guard var c = URLComponents(string: "https://claude.ai/new") else { return }
+        c.queryItems = [URLQueryItem(name: "q", value: diretta)]
+        if let u = c.url { UIApplication.shared.open(u) }
+    }
+
     static func apri(_ domanda: String) {
         guard var c = URLComponents(string: "https://claude.ai/new") else { return }
         let testo = domanda.isEmpty ? "Come sto oggi e che cosa mi conviene fare?" : domanda
@@ -23,7 +30,7 @@ struct VistaChiedi: View {
 
     /// Chi risponde: Claude dal server di casa, o il modello sul telefono.
     private enum Chi: String { case claude, telefono }
-    private var chi: Chi { Chi(rawValue: scelta) ?? (coach.maiVisto ? .telefono : .claude) }
+    private var chi: Chi { ai.attiva ? Chi(rawValue: scelta) ?? .claude : .claude }
 
     private struct Riga: Identifiable, Equatable {
         var id: String
@@ -56,7 +63,8 @@ struct VistaChiedi: View {
     }
 
     private var idee: [String] {
-        switch Motore.s.oggi?.livello {
+        if chi == .claude, !Letture.s.domande.isEmpty { return Letture.s.domande }
+        return switch Motore.s.oggi?.livello {
         case .recupera: ["Perché il recupero è basso?", "Che cosa faccio oggi per riprendermi?", "Come sono andate le ultime notti?"]
         case .misura: ["Che allenamento va bene oggi?", "Com'è andata la notte?", "Come sta andando la settimana?"]
         case .spingi: ["Come sfrutto al meglio questa giornata?", "Posso fare una seduta dura?", "Come sta andando la settimana?"]
@@ -69,11 +77,13 @@ struct VistaChiedi: View {
             ScrollViewReader { lettore in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Picker("Chi risponde", selection: Binding(get: { chi }, set: { scelta = $0.rawValue })) {
-                            Text("Claude").tag(Chi.claude)
-                            Text("Sul telefono").tag(Chi.telefono)
+                        if ai.attiva {
+                            Picker("Chi risponde", selection: Binding(get: { chi }, set: { scelta = $0.rawValue })) {
+                                Text("Claude").tag(Chi.claude)
+                                Text("Sul telefono").tag(Chi.telefono)
+                            }
+                            .pickerStyle(.segmented)
                         }
-                        .pickerStyle(.segmented)
                         if righe.isEmpty { inizio }
                         ForEach(righe) { m in bolla(m).id(m.id) }
                     }
@@ -84,7 +94,7 @@ struct VistaChiedi: View {
                     if let id = righe.last?.id { withAnimation { lettore.scrollTo(id, anchor: .bottom) } }
                 }
             }
-            .background { SfondoVivo(colori: [.corallo, .lilla, .azzurro]) }
+            .background { SfondoVivo(colori: [.corallo]) }
             .safeAreaInset(edge: .bottom) { campo }
             .navigationTitle("Chiedi")
             .navigationSubtitle(sottotitolo)
@@ -111,7 +121,7 @@ struct VistaChiedi: View {
             } else if !coach.collegato {
                 Vetro {
                     Label(coach.maiVisto ? "Il server di Claude non è ancora installato." : "Il server di Claude non dà segni di vita.", systemImage: "exclamationmark.circle").font(.subheadline)
-                    Text("Intanto puoi usare il modello sul telefono, o aprire l'app Claude.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Controlla il servizio coach in Portainer. Intanto puoi aprire l'app Claude.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         } else if let o = ai.ostacolo {
@@ -133,7 +143,7 @@ struct VistaChiedi: View {
                 }
                 .padding(16)
                 .contentShape(Rectangle())
-                .scheda(22)
+                .scheda(22, viva: true)
             }
             .buttonStyle(.plain)
         }
@@ -148,7 +158,7 @@ struct VistaChiedi: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .contentShape(Rectangle())
-            .scheda(22)
+            .scheda(22, viva: true)
         }
         .buttonStyle(.plain)
         .disabled(!Rete.s.connesso)

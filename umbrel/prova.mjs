@@ -8,7 +8,7 @@ const perf={modulo:'Perf',oggi:{data:a.giorno,calcolato_alle:a.testo,recupero:41
 let sposta=null;
 const T={moduli:()=>({perf}),training_stato:()=>({settimana:[{id:'sed-1',data:a.giorno,ora:'17:30',tipo:'corsa',titolo:'Soglia 3x8 min',minuti:48,versione_minima:"2x8', 33 min"}]}),elenca_eventi:()=>({eventi:[{titolo:'Lezione',data:a.giorno,ora_inizio:'09:00',ora_fine:'13:00'}]}),
  sposta_seduta:(x)=>{sposta=x;return{fatto:'Seduta spostata.'}},
- scrivi_config_modulo:(x)=>{if(x.valore===undefined)return{valore:meta[x.chiave]??null};meta[x.chiave]=x.valore;const c=x.valore.chat.at(-1);if(c)console.log(s(),c.id,c.fatto?'FINITA':'parziale',c.testo.length);for(const k of x.valore.consigli)if(!visti.has(k.id)){visti.add(k.id);console.log(s(),'CONSIGLIO',k.id,'\n ',k.testo)}return{ok:true}}};
+ scrivi_config_modulo:(x)=>{if(x.valore===undefined)return{valore:meta[x.chiave]??null};meta[x.chiave]=x.valore;if(!x.valore.chat)return{ok:true};const c=x.valore.chat.at(-1);if(c)console.log(s(),c.id,c.fatto?'FINITA':'parziale',c.testo.length);for(const k of x.valore.consigli)if(!visti.has(k.id)){visti.add(k.id);console.log(s(),'CONSIGLIO',k.id,'\n ',k.testo)}return{ok:true}}};
 const visti=new Set();
 const nomi=['moduli','training_stato','elenca_eventi','sposta_seduta','scrivi_config_modulo','registra_movimenti'];
 http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d).on('end',()=>{if(q.method!=='POST'){r.writeHead(405);return r.end()}const m=JSON.parse(b);if(m.method.startsWith('notif')){r.writeHead(202);return r.end()}

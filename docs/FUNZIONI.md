@@ -22,7 +22,7 @@ già stata provata sull'iPhone con i dati veri.
 | VO2 max | Tutti e due | Garmin non lo passa a Salute: stimato dalle corse, e lo dice |
 | Tutte le misure con ricerca | Bevel | C'è |
 | Fonti dei dati e avviso se l'orologio si ferma | Nessuno | C'è |
-| Coach a parole | Tutti e due | Claude nell'app dal server di casa, Apple Intelligence sul telefono |
+| Coach a parole | Tutti e due | Claude in ogni pagina, in ogni seduta e in Check plan, dal server di casa. Apple Intelligence solo se accesa |
 | Alimentazione | Bevel | Solo acqua e caffeina. I pasti restano di Life |
 | Widget: Home e schermata di blocco | Tutti e due | C'è |
 | Avvisi: mattino, letto, orologio fermo, consigli | Tutti e due | Ci sono, locali: senza push possono tardare |

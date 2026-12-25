@@ -14,6 +14,8 @@ final class Moduli {
     /// Sedute, palestra, corsa e mobilità di Life, pronte da mostrare.
     private(set) var foto = PonteLife.Foto()
     private(set) var settimana: PonteLife.Settimana?
+    /// Le sedute perse negli ultimi sette giorni, dalla più recente.
+    private(set) var saltate: [PonteLife.Seduta] = []
     /// Sale a ogni novità di Life: chi legge a richiesta si aggiorna.
     private(set) var versione = 0
 
@@ -32,6 +34,7 @@ final class Moduli {
         muscoli = []
         foto = PonteLife.Foto()
         settimana = nil
+        saltate = []
     }
 
     private func cambiato() {
@@ -53,6 +56,12 @@ final class Moduli {
         if let f = PonteLife.foto(corsoOggi: Motore.s.corsa(Date()) != nil), f != foto { foto = f }
         let s = PonteLife.settimana(0)
         if s != settimana { settimana = s }
+        let da = Formati.iso(Date().addingTimeInterval(-7 * 86_400)), a = Formati.iso(Date())
+        let perse = [PonteLife.settimana(-1), s].compactMap { $0 }.flatMap(\.giorni).flatMap(\.sedute).filter { x in
+            // Una corsa arrivata da Salute conta anche se Life non l'ha ancora vista.
+            x.stato == .saltata && x.data >= da && x.data <= a && !(x.haCorsa && !x.haPalestra && Formati.daISO(x.data).flatMap { Motore.s.corsa($0) } != nil)
+        }.sorted { $0.data > $1.data }
+        if perse != saltate { saltate = perse }
         versione += 1
     }
 

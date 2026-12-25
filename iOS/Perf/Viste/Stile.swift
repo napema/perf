@@ -84,46 +84,54 @@ func tocco() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 @MainActor
 func toccoRiuscito() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 
-/// Il fondo di ogni pagina: antracite, con un solo alone tenue in alto che sfuma prima delle schede.
+/// Il fondo di ogni pagina, come in Domus: notte blu con due aloni sfocati, che il vetro delle schede
+/// rifrange. Il colore è uno solo, quello della pagina; l'altro è sempre lo stesso blu.
 struct SfondoVivo: View {
     let colori: [Color]
     @Environment(\.colorScheme) private var schema
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color("Sfondo")
-            LinearGradient(stops: [
-                .init(color: (colori.first ?? .clear).opacity(schema == .dark ? 0.20 : 0.16), location: 0),
-                .init(color: (colori.first ?? .clear).opacity(schema == .dark ? 0.07 : 0.05), location: 0.5),
-                .init(color: (colori.first ?? .clear).opacity(0), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-                .saturation(0.7)
-                .containerRelativeFrame(.vertical) { h, _ in h * 0.36 }
+        let scuro = schema == .dark
+        GeometryReader { g in
+            ZStack {
+                Color("Sfondo")
+                alone((colori.first ?? .azzurro).opacity(scuro ? 0.26 : 0.18), g.size, x: -0.26, y: -0.30)
+                alone(Color(esadecimale: 0x35539B).opacity(scuro ? 0.38 : 0.16), g.size, x: 0.32, y: 0.16)
+            }
+            .frame(width: g.size.width, height: g.size.height)
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: colori)
+        .accessibilityHidden(true)
+    }
+
+    private func alone(_ colore: Color, _ s: CGSize, x: CGFloat, y: CGFloat) -> some View {
+        Circle().fill(colore).frame(width: s.width * 0.95, height: s.width * 0.95).blur(radius: 90).offset(x: s.width * x, y: s.height * y)
     }
 }
 
 extension View {
-    /// Il fondo delle schede: pieno, così i numeri si leggono. Il vetro resta ai comandi e alle barre.
-    func scheda(_ raggio: CGFloat = 26) -> some View { scheda(in: RoundedRectangle(cornerRadius: raggio, style: .continuous)) }
+    /// Il vetro delle schede. `tinta` la colora appena; `viva` risponde al dito, per quelle che si toccano.
+    func scheda(_ raggio: CGFloat = 26, tinta: Color? = nil, viva: Bool = false) -> some View {
+        scheda(in: RoundedRectangle(cornerRadius: raggio, style: .continuous), tinta: tinta, viva: viva)
+    }
 
-    func scheda(in forma: some InsettableShape) -> some View {
-        background(Color("Scheda"), in: forma).overlay(forma.strokeBorder(Color.primary.opacity(0.06)).allowsHitTesting(false))
+    func scheda(in forma: some Shape, tinta: Color? = nil, viva: Bool = false) -> some View {
+        glassEffect(.regular.tint(tinta?.opacity(0.13)).interactive(viva), in: forma)
     }
 }
 
-/// Una scheda.
+/// Una scheda di vetro.
 struct Vetro<Contenuto: View>: View {
     var spazio: CGFloat = 12
+    var tinta: Color? = nil
     @ViewBuilder var contenuto: () -> Contenuto
 
     var body: some View {
         VStack(alignment: .leading, spacing: spazio) { contenuto() }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .scheda()
+            .scheda(tinta: tinta)
     }
 }
 
@@ -298,27 +306,6 @@ struct RigaFascia: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Le parole dell'intelligenza di Perf, con la frase fissa finché non arriva.
-struct Consiglio: View {
-    let pagina: Intelligenza.Pagina
-    let giornata: Giornata
-    let riserva: String
-
-    var body: some View {
-        let ai = Intelligenza.s.consiglio(pagina, giornata)
-        VStack(alignment: .leading, spacing: 6) {
-            Text(ai ?? riserva).font(.subheadline).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-            if ai != nil {
-                Label("Apple Intelligence", systemImage: "apple.intelligence").font(.caption2).foregroundStyle(.secondary)
-            }
-        }
-        .animation(.default, value: ai)
-        .task(id: "\(pagina.rawValue)\(giornata.giorno)\(giornata.recupero ?? -1)\(giornata.sonno ?? -1)") {
-            await Intelligenza.s.prepara(pagina, giornata)
-        }
     }
 }
 

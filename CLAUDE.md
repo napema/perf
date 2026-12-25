@@ -23,16 +23,21 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   espone l'abbonamento come API, mai porte aperte. In chat Claude può cambiare solo le sedute.
 - **Widget e avvisi**: `iOS/PerfWidget` legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
   `Core/Avvisi.swift` manda solo avvisi locali.
-- **Apple Intelligence**, la riserva senza rete (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
-  che leggono i dati veri.
+- **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
+  misure e i consigli per seduta; `perf_piano` il risultato di Check plan; `perf_memoria` quello che l'utente vuole
+  che sappia (la scrive anche il suo Claude di claude.ai con il connettore). `Core/Letture.swift` legge,
+  `Viste/VociClaude.swift` mostra. Check plan propone: il piano cambia solo con le modifiche approvate.
+- **Apple Intelligence** (`Core/Intelligenza.swift`) è spenta di norma: si accende da Impostazioni e scrive solo dove
+  Claude non ha scritto.
 - Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
 - **Fitness: le pagine sono di Perf, dati, player e fogli sono di Life**, non copie:
   `strumenti/prendi-life.sh` scarica in `iOS/Life` (ignorata da git) il commit `LIFE_COMMIT` di
   `codemagic.yaml`, lo prepara e gli dà i colori di Perf; `iOS/Ponte` è l'unica parte che Perf vede:
   `Lettura.swift` legge, `Regia.swift` apre player e fogli, `StratoLife` li presenta e sta una volta sola
   alla radice. Per aggiornare si alza il commit. I dati restano di Life. I pasti restano in Life.
-- **Aspetto**: fondo antracite con un solo alone tenue in alto, schede piene (`.scheda()`). Il vetro solo a
-  comandi, tab e barra Chiedi. Deciso dall'utente: niente sfondi a più colori.
+- **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro (`.scheda()`) su notte
+  blu con due aloni sfocati, uno blu fisso e uno del colore della pagina. Deciso dall'utente: niente sfondi a più colori.
+  I giorni di Oggi stanno in fila con quello scelto al centro.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.

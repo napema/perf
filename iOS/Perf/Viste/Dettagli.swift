@@ -16,6 +16,7 @@ struct VistaPunteggio: View {
                     Quadrante(valore: v, giudizio: punteggio.giudizio(v))
                 } else {
                     testa(g, v)
+                    SchedaClaude(pagina: Intelligenza.Pagina(rawValue: punteggio.rawValue) ?? .oggi, giornata: g)
                 }
                 switch punteggio {
                 case .sonno: DettaglioSonno(g: g)
@@ -65,9 +66,9 @@ struct VistaPunteggio: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(punteggio.giudizio(v)).font(.title3.weight(.semibold))
                     switch punteggio {
-                    case .sonno: Consiglio(pagina: .sonno, giornata: g, riserva: fraseSonno(g))
-                    case .recupero: Consiglio(pagina: .recupero, giornata: g, riserva: g.motivo)
-                    case .sforzo: Consiglio(pagina: .sforzo, giornata: g, riserva: g.consiglioSforzo)
+                    case .sonno: Text(fraseSonno(g)).font(.subheadline)
+                    case .recupero: Text(g.motivo).font(.subheadline)
+                    case .sforzo: Text(g.consiglioSforzo).font(.subheadline)
                     case .energia: Text("Si carica dormendo e si consuma con movimento e stress.").font(.subheadline)
                     case .stress: EmptyView()
                     }
@@ -100,7 +101,7 @@ struct Domanda: View {
             }
             .padding(16)
             .contentShape(Rectangle())
-            .scheda()
+            .scheda(viva: true)
         }
         .buttonStyle(.plain)
     }
@@ -407,6 +408,7 @@ struct VistaMetrica: View {
                     Text("Garmin non lo passa a Salute: qui è una stima, dal passo e dal battito delle tue corse.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            if let t = Letture.s.misura(metrica, Date()) { FraseClaude(testo: t) }
             Vetro {
                 SceltaPeriodo(giorni: $periodo)
                 GraficoLinea(punti: s.punti(serie, ultimi: periodo), colore: .corallo, decimali: metrica.decimali, unita: metrica.unita, fascia: fascia, altezza: 200)

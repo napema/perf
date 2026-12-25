@@ -27,7 +27,7 @@ struct Benvenuto: View {
             Text("Nel foglio che si apre tocca \u{201C}Attiva tutte\u{201D}.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
         .padding(24)
-        .background { SfondoVivo(colori: [.corallo, .lilla, .arancio]) }
+        .background { SfondoVivo(colori: [.corallo]) }
     }
 }
 
@@ -54,8 +54,11 @@ struct VistaImpostazioni: View {
             }
             SezioneAvvisi()
             SezioneCoach()
-            Section("Apple Intelligence") {
-                Text(Intelligenza.s.ostacolo ?? "Pronta. Risponde sul telefono, gratis e senza rete.").font(.subheadline)
+            Section {
+                Toggle("Apple Intelligence", isOn: Binding(get: { Intelligenza.s.attiva }, set: { Intelligenza.s.attiva = $0 }))
+                if Intelligenza.s.attiva, let o = Intelligenza.s.ostacolo { Text(o).font(.subheadline) }
+            } header: { Text("Di riserva") } footer: {
+                Text("Spenta parla solo Claude. Accesa scrive sul telefono, e solo dove Claude non ha ancora scritto.")
             }
             Section {
                 HStack {
@@ -84,10 +87,10 @@ struct VistaImpostazioni: View {
                 Text("Punteggi e icone vengono da Gaal Health di Soma Labs, licenza AGPL 3.0. Perf è un'app personale e non è un dispositivo medico.")
             }
             }
-            .listRowBackground(Color("Scheda"))
+            .listRowBackground(Color("Scheda").opacity(0.7))
         }
         .scrollContentBackground(.hidden)
-        .background { SfondoVivo(colori: [.lilla, .corallo]) }
+        .background { SfondoVivo(colori: [.lilla]) }
         .navigationTitle("Profilo")
         .toolbarTitleDisplayMode(.inline)
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fatto") { scrive = false } } }
@@ -147,7 +150,10 @@ private struct SezioneCoach: View {
         Section {
             LabeledContent("Server di casa", value: c.collegato ? "Acceso" : c.maiVisto ? "Da installare" : "Spento")
             if let v = c.vivo { LabeledContent("Ultimo segnale", value: "\(Formati.giorno(v)) \(Formati.ora(v))") }
-            Button("Controlla adesso", systemImage: "arrow.clockwise") { Task { await c.leggi() } }
+            NavigationLink { VistaMemoria() } label: { Label("Cosa sa di te", systemImage: "brain.head.profile") }
+            Button("Rifai tutte le analisi", systemImage: "sparkles") { Task { await Letture.s.rianalizza() } }.disabled(!c.collegato || Letture.s.analizza)
+            if let e = Letture.s.errore { Text(e).font(.footnote).foregroundStyle(Color.arancio) }
+            Button("Controlla adesso", systemImage: "arrow.clockwise") { Task { await c.leggi(); await Letture.s.leggi() } }
         } header: { Text("Claude nell'app") } footer: {
             Text("Claude gira sul tuo server con il tuo abbonamento. Le istruzioni per installarlo sono nella cartella umbrel del codice.")
         }

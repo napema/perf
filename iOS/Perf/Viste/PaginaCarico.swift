@@ -102,6 +102,7 @@ struct PaginaCarico: View {
                 Text("Muscolare").tag(Vista.muscoli)
             }
             .pickerStyle(.segmented)
+            SchedaClaude(pagina: .carico)
             if vista == .cardio { cardio(q) } else { SchedaMuscoli() }
         }
         .navigationTitle("Carico")

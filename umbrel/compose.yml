@@ -12,6 +12,7 @@ services:
       LIFE_MCP_URL: ${LIFE_MCP_URL}
       MODELLO: ${MODELLO:-sonnet}
       IMPEGNO: ${IMPEGNO:-low}
+      IMPEGNO_ANALISI: ${IMPEGNO_ANALISI:-medium}
       NTFY_URL: ${NTFY_URL:-}
     volumes:
       - dati:/dati

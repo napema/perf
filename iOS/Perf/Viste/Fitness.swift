@@ -12,6 +12,8 @@ struct VistaFitness: View {
         Pagina(colori: [.arancio]) {
             if Rete.s.connesso, Moduli.s.pronti {
                 DaFareOggi()
+                SchedaCheck()
+                SchedaClaude(pagina: .fitness)
                 Porte()
             } else {
                 DaCollegare()
@@ -94,14 +96,14 @@ private struct DaFareOggi: View {
         } else if o.sedute.isEmpty {
             Vetro {
                 Intestazione(oggetto: .sonno, titolo: "Oggi riposo")
-                if let g = Motore.s.oggi { Consiglio(pagina: .fitness, giornata: g, riserva: "Nel piano oggi non c'è niente. Una mobilità leggera va sempre bene.") }
-                if let p = o.prossima { Divider().opacity(0.5); RigaProssima(s: p) }
+                Text("Nel piano oggi non c'è niente. Una mobilità leggera va sempre bene.").font(.subheadline)
+                if let p = o.prossima { Divider().opacity(0.5); RigaProssima(s: p); ConsiglioSeduta(id: p.id) }
             }
         } else {
             ForEach(o.sedute) { SchedaSeduta(s: $0) }
         }
         if !o.avvisi.isEmpty { SchedaAvvisi(oggi: o) }
-        if !o.sedute.isEmpty, let p = o.prossima { Vetro { RigaProssima(s: p) } }
+        if !o.sedute.isEmpty, let p = o.prossima { Vetro { RigaProssima(s: p); ConsiglioSeduta(id: p.id) } }
         if o.checkin {
             Button { Regia.s.apri(.checkin) } label: {
                 Vetro { Intestazione(oggetto: .cuore, titolo: "Check-in della settimana", coda: "un minuto", freccia: true) }
@@ -235,7 +237,9 @@ struct SchedaSeduta: View {
     }
 
     @ViewBuilder private var azioni: some View {
-        if let c = consiglio { Label(c, systemImage: "heart.text.square").font(.footnote).foregroundStyle(.secondary) }
+        if Letture.s.seduta(s.id) != nil {
+            ConsiglioSeduta(id: s.id)
+        } else if let c = consiglio { Label(c, systemImage: "heart.text.square").font(.footnote).foregroundStyle(.secondary) }
         if mista {
             HStack(spacing: 10) {
                 mezza("Corsa", "figure.run", fatta: corsaFatta) { Regia.s.inizia(s.id, parte: .corsa) }
@@ -322,7 +326,7 @@ private struct Porte: View {
                 }
             }
             .padding(14)
-            .scheda(22)
+            .scheda(24, tinta: p == .mobilita ? .lilla : p == .piano ? .ambra : .arancio, viva: true)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

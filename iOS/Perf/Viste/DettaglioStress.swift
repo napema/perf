@@ -12,7 +12,7 @@ struct DettaglioStress: View {
             NavigationLink(value: Metrica.battito) { media(.battito, .cuore) }
         }
         .buttonStyle(.plain)
-        Vetro { Consiglio(pagina: .stress, giornata: g, riserva: frase) }
+        SchedaClaude(pagina: .stress, giornata: g, riserva: frase)
         if g.curvaStress.count > 1 {
             Sezione(titolo: "La giornata", nota: "da fermo") {
                 Vetro { grafico }
