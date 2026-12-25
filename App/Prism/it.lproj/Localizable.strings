@@ -1,4 +1,6 @@
 /* L'italiano di Perf per i testi ereditati da Gaal. Una riga che manca resta in inglese. */
+"%lld days" = "%lld giorni";
+"%lld nights" = "%lld notti";
 "0 to 100" = "Da 0 a 100";
 "1 day running" = "1 giorno di fila";
 "14 nights ago" = "14 notti fa";
@@ -6,10 +8,12 @@
 "60 days ago" = "60 giorni fa";
 "7 day average" = "Media di 7 giorni";
 "7 day load" = "Carico di 7 giorni";
+"A PDF to share, made on this phone" = "Un PDF da condividere, fatto su questo iPhone";
 "A coffee now would still be in you at bedtime." = "Un caffè adesso lo avresti ancora in corpo a letto.";
 "A day at your usual load reads about 20." = "Una giornata al tuo carico solito vale circa 20.";
 "A few more days of readings draw this chart." = "Il grafico arriva con qualche altro giorno di misure.";
 "A late dinner the night before" = "Una cena tardi la sera prima";
+"A little about you." = "Qualcosa su di te.";
 "A minute in zone 5 counts five times one in zone 1." = "Un minuto in zona 5 vale cinque minuti in zona 1.";
 "A morning alert when it is high" = "Un avviso al mattino quando è alto";
 "A morning brief, few nudges." = "Un riepilogo al mattino, pochi avvisi.";
@@ -20,6 +24,7 @@
 "A walk outside" = "Una passeggiata fuori";
 "A walk would close most of it." = "Una camminata ne chiude gran parte.";
 "A year of sleep, one dot a night" = "Un anno di sonno, un punto per notte";
+"About Soma" = "Su Perf";
 "About the same as the week before." = "Come la settimana prima.";
 "About you" = "Su di te";
 "About" = "Info";
@@ -54,6 +59,7 @@
 "All categories" = "Tutte le categorie";
 "All out" = "Al massimo";
 "All readings" = "Tutte le misure";
+"All your data, with its source" = "Tutti i tuoi dati, con la fonte";
 "All" = "Tutti";
 "Allow notifications" = "Consenti le notifiche";
 "Allow" = "Consenti";
@@ -74,6 +80,8 @@
 "Apple Health is on" = "Apple Salute è attiva";
 "Apple Health" = "Apple Salute";
 "Around you" = "Intorno a te";
+"Ask Soma" = "Chiedi a Claude";
+"Asked" = "Chiesto";
 "Asking Apple Health for what it holds. This takes a moment the first time." = "Chiedo i dati ad Apple Salute. La prima volta ci vuole un momento.";
 "Asleep against your need" = "Dormito rispetto al bisogno";
 "Asleep" = "Dormito";
@@ -110,6 +118,7 @@
 "Body fat" = "Massa grassa";
 "Body measurements" = "Misure del corpo";
 "Body" = "Corpo";
+"Born" = "Data di nascita";
 "Breakfast" = "Colazione";
 "Breathe for 10 minutes" = "Respira per 10 minuti";
 "Breathe in" = "Inspira";
@@ -118,6 +127,7 @@
 "Breathing rate" = "Frequenza respiratoria";
 "Breathing" = "Respiro";
 "Breaths a minute. Each row compares 7 night averages." = "Respiri al minuto. Ogni riga confronta medie di 7 notti.";
+"Busy times and event names, for Mind." = "Orari occupati e nomi degli eventi, per Mente.";
 "Caffeine cutoff" = "Ultimo caffè";
 "Caffeine" = "Caffeina";
 "Calendar" = "Calendario";
@@ -141,6 +151,7 @@
 "Choose a city" = "Scegli una città";
 "Choose a date" = "Scegli una data";
 "Clear" = "Sereno";
+"Close my account" = "Cancella i miei dati";
 "Close notifications" = "Chiudi le notifiche";
 "Close settings" = "Chiudi le impostazioni";
 "Close to your usual" = "Vicino al tuo solito";
@@ -153,7 +164,9 @@
 "Cold" = "Freddo";
 "Compared over your last 30 weekdays" = "Confronto sugli ultimi 30 giorni feriali";
 "Conditions" = "Condizioni";
+"Conditions, allergies, vaccines, appointments" = "Condizioni, allergie, vaccini, visite";
 "Confident" = "Sicuro";
+"Connect your day." = "Collega la tua giornata.";
 "Connect" = "Collega";
 "Connected" = "Collegato";
 "Connected, read on this phone" = "Collegato, letto su questo iPhone";
@@ -178,6 +191,7 @@
 "Data" = "Dati";
 "Date of birth" = "Data di nascita";
 "Date" = "Data";
+"Day %lld" = "Giorno %lld";
 "Day" = "Giorno";
 "Daylight outside" = "Luce all'aperto";
 "Daylight" = "Luce del giorno";
@@ -247,6 +261,7 @@
 "Feeling rested?" = "Ti senti riposato?";
 "Fell asleep in" = "Addormentato in";
 "Fell asleep within" = "Addormentato entro";
+"Female" = "Donna";
 "Find anything" = "Cerca";
 "First name" = "Nome";
 "Fitness age and body composition" = "Età fisica e composizione del corpo";
@@ -276,6 +291,7 @@
 "Gathering your data" = "Raccolgo i tuoi dati";
 "General wellness information, not medical advice." = "Informazioni generali sul benessere, non consigli medici.";
 "General" = "Generale";
+"Get help" = "Aiuto";
 "Go deeper" = "Approfondisci";
 "Go gently today." = "Oggi vai piano.";
 "Goal reached" = "Obiettivo raggiunto";
@@ -302,6 +318,7 @@
 "Health access" = "Accesso a Salute";
 "Health" = "Salute";
 "Healthy" = "Sano";
+"Heart and sleep, read only." = "Cuore e sonno, in sola lettura.";
 "Heart rate against its resting level." = "Battito rispetto al riposo.";
 "Heart rate asleep" = "Battito nel sonno";
 "Heart rate dip" = "Calo del battito";
@@ -314,6 +331,7 @@
 "Heart" = "Cuore";
 "Height" = "Altezza";
 "Help" = "Aiuto";
+"Here you are." = "Eccoti.";
 "Here" = "Qui";
 "Hidden" = "Nascosto";
 "Hide" = "Nascondi";
@@ -385,6 +403,7 @@
 "Last night’s score against 50." = "Il punteggio di stanotte rispetto a 50.";
 "Last night’s sleep" = "Il sonno di stanotte";
 "Last read" = "Ultima lettura";
+"Last sync" = "Ultima lettura";
 "Last twelve months" = "Ultimi dodici mesi";
 "Late caffeine" = "Caffeina tardi";
 "Late meal" = "Pasto tardi";
@@ -397,7 +416,9 @@
 "Lean mass" = "Massa magra";
 "Less" = "Meno";
 "Light" = "Leggero";
+"Lights out" = "Luci spente";
 "Limit" = "Limite";
+"Location" = "Posizione";
 "Log it" = "Registra";
 "Log something" = "Registra qualcosa";
 "Log" = "Registra";
@@ -407,6 +428,7 @@
 "Lowest" = "Minimo";
 "Lunch" = "Pranzo";
 "Macros" = "Macronutrienti";
+"Male" = "Uomo";
 "Manual" = "Manuale";
 "Meal" = "Pasto";
 "Meals today" = "Pasti di oggi";
@@ -414,6 +436,7 @@
 "Meals, water and caffeine you log" = "Pasti, acqua e caffeina che registri";
 "Measures" = "Misure";
 "Medical card" = "Scheda medica";
+"Medical record" = "Cartella medica";
 "Medication" = "Farmaco";
 "Medications" = "Farmaci";
 "Meditation" = "Meditazione";
@@ -453,6 +476,7 @@
 "Neutral" = "Neutro";
 "Never" = "Mai";
 "New chat" = "Nuova chat";
+"Next %@" = "Prossima %@";
 "Next move" = "Prossima mossa";
 "Next session" = "Prossima sessione";
 "Next" = "Avanti";
@@ -512,6 +536,7 @@
 "Not allowed yet" = "Non ancora consentito";
 "Not connected" = "Non collegato";
 "Not done" = "Non fatto";
+"Not here" = "Non disponibile";
 "Not measured" = "Non misurato";
 "Not now" = "Non ora";
 "Not set" = "Non impostato";
@@ -539,6 +564,7 @@
 "On every low day, your HRV was under your usual too." = "Nei giorni no, anche la HRV era sotto il solito.";
 "On the Journal, in this order" = "Nel Diario, in quest'ordine";
 "On this device" = "Su questo dispositivo";
+"On" = "Attive";
 "One tap in the Journal. Soma sets it beside your body." = "Un tocco nel Diario. Perf lo mette accanto al corpo.";
 "One week read so far. The next ones show the direction." = "Una settimana letta. Le prossime mostrano la direzione.";
 "Open source" = "Codice aperto";
@@ -593,6 +619,7 @@
 "Reminder" = "Promemoria";
 "Reminders and findings land here." = "Promemoria e scoperte arrivano qui.";
 "Report a bug" = "Segnala un problema";
+"Report for my doctor" = "Rapporto per il medico";
 "Report" = "Rapporto";
 "Respiratory rate" = "Frequenza respiratoria";
 "Rested" = "Riposato";
@@ -633,6 +660,7 @@
 "Settings" = "Impostazioni";
 "Seven days of effort against your band" = "Sette giorni di sforzo e la tua fascia";
 "Sex" = "Sesso";
+"Share a card" = "Condividi una scheda";
 "Share" = "Condividi";
 "Short" = "Breve";
 "Shortcuts" = "Scorciatoie";
@@ -678,6 +706,7 @@
 "Soma asks" = "Perf chiede";
 "Soma needs five days of readings to know your usual." = "Servono cinque giorni di misure per conoscere il tuo solito.";
 "Soma sets it beside your HRV for the same day." = "Perf lo mette accanto alla HRV dello stesso giorno.";
+"Soma" = "Perf";
 "Soma’s strain runs 0 to 100, against your own history." = "Lo sforzo va da 0 a 100, rispetto alla tua storia.";
 "Soma’s suggestions for the evening" = "I consigli di Perf per la sera";
 "Some" = "Un po'";
@@ -698,6 +727,7 @@
 "Start walk" = "Inizia la camminata";
 "Start" = "Inizia";
 "State of mind" = "Stato d'animo";
+"Status" = "Stato";
 "Steadiness" = "Stabilità";
 "Steady over 30 days" = "Stabile da 30 giorni";
 "Steady" = "Stabile";
@@ -823,6 +853,7 @@
 "Usual" = "Solito";
 "Value" = "Valore";
 "Variation" = "Variazione";
+"Vault" = "Archivio";
 "Very hard" = "Molto duro";
 "Very high" = "Molto alto";
 "Very low" = "Molto basso";
@@ -892,6 +923,8 @@
 "Your age" = "La tua età";
 "Your aspects" = "I tuoi aspetti";
 "Your body’s load, not your mood." = "Il carico del corpo, non l'umore.";
+"Your chronotype" = "Il tuo cronotipo";
+"Your details" = "I tuoi dati";
 "Your engine, as your watch reads it." = "Il tuo motore, letto dal bracciale.";
 "Your heart at its calmest, awake." = "Il tuo cuore da sveglio, al minimo.";
 "Your heart, as your watch reads it." = "Il tuo cuore, letto dal bracciale.";
