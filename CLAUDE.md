@@ -20,8 +20,15 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Dentro l'app**: Apple Intelligence (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
   che leggono i dati veri.
 - Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
-- `Core/Config.swift` non è nella repo: la compilazione lo scarica dalla repo pubblica di Life.
-- Il piano degli allenamenti e i pasti restano in Life; Perf li mostra soltanto.
+- **Allenamenti e Mobilità sono le schermate di Life**, non copie: `strumenti/prendi-life.sh` scarica in
+  `iOS/Life` (ignorata da git) il commit `LIFE_COMMIT` di `codemagic.yaml` e lo prepara; `iOS/Ponte` è
+  l'unica parte che Perf vede (`PonteLife`, `PaginaLife`). Per aggiornarle si alza il commit. I dati
+  restano di Life, che non perde niente. I pasti restano in Life.
+- `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.
+- **I dati arrivano da Apple Salute, dove li scrive Garmin Connect. Mai Intervals.icu in Perf**, per scelta
+  dell'utente. Garmin scrive solo da aperto: `Core/Fonti.swift` si accorge se è fermo e Oggi lo dice.
+- Garmin non passa la HRV: si può scrivere a mano da Registra, e conta solo se in Salute non ce n'è.
+- Le zone di battito e la FC massima sono quelle di Life, salvo una FC massima scritta nel profilo di Perf.
 
 Le note che non possono stare in una repo pubblica (dati personali, percorsi sul PC) sono in
 `CLAUDE.local.md`, ignorato da git.
@@ -44,10 +51,9 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 2. **Ogni dato ha un solo proprietario**; l'altra app lo legge, niente copie.
    - Life: calendario, task, esami, finanze, abitudini, pasti.
    - Perf: recupero, sonno, strain, età, peso.
-   - Direzione prevista: su iPhone anche Training e Mobilità passano in Perf; su Windows restano
-     in Life. **Da confermare con l'utente prima di toccarli.**
-3. **Fonti.** Fitbit Air (Google Health API) per notte e giornata; Garmin Instinct 2 per le corse,
-   via Intervals.icu. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
+   - Training e Mobilità: chiesti dall'utente dentro Perf, ci sono dal 25 dicembre 2026 e restano anche in Life.
+3. **Fonti.** Per ora tutto dal Garmin Instinct 2, via Apple Salute. Il Fitbit Air (Google Health API) per
+   notte e giornata quando l'utente lo avrà. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
    il valore sta in `CLAUDE.local.md`, non si stima.
 4. **I punteggi li calcola il server**, così li leggono anche Claude e Alexa. Le formule partono da
    `Packages/WellnessKit/Sources/HealthScoring` e si verificano con i suoi test

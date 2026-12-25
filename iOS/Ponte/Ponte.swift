@@ -26,19 +26,10 @@ public enum PonteLife {
         public var fcMassima: Double?
     }
 
-    public struct Seduta: Identifiable, Equatable, Sendable {
-        public var id: String
-        public var titolo: String
-        public var sottotitolo: String
-        public var tipo: String
-        public var data: String
-        public var ora: String
-        public var minuti: Double?
-        public var fatta: Bool
-    }
-
     public private(set) static var pronto = false
     private static var avviato = false
+    private static var spento = false
+    private static var davanti = true
     private static var ascolti: Set<AnyCancellable> = []
 
     // MARK: Accesso e vita
@@ -53,7 +44,15 @@ public enum PonteLife {
     /// JavaScript e archivio si preparano fuori dal thread principale, come in Life.
     @MainActor
     public static func avvia(alCambio: @escaping @MainActor () -> Void) {
-        guard !avviato, Rete.s.connesso else { return }
+        guard Rete.s.connesso else { return }
+        if spento, pronto {
+            // Un nuovo accesso dopo un'uscita: il motore c'è già, i dati vanno ripresi da capo.
+            spento = false
+            Logica.s.avvia()
+            Archivio.s.avvia()
+            alCambio()
+        }
+        guard !avviato else { return }
         avviato = true
         // Salute la scrive HealthKit, il Comando rapido di Life qui non serve.
         Salute.comandoAttivo = false
@@ -65,6 +64,8 @@ public enum PonteLife {
                 Logica.s.avvia()
                 Archivio.s.avvia()
                 pronto = true
+                Logica.s.visibile(davanti)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Logica.s.preparaLetture() }
                 Logica.s.$versione
                     .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
                     .sink { _ in MainActor.assumeIsolated { alCambio() } }
@@ -77,11 +78,12 @@ public enum PonteLife {
 
     @MainActor
     public static func visibile(_ si: Bool) {
+        davanti = si
         guard pronto else { return }
         Logica.s.visibile(si)
         if si {
             Logica.s.battito()
-            Archivio.s.avvia()
+            if Rete.s.connesso { Archivio.s.avvia() }
             Task { await AggiornaLogica.controlla() }
         } else {
             Archivio.s.ferma()
@@ -90,10 +92,12 @@ public enum PonteLife {
         }
     }
 
-    /// All'uscita dall'account le copie dei dati di Life lasciano il telefono.
+    /// All'uscita dall'account le copie dei dati di Life lasciano il telefono. Prima va tolta la
+    /// sessione, con `collega`: così il vuoto non può finire sul server.
     @MainActor
     public static func dimentica() {
-        guard pronto else { return }
+        guard pronto, !Rete.s.connesso else { return }
+        spento = true
         Archivio.s.ferma()
         Archivio.s.svuota()
         Logica.s.azzeraMemoria()
@@ -118,17 +122,6 @@ public enum PonteLife {
         }
     }
 
-    /// Le sedute del piano, dal giorno `da` al giorno `a` compresi ("AAAA-MM-GG").
-    @MainActor
-    public static func sedute(da: String, a: String) -> [Seduta] {
-        guard pronto else { return [] }
-        return tra("coach.seduteVive").list.compactMap { s in
-            guard let id = s.id.str, let data = s.data.str, data >= da, data <= a else { return nil }
-            return Seduta(id: id, titolo: s.titolo.t, sottotitolo: s.sottotitolo.t, tipo: s.tipo.t, data: data, ora: s.ora.t,
-                          minuti: s.minuti.num, fatta: ["fatto", "minima"].contains(s.stato.t))
-        }
-    }
-
     /// I giri che Life ha già per la corsa di quel giorno, se ce n'è una lunga uguale.
     @MainActor
     public static func giri(data: String, km: Double) -> [Giro] {
@@ -141,9 +134,6 @@ public enum PonteLife {
         }
     }
 
-    /// Apre la scheda di una seduta: la mostra la pagina Oggi appena compare.
-    @MainActor
-    public static func apri(seduta: String) { Instradatore.s.seduta = seduta }
 }
 
 /// Una schermata di Life dentro Perf. Va messa in un NavigationStack.

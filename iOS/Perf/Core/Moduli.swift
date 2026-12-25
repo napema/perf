@@ -11,7 +11,6 @@ final class Moduli {
 
     private(set) var pronti = false
     private(set) var muscoli: [PonteLife.Muscolo] = []
-    private(set) var sedute: [PonteLife.Seduta] = []
 
     /// A ogni cambio di sessione, e a ogni apertura.
     func collega() {
@@ -23,30 +22,20 @@ final class Moduli {
     func visibile(_ si: Bool) { PonteLife.visibile(si) }
 
     func uscito() {
-        PonteLife.dimentica()
         collega()
+        PonteLife.dimentica()
         muscoli = []
-        sedute = []
     }
 
     private func cambiato() {
         pronti = true
         muscoli = PonteLife.muscoli
-        let c = Calendar.current, oggi = Date()
-        let da = c.date(byAdding: .day, value: -7, to: oggi) ?? oggi, a = c.date(byAdding: .day, value: 14, to: oggi) ?? oggi
-        sedute = PonteLife.sedute(da: Formati.iso(da), a: Formati.iso(a))
         // Le zone sono una scelta sola, quella di Life. Se cambiano si rifanno i conti.
         if let z = PonteLife.zone, z.limiti != Preferenze.limitiLife || z.fcMassima != Preferenze.fcMassimaLife {
             Preferenze.limitiLife = z.limiti
             Preferenze.fcMassimaLife = z.fcMassima
             Task { await Motore.s.aggiorna(subito: true) }
         }
-    }
-
-    /// La seduta del piano di oggi: prima quella ancora da fare.
-    var sedutaDiOggi: PonteLife.Seduta? {
-        let oggi = sedute.filter { $0.data == Formati.iso(Date()) }
-        return oggi.first { !$0.fatta } ?? oggi.first
     }
 
     func giri(_ a: Allenamento) -> [PonteLife.Giro] {
