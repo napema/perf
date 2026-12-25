@@ -6,6 +6,14 @@ rm -rf foto /tmp/perf-foto prove-*.log; mkdir -p foto
 OPZIONI=(-project App/Prism.xcodeproj -scheme Prism -configuration Debug -derivedDataPath build-prove
   CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
 
+# Un battito ogni mezzo minuto: dice a che punto è, così un blocco si vede.
+(
+  while sleep 30; do
+    echo "[$SECONDS s] compilati $(grep -cE '^SwiftCompile|^CompileC|^CompileMetal' foto.log 2>/dev/null), foto $(ls /tmp/perf-foto 2>/dev/null | wc -l | tr -d ' '), $(tail -1 foto.log 2>/dev/null | cut -c1-110)"
+  done
+) & BATTITO=$!
+trap 'kill $BATTITO 2>/dev/null || true' EXIT
+
 read -r SIM TIPO SISTEMA < <(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 d = json.load(sys.stdin)["devices"]
@@ -13,6 +21,7 @@ t = [(x["name"] == "iPhone 18 Pro", k, x["udid"], x["deviceTypeIdentifier"])
      for k in d if "iOS-27" in k for x in d[k] if x["name"].startswith("iPhone")]
 _, sistema, udid, tipo = sorted(t)[-1]
 print(udid, tipo, sistema)')
+echo "Simulatore $TIPO, $SISTEMA"
 SIM2=$(xcrun simctl create "Perf 2" "$TIPO" "$SISTEMA")
 
 # I simulatori si accendono mentre si compila.
