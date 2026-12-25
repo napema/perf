@@ -90,16 +90,16 @@ giro() {
 INIZIO=$SECONDS
 STATO=0
 (
-  xcodebuild test-without-building "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" \
+  perl -e 'alarm 720; exec @ARGV' xcodebuild test-without-building "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" \
     -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
     -only-testing:PrismTests > prove-app.log 2>&1
 ) & A=$!
 (
   xcrun simctl install "$SIM2" "$APP"
   giro "$SIM2" pieno '.' -health.fixture YES
-  giro "$SIM2" vuoto '^(oggi|sonno|corpo|diario|claude) ' -health.empty YES
+  giro "$SIM2" vuoto '^(oggi|corpo|claude) ' -health.empty YES
   xcrun simctl ui "$SIM2" appearance dark
-  giro "$SIM2" scuro '^(oggi|corpo) ' -health.fixture YES
+  giro "$SIM2" scuro '^oggi ' -health.fixture YES
   xcrun simctl ui "$SIM2" appearance light
   n=0
   for passo in focus about connect ready; do
