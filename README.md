@@ -1,3 +1,27 @@
+# Perf
+
+App iPhone personale, per uso privato. È una versione modificata (dal 25 dicembre 2026) di
+[Gaal Health](https://github.com/soma-intelligence/gaal-health) di Soma Labs, Inc., con la stessa
+licenza, la [GNU AGPL v3.0](LICENSE). Non è fatta né approvata da Soma Labs. Le modifiche sono nella
+cronologia di questa repository; le regole del progetto sono in [CLAUDE.md](CLAUDE.md).
+
+## Installazione
+
+Serve un PC Windows, il cavo e un Apple ID gratuito.
+
+1. Scarica [Perf.ipa](https://github.com/napema/perf/releases/download/ultima/Perf.ipa).
+2. Collega l'iPhone, apri iloader (la versione modificata, che attiva HealthKit) e accedi.
+3. **Import IPA**, scegli `Perf.ipa`. Se chiede come trattare le estensioni, scegli la registrazione
+   separata: serve ai widget. Se mancano App ID, usa
+   [Perf-senza-widget.ipa](https://github.com/napema/perf/releases/download/ultima/Perf-senza-widget.ipa).
+4. Al primo avvio tocca **Not now**: non c'è un account. Poi consenti l'accesso a Salute.
+
+La firma dura 7 giorni: si rinnova rifacendo il punto 3, senza cancellare l'app.
+
+---
+
+Da qui in poi, il README originale di Gaal Health.
+
 ![Gaal Health on iPhone, Mac and Vision Pro](docs/images/hero.png)
 
 # Gaal Health

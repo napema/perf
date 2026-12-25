@@ -40,6 +40,13 @@ import Testing
     #expect(s.freshness(now: Date(timeIntervalSince1970: 18 * 3600)) == .stale(hours: 18))
 }
 
+/// The app and its widgets must land on the same group, signed or not.
+@Test func appGroupFollowsTheSignedBundleID() {
+    #expect(SnapshotStore.appGroup(bundleID: "it.life.app.perf", isExtension: false) == "group.it.life.app.perf")
+    #expect(SnapshotStore.appGroup(bundleID: "it.life.app.perf.TEAM", isExtension: false) == "group.it.life.app.perf.TEAM")
+    #expect(SnapshotStore.appGroup(bundleID: "it.life.app.perf.TEAM.SomaWidgets", isExtension: true) == "group.it.life.app.perf.TEAM")
+}
+
 #if !os(iOS)
 /// Widgets ship on iOS only: off iOS there is no App Group, and
 /// `containerURL` still hands back a path, so the shared accessors must refuse.

@@ -41,8 +41,8 @@ jobs:
   app:
     name: App on the iOS Simulator
     needs: checks
-    # Gaal Health needs Xcode 27 and the iOS 27 SDK. Until GitHub's hosted image has it, this job skips with a notice and passes.
-    runs-on: macos-latest
+    # The hosted image with Xcode 27. The step below still skips with a notice if it ever goes missing.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
@@ -101,7 +101,7 @@ jobs:
     name: Packages
     needs: checks
     # Same requirement: Xcode 27, skipped with a notice when the image lacks it.
-    runs-on: macos-latest
+    runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix:

@@ -12,7 +12,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>With Always, your phone notes where it stays overnight so Gaal Health can show where you sleep. Those places stay on this phone.</string>
+	<string>With Always, your phone notes where it stays overnight so Perf can show where you sleep. Those places stay on this phone.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

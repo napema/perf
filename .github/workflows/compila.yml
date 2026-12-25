@@ -1,0 +1,97 @@
+# Compila Perf su un Mac di GitHub e pubblica un IPA non firmato: lo firma iloader-salute sul PC.
+# Le prove dei punteggi e dell'app girano a parte, in build.yml.
+name: Compila Perf
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - docs/**
+      - supabase/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compila
+  cancel-in-progress: true
+
+jobs:
+  compila:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # La compilazione della volta prima: Xcode rifà solo i file cambiati
+      - name: Cache della compilazione
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: perf-${{ runner.os }}-${{ hashFiles('App/Prism.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            perf-${{ runner.os }}-${{ hashFiles('App/Prism.xcodeproj/project.pbxproj') }}-
+
+      - name: Compila per iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project App/Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" || true; }
+          test -x build/Build/Products/Release-iphoneos/Prism.app/Prism
+
+      - name: Elenco degli errori
+        if: failure()
+        run: grep -E "error:" build.log | sort -u | head -150 || true
+
+      - name: Crea l'IPA
+        run: |
+          rm -rf Payload && mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Prism.app Payload/
+          # Firma di comodo, solo per portare dentro i permessi: quella vera la mette iloader-salute
+          codesign --force --sign - --entitlements App/SomaWidgets/SomaWidgets.entitlements Payload/Prism.app/PlugIns/*.appex
+          codesign --force --sign - --entitlements App/Prism.entitlements Payload/Prism.app
+          zip -qry Perf.ipa Payload
+
+      - name: Controlla l'IPA
+        run: |
+          APP=Payload/Prism.app
+          leggi() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          test "$(leggi $APP CFBundleIdentifier)" = it.life.app.perf
+          test "$(leggi $APP CFBundleDisplayName)" = Perf
+          test "$(leggi $APP/PlugIns/*.appex CFBundleIdentifier)" = it.life.app.perf.SomaWidgets
+          test -z "$(leggi $APP SomaSupabaseURL)$(leggi $APP SomaSupabasePublishableKey)"
+          codesign -d --entitlements - --xml $APP 2>/dev/null | plutil -convert xml1 -o - - | tee permessi.txt
+          grep -q com.apple.developer.healthkit permessi.txt
+          echo "iOS minimo $(leggi $APP MinimumOSVersion), versione $(leggi $APP CFBundleShortVersionString) ($(leggi $APP CFBundleVersion))"
+          # Di riserva, se l'Apple ID gratuito non ha più App ID liberi per i widget
+          rm -rf $APP/PlugIns
+          codesign --force --sign - --entitlements App/Prism.entitlements $APP
+          zip -qry Perf-senza-widget.ipa Payload
+          ls -lh *.ipa
+
+      - name: Pubblica
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITOLO="Perf (build ${{ github.run_number }})"
+          if gh release view ultima > /dev/null 2>&1; then
+            gh release upload ultima Perf.ipa Perf-senza-widget.ipa --clobber
+            gh release edit ultima --title "$TITOLO"
+          else
+            gh release create ultima Perf.ipa Perf-senza-widget.ipa --title "$TITOLO" \
+              --notes "Compilata da GitHub, non firmata. Fork modificato di Gaal Health (Soma Labs), AGPL-3.0: il codice è in questa repository."
+          fi
+
+      - name: Conserva il log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log
+          path: build.log
+          if-no-files-found: warn

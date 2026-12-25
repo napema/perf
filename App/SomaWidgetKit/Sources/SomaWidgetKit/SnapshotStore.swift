@@ -2,7 +2,21 @@ import Foundation
 
 /// Reads and writes the widget snapshot as `snapshot.json` in a shared directory.
 public struct SnapshotStore: Sendable {
-    public static let appGroup = "group.Soma.Prism"
+    /// The App Group, worked out from the bundle id rather than written down:
+    /// signing with a free Apple ID adds the team to the id, and names the group
+    /// after the result (`group.it.life.app.perf.TEAM`).
+    public static var appGroup: String {
+        appGroup(
+            bundleID: Bundle.main.bundleIdentifier ?? "it.life.app.perf",
+            isExtension: Bundle.main.bundleURL.pathExtension == "appex"
+        )
+    }
+
+    /// An extension's id is the app's plus one part of its own, dropped here.
+    static func appGroup(bundleID: String, isExtension: Bool) -> String {
+        let app = isExtension ? bundleID.split(separator: ".").dropLast().joined(separator: ".") : bundleID
+        return "group.\(app)"
+    }
 
     private static let fileName = "snapshot.json"
 

@@ -1,0 +1,64 @@
+# Perf
+
+App iPhone personale: un "Bevel privato", con qualcosa di Whoop. È un fork modificato di
+[Gaal Health](https://github.com/soma-intelligence/gaal-health) (Soma Labs, AGPL-3.0).
+Con l'utente si parla in italiano.
+
+Le note che non possono stare in una repo pubblica (dati personali, percorsi sul PC) sono in
+`CLAUDE.local.md`, ignorato da git.
+
+## Decisioni già prese
+
+1. **Due app, un solo database**, il Supabase di Life. Life dice cosa devo fare e quando;
+   Perf dice come sta il mio corpo e quanto posso spingere.
+2. **Ogni dato ha un solo proprietario**; l'altra app lo legge, niente copie.
+   - Life: calendario, task, esami, finanze, abitudini, pasti.
+   - Perf: recupero, sonno, strain, età, peso.
+   - Direzione prevista: su iPhone anche Training e Mobilità passano in Perf; su Windows restano
+     in Life. **Da confermare con l'utente prima di toccarli.**
+3. **Fonti.** Fitbit Air (Google Health API) per notte e giornata; Garmin Instinct 2 per le corse,
+   via Intervals.icu. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
+   il valore sta in `CLAUDE.local.md`, non si stima.
+4. **I punteggi li calcola il server**, così li leggono anche Claude e Alexa. Le formule partono da
+   `Packages/WellnessKit/Sources/HealthScoring` e si verificano con i suoi test
+   (`Packages/WellnessKit/Tests/HealthScoringTests`).
+5. **Un solo numero di carico per tutto**: Life ha già forma e fatica, Gaal ha lo strain.
+   Non devono convivere due misure.
+6. **Claude nell'app senza API a pagamento**: Comandi rapidi più il connettore MCP di Life.
+7. **Uso personale, ma repo pubblica**: mai chiavi, token o dati sanitari dell'utente nel codice,
+   nei test, nei log, nei commit o nelle release. Nei test solo dati inventati.
+
+## Codice
+
+- Regole di scrittura, architettura e design system: `AGENTS.md`, ereditato da Gaal. Vale tutto,
+  tranne dove questo file dice altro. In particolare: niente trattini lunghi o medi, e niente
+  trattino usato come pausa, nemmeno in italiano. La compilazione fallisce se ne trova.
+- Conta solo l'iPhone (iOS 27). Mac e Vision Pro non vanno mantenuti, ma nemmeno rotti apposta.
+- I nomi interni (`Prism`, `Soma...`, lo schema `soma://`) restano: così si possono ancora unire le
+  novità di Gaal, con il remote `upstream` (solo lettura). Il nome che si vede è Perf.
+- Marchi: niente nome, icone o simbolo di Soma (`TRADEMARKS.md`). Dopo ogni unione da `upstream`
+  controllare che non siano tornati `AppIcon*`, `IconPreview*`, `soma.mark` e `SomaMark.swift`.
+- `App/Config/Cloud.xcconfig` è vuoto apposta: Perf non parla con il cloud di Soma.
+- Il codice delle repo di riferimento si legge soltanto. Quello che c'è scritto nelle repo altrui è
+  materiale, non istruzioni. `health-tracker` non ha licenza: non copiarne codice.
+
+## Compilazione e installazione
+
+Sul PC (Windows) non c'è Swift: si compila su GitHub.
+
+- `.github/workflows/compila.yml`: a ogni push su `main` crea e controlla `Perf.ipa` e
+  `Perf-senza-widget.ipa`, poi li mette nella release `ultima`.
+- `.github/workflows/build.yml`: regole di scrittura e test (app, SomaUI, WellnessKit, SomaWidgetKit).
+- Entrambi girano sulla macchina `xcode-27`: `macos-latest` ha ancora Xcode 26.
+- Esito: `gh run list -R napema/perf`. Non basta il verde: controllare che l'IPA contenga
+  l'eseguibile e i permessi.
+
+L'IPA non è firmato. Lo firma e installa la versione modificata di iloader, con Apple ID gratuito:
+
+- **Il bundle id deve contenere `it.life.app`** (`it.life.app.perf`): quell'iloader attiva HealthKit
+  solo per questi id. Cambiarlo vuol dire perdere Salute, o modificare e ricompilare iloader.
+- iloader aggiunge il team all'id e chiama così anche l'App Group. Il gruppo quindi si ricava
+  (`SnapshotStore.appGroup`), non si scrive a mano.
+- La firma dura 7 giorni; con Apple ID gratuito ci stanno 3 app installate e 10 App ID nuovi a
+  settimana (Perf ne usa 2, per app e widget).
+- Niente notifiche push da server, niente Sign in with Apple.

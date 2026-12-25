@@ -28,3 +28,18 @@ App/Config/Supabase.xcconfig
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
+
+# Perf: chiavi, note locali e dati sanitari non entrano mai in una repo pubblica
+CLAUDE.local.md
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+dati/
+export.xml
+esportazione.zip
+*.fit
+*.gpx
+*.tcx
