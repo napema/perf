@@ -11,18 +11,35 @@ workflows:
       # Gaal ha shader Metal, e su questi Mac il compilatore non è preinstallato
       - name: Compilatore Metal
         script: |
-          xcrun metal --version 2>/dev/null || xcodebuild -downloadComponent MetalToolchain
-          xcrun metal --version
+          pronto() { xcrun -k; xcrun metal --version 2>/dev/null; }
+          pronto && exit 0
+          xcodebuild -downloadComponent MetalToolchain | tail -2
+          # Il sistema lo monta qualche secondo dopo il download, e xcrun ricorda il "non c'è" di prima
+          for i in 1 2 3 4 5 6; do pronto && exit 0; sleep 5; done
+          echo "Non ancora visibile: lo importo a mano"
+          xcodebuild -showComponent MetalToolchain || true
+          xcodebuild -downloadComponent MetalToolchain -exportPath /tmp/metal | tail -1 || true
+          xcodebuild -importComponent metalToolchain -importPath /tmp/metal/*.exportedBundle || true
+          pronto && exit 0
+          ls -d /private/var/run/com.apple.security.cryptexd/mnt/*/*.xctoolchain /Library/Developer/Toolchains/* 2>/dev/null || true
+          T=$(ls -d /private/var/run/com.apple.security.cryptexd/mnt/*/Metal.xctoolchain 2>/dev/null | head -1)
+          if [ -n "$T" ]; then
+            ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$T/ToolchainInfo.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Print :Identifier" "$T/ToolchainInfo.plist")
+            echo "TOOLCHAINS=$ID" >> "$CM_ENV"
+            echo "Uso il toolchain $ID"
+          fi
+          # Nessun blocco qui: se manca davvero lo dice la compilazione
+          exit 0
       - name: Compila per iPhone
         script: |
           set -o pipefail
           xcodebuild -version
           xcodebuild -version | grep -q "Xcode 27"
           xcodebuild -project App/Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
+            -destination 'generic/platform=iOS' -derivedDataPath build -IDEBuildingContinueBuildingAfterErrors=YES \
             CURRENT_PROJECT_VERSION="${PROJECT_BUILD_NUMBER:-1}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" || true; }
+            build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" | sort -u | head -80 || true; }
           test -x build/Build/Products/Release-iphoneos/Prism.app/Prism
       - name: Crea e controlla l'IPA
         script: |
