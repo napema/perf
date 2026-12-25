@@ -10,15 +10,15 @@ o arrivano la notte o un allenamento, risponde Claude con il tuo abbonamento.
 ## Installarlo
 
 1. Dallo store di Umbrel installa **Portainer** e aprilo.
-2. Stacks, Add stack, nome `coach`, metodo **Repository**.
-   - Repository URL: `https://github.com/napema/perf`
-   - Repository reference: `refs/heads/main`
-   - Compose path: `umbrel/compose.yml`
-3. In Environment variables aggiungi `LIFE_MCP_URL`: l'indirizzo del connettore Life, lo stesso che hai dato a Claude.
-4. Deploy the stack. La prima volta serve qualche minuto.
-5. Apri il contenitore `coach`, poi Console, Connect, e scrivi `claude setup-token`. Apri il link, accedi, incolla il codice:
-   ti dà un token che vale un anno.
-6. Torna nello stack, aggiungi la variabile `CLAUDE_CODE_OAUTH_TOKEN` con quel token e premi Update the stack.
+2. Sources, Create source: nome `perf`, indirizzo `https://github.com/napema/perf`, Authentication spenta. Continue, Create.
+3. Stacks, Add stack, nome `coach`, metodo **Repository**, sorgente `perf`, riferimento `refs/heads/main`,
+   Compose path `umbrel/compose.yml`. Deploy the stack: la prima volta serve qualche minuto.
+4. Apri il contenitore `coach`, poi Console, utente `node`, Connect, e scrivi `claude setup-token`. Apri il link, accedi e,
+   se ti dà un codice, incollalo nella console. Il token che esce vale un anno.
+5. Nello stack, Edit stack settings, Environment variables, aggiungi:
+   - `LIFE_MCP_URL`: l'indirizzo del connettore Life, lo stesso che hai dato a Claude
+   - `CLAUDE_CODE_OAUTH_TOKEN`: il token del passo 4
+6. Spunta Redeploy, Save settings, poi Update. "Re-pull image" resta spento.
 7. Nei Logs deve comparire `Pronto`. In Perf, Profilo, "Server di casa" diventa Acceso.
 
 ## Regolarlo
@@ -33,7 +33,7 @@ Per aggiornarlo: nello stack, Pull and redeploy.
 
 ## Quando qualcosa non va
 
-- **"L'accesso a Claude non vale più"**: rifai i passi 5 e 6.
+- **"L'accesso a Claude non vale più"**: rifai i passi 4, 5 e 6.
 - **"Hai raggiunto il limite del tuo piano"**: domande e consigli consumano lo stesso abbonamento della chat.
 - **Server spento in Perf**: guarda i Logs del contenitore.
 
