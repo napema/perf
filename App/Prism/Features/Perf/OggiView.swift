@@ -89,6 +89,21 @@ struct OggiView: View {
     }
 }
 
+/// Le misure della prima pagina che il tema non ha, in un posto solo.
+private enum OggiMisure {
+    /// La corona vuota di un anello.
+    static let traccia = 0.16
+    /// La zona da raggiungere.
+    static let obiettivo = 0.36
+    /// La fascia abituale di un parametro.
+    static let fascia = 0.28
+
+    /// La larghezza della riga e del valore di un parametro.
+    static func colonna(_ theme: SomaTheme) -> CGFloat {
+        theme.metrics.minimumTapTarget + theme.metrics.spaceXXL
+    }
+}
+
 extension Giornata.Livello {
     /// Il colore del recupero: verde, giallo, rosso, e neutro finché impara.
     func colore(_ theme: SomaTheme) -> Color {
@@ -168,12 +183,12 @@ private struct OggiAnello: View {
 
         VStack(spacing: theme.metrics.spaceS) {
             ZStack {
-                Circle().stroke(colore.opacity(0.16), lineWidth: spessore)
+                Circle().stroke(colore.opacity(OggiMisure.traccia), lineWidth: spessore)
                 if let obiettivo {
                     // La zona da raggiungere, sulla stessa corona.
                     Circle()
                         .trim(from: Double(obiettivo.lowerBound) / 100, to: Double(obiettivo.upperBound) / 100)
-                        .stroke(colore.opacity(0.38), lineWidth: spessore)
+                        .stroke(colore.opacity(OggiMisure.obiettivo), lineWidth: spessore)
                         .rotationEffect(.degrees(-90))
                 }
                 Circle()
@@ -245,7 +260,7 @@ private struct OggiSforzo: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(theme.colors.surfaceRecessed.color)
                         if let obiettivo = giornata.obiettivo {
-                            Capsule().fill(colore.opacity(0.32))
+                            Capsule().fill(colore.opacity(OggiMisure.obiettivo))
                                 .frame(width: largo * Double(obiettivo.upperBound - obiettivo.lowerBound) / 100)
                                 .offset(x: largo * Double(obiettivo.lowerBound) / 100)
                         }
@@ -335,30 +350,28 @@ private struct OggiParametroRiga: View {
             Group {
                 if let frazione = parametro.frazione {
                     GeometryReader { spazio in
-                        let lato = theme.metrics.spaceS
+                        let lato = theme.metrics.spaceM
                         ZStack(alignment: .leading) {
                             Capsule().fill(theme.colors.surfaceRecessed.color)
-                            Capsule().fill(theme.colors.statusNormal.color.opacity(0.28))
+                            Capsule().fill(theme.colors.statusNormal.color.opacity(OggiMisure.fascia))
                                 .frame(width: spazio.size.width / 3)
                                 .offset(x: spazio.size.width / 3)
                             Circle().fill(colore)
-                                .frame(width: lato * 1.5, height: lato * 1.5)
-                                .offset(x: (spazio.size.width - lato * 1.5) * frazione)
+                                .frame(width: lato, height: lato)
+                                .offset(x: (spazio.size.width - lato) * frazione)
                         }
-                        .frame(height: lato * 1.5)
+                        .frame(height: lato)
                     }
-                    .frame(height: theme.metrics.spaceS * 1.5)
-                } else {
-                    Color.clear.frame(height: 1)
+                    .frame(height: theme.metrics.spaceM)
                 }
             }
-            .frame(width: theme.metrics.minimumTapTarget * 1.7)
+            .frame(width: OggiMisure.colonna(theme))
             .accessibilityHidden(true)
             SomaNumber(parametro.testo, theme.typography.rowValue, unit: parametro.valore == nil ? nil : parametro.tipo.unita,
                        unitSpec: theme.typography.caption)
                 .foregroundStyle(theme.colors.inkPrimary.color)
                 .lineLimit(1)
-                .frame(width: theme.metrics.minimumTapTarget * 1.8, alignment: .trailing)
+                .frame(width: OggiMisure.colonna(theme), alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(parole)
@@ -420,7 +433,7 @@ private struct OggiSettimana: View {
 
     var body: some View {
         let recupero = giornata.settimanaRecupero
-        let altezza = theme.metrics.minimumTapTarget * 2
+        let altezza = theme.metrics.chartSparkHeight + theme.metrics.minimumTapTarget
 
         SomaCard {
             VStack(alignment: .leading, spacing: theme.metrics.spaceM) {
@@ -461,9 +474,9 @@ private struct OggiSettimana: View {
                 if let sforzo {
                     Capsule()
                         .fill(theme.colors.inkPrimary.color)
-                        .frame(height: 3)
+                        .frame(height: theme.metrics.spaceXS)
                         .padding(.horizontal, theme.metrics.spaceXS)
-                        .offset(y: -(altezza - 3) * min(1, max(0, sforzo / 100)))
+                        .offset(y: -(altezza - theme.metrics.spaceXS) * min(1, max(0, sforzo / 100)))
                 }
             }
             .frame(height: altezza)
