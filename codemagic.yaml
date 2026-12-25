@@ -98,5 +98,6 @@ workflows:
       - foto/foglio-*.jpg
       - foto/*.jpg
       - foto.log
+      - prove-*.log
       - punteggi.log
       - mancanti.txt

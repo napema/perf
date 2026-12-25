@@ -48,3 +48,4 @@ build-prove/
 foto/
 foto.log
 mancanti.txt
+prove-*.log
