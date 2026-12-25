@@ -46,7 +46,7 @@ struct Traccia: Sendable {
         let fc = await cuore
         t.battito = Motore.sfoltisci(fc, minuti: a.minuti > 90 ? 1 : 0.25)
         t.minimo = fc.map(\.value).min()
-        t.zone = Motore.zone(fc, fcMassima: Preferenze.fcMassima(eta: Preferenze.eta))
+        t.zone = Motore.zone(fc, fcMassima: Preferenze.fcMassima(eta: Preferenze.etaLetta))
 
         let ultimi = fc.filter { $0.start >= a.fine.addingTimeInterval(-30) }.map(\.value)
         let dopo = await dopoLetto.filter { $0.start >= a.fine.addingTimeInterval(45) }.map(\.value)

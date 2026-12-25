@@ -121,6 +121,7 @@ final class Motore {
             nuova.metriche[.hrv] = nuova.giorni.map { Diario.s.valore(Diario.hrv, $0) }
         }
         base = nuova
+        Preferenze.etaLetta = nuova.eta
         letturaBase = adesso
         let cal = Calendar.current
         let oggiInizio = cal.startOfDay(for: adesso)

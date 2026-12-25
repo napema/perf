@@ -557,6 +557,12 @@ enum Preferenze {
         set { d.set(newValue ?? 0, forKey: "perf.eta") }
     }
 
+    /// L'età usata nell'ultimo calcolo, da Salute o scritta qui: serve alle pagine per avere le stesse zone.
+    static var etaLetta: Double? {
+        get { let v = d.double(forKey: "perf.etaLetta"); return v > 0 ? v : nil }
+        set { d.set(newValue ?? 0, forKey: "perf.etaLetta") }
+    }
+
     static var saluteChiesta: Bool {
         get { d.bool(forKey: "perf.saluteChiesta") }
         set { d.set(newValue, forKey: "perf.saluteChiesta") }
@@ -590,7 +596,7 @@ struct ZoneFC: Equatable, Sendable {
         }
     }
 
-    static var tue: ZoneFC { ZoneFC(massima: Preferenze.fcMassima(eta: Preferenze.eta)) }
+    static var tue: ZoneFC { ZoneFC(massima: Preferenze.fcMassima(eta: Preferenze.etaLetta)) }
 
     func zona(_ bpm: Double) -> Int { inizio.lastIndex { bpm >= $0 }.map { $0 + 1 } ?? 0 }
 
