@@ -1,68 +1,49 @@
-# Ripiego quando GitHub non assegna un Mac con Xcode 27. Si avvia a mano (Start new build).
-# Stessi passi di .github/workflows/compila.yml; l'IPA resta tra gli artifact dell'account.
+# Compila Perf su un Mac di Codemagic. Si avvia a mano (Start new build).
+# L'IPA non è firmato e resta tra gli artifact privati dell'account: contiene le icone di Soma.
 workflows:
   compila:
     name: Compila Perf
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 30
     environment:
       xcode: latest
     scripts:
-      # Gaal ha shader Metal, e su questi Mac il compilatore non è preinstallato
-      - name: Compilatore Metal
+      - name: Progetto
         script: |
-          pronto() { xcrun -k; xcrun metal --version 2>/dev/null; }
-          pronto && exit 0
-          xcodebuild -downloadComponent MetalToolchain | tail -2
-          # Il sistema lo monta qualche secondo dopo il download, e xcrun ricorda il "non c'è" di prima
-          for i in 1 2 3 4 5 6; do pronto && exit 0; sleep 5; done
-          echo "Non ancora visibile: lo importo a mano"
-          xcodebuild -showComponent MetalToolchain || true
-          xcodebuild -downloadComponent MetalToolchain -exportPath /tmp/metal | tail -1 || true
-          xcodebuild -importComponent metalToolchain -importPath /tmp/metal/*.exportedBundle || true
-          pronto && exit 0
-          ls -d /private/var/run/com.apple.security.cryptexd/mnt/*/*.xctoolchain /Library/Developer/Toolchains/* 2>/dev/null || true
-          T=$(ls -d /private/var/run/com.apple.security.cryptexd/mnt/*/Metal.xctoolchain 2>/dev/null | head -1)
-          if [ -n "$T" ]; then
-            ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$T/ToolchainInfo.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Print :Identifier" "$T/ToolchainInfo.plist")
-            echo "TOOLCHAINS=$ID" >> "$CM_ENV"
-            echo "Uso il toolchain $ID"
-          fi
-          # Nessun blocco qui: se manca davvero lo dice la compilazione
-          exit 0
+          set -e
+          xcodebuild -version | grep "Xcode 27"
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          # Indirizzo e chiave pubblica del database stanno nella repo di Life, non qui
+          curl -fsS https://raw.githubusercontent.com/napema/life-ios/main/Life/Core/Config.swift -o iOS/Perf/Core/Config.swift
+          grep -q supabaseUrl iOS/Perf/Core/Config.swift
+          cd iOS && xcodegen generate
       - name: Compila per iPhone
         script: |
           set -o pipefail
-          xcodebuild -version
-          xcodebuild -version | grep -q "Xcode 27"
-          xcodebuild -project App/Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
+          xcodebuild -project iOS/Perf.xcodeproj -scheme Perf -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build -IDEBuildingContinueBuildingAfterErrors=YES \
             CURRENT_PROJECT_VERSION="${PROJECT_BUILD_NUMBER:-1}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" | sort -u | head -80 || true; }
-          test -x build/Build/Products/Release-iphoneos/Prism.app/Prism
+          test -x build/Build/Products/Release-iphoneos/Perf.app/Perf
       - name: Crea e controlla l'IPA
         script: |
           set -e
-          APP=Payload/Prism.app
+          APP=Payload/Perf.app
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Prism.app Payload/
-          codesign --force --sign - --entitlements App/SomaWidgets/SomaWidgets.entitlements $APP/PlugIns/*.appex
-          codesign --force --sign - --entitlements App/Prism.entitlements $APP
+          cp -R build/Build/Products/Release-iphoneos/Perf.app Payload/
+          codesign --force --sign - --entitlements iOS/Perf/Perf.entitlements $APP
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/Info.plist)" = it.life.app.perf
-          codesign -d --entitlements - --xml $APP 2>/dev/null | plutil -convert xml1 -o - - | tee permessi.txt
+          codesign -d --entitlements - --xml $APP 2>/dev/null | plutil -convert xml1 -o - - > permessi.txt
           grep -q com.apple.developer.healthkit permessi.txt
           zip -qry Perf.ipa Payload
-          rm -rf $APP/PlugIns
-          codesign --force --sign - --entitlements App/Prism.entitlements $APP
-          zip -qry Perf-senza-widget.ipa Payload
-          ls -lh *.ipa
+          ls -lh Perf.ipa
     artifacts:
       - Perf.ipa
-      - Perf-senza-widget.ipa
       - build.log
+  # La vecchia app, il fork di Gaal in App/. Resta come riferimento.
   foto:
-    name: Foto e test
+    name: Foto e test (vecchia app)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:

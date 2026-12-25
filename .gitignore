@@ -50,3 +50,8 @@ foto.log
 mancanti.txt
 prove-*.log
 punteggi.log
+
+# La configurazione di Life si scarica durante la compilazione
+iOS/Perf/Core/Config.swift
+iOS/*.xcodeproj
+iOS/Perf/Info.plist

@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+
+/// Manda a Life quello che Perf ha calcolato. Claude lo legge dalla chat con
+/// il connettore di Life, strumento `moduli`: niente API, niente chiavi.
+@MainActor
+@Observable
+final class Invio {
+    static let s = Invio()
+
+    enum Stato: Equatable { case mai, manda, fatto(Date), errore(String) }
+    private(set) var stato: Stato = .mai
+    @ObservationIgnored private var ultimo: Date?
+    @ObservationIgnored private var ultimaImpronta = 0
+
+    var attivo: Bool {
+        get { UserDefaults.standard.object(forKey: "perf.invio") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "perf.invio") }
+    }
+
+    func manda(subito: Bool = false) async {
+        guard attivo, let utente = Rete.s.sessione?.userId, let oggi = Motore.s.oggi else { return }
+        if !subito, let ultimo, Date().timeIntervalSince(ultimo) < 300 { return }
+        let storico = Motore.s.storico
+        let dati = Self.riepilogo(oggi, storico, effetti: Diario.s.effetti(storico), diario: Diario.s.dati, esami: ArchivioEsami.valori)
+        let copiaDiario = J.parse((try? JSONEncoder().encode(Diario.s.dati)) ?? Data())
+        let impronta = dati.hashValue ^ copiaDiario.hashValue
+        if impronta == ultimaImpronta { return }
+        stato = .manda
+        let quando = Date().formatted(.iso8601)
+        func riga(_ modulo: String, _ d: J) -> J {
+            .obj(["user_id": .str(utente), "modulo": .str(modulo), "dati": d, "aggiornato": .str(quando)])
+        }
+        do {
+            try await Rete.s.upsert("riepiloghi", [
+                riga("perf", dati),
+                riga("perf_diario", .obj(["nota": "Copia di sicurezza del diario di Perf: per leggerlo usa il modulo perf.", "copia": copiaDiario])),
+            ], conflitto: "user_id,modulo")
+            ultimo = Date()
+            ultimaImpronta = impronta
+            stato = .fatto(Date())
+        } catch {
+            stato = .errore(error.localizedDescription)
+        }
+    }
+
+    // MARK: Che cosa legge Claude
+
+    static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, esami: [Esame: Double]) -> J {
+        var o: [String: J] = [
+            "modulo": "Perf",
+            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute (bracciale Fitbit, corse da Garmin). Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato.",
+            "oggi": giorno(g),
+            "ultimi_giorni": .arr(giorni(s, 60)),
+            "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
+        ]
+        let c = Carico.quadro(s.carico)
+        o["carico"] = .obj(["stato": .str(c.stato.rawValue), "significato": .str(c.stato.spiegazione), "forma_42_giorni": tondo(c.formaOggi, 1),
+                            "fatica_7_giorni": tondo(c.faticaOggi, 1), "rapporto": tondo(c.rapporto, 2)])
+        if let e = EtaBiologica.calcola(s, esami: esami) {
+            o["eta_biologica"] = .obj(["stima": tondo(e.eta, 1), "scarto_anni": tondo(e.scarto, 1), "margine_anni": tondo(e.margine),
+                                       "che_cosa_pesa": .arr(e.pezzi.map { .obj(["nome": .str($0.nome), "anni": tondo($0.anni, 1), "valore": .str($0.valore)]) })])
+        }
+        let nomi = Dictionary(diario.voci.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let ultimi = diario.giorni.keys.sorted().suffix(30)
+        o["diario"] = .arr(ultimi.reversed().map { d in
+            var r: [String: J] = ["data": .str(d)]
+            for (k, v) in diario.giorni[d] ?? [:] {
+                guard let voce = nomi[k] else { continue }
+                r[voce.nome] = voce.tipo == .siNo ? .bool(v > 0) : .str("\(Formati.numero(v)) \(voce.tipo == .scala ? "su 5" : voce.unita)")
+            }
+            return .obj(r)
+        })
+        o["effetti_sul_giorno_dopo"] = .arr(effetti.filter(\.pronto).map {
+            .obj(["cosa": .str($0.nome), "recupero_punti": tondo($0.recupero, 1), "sonno_punti": tondo($0.sonno, 1), "giorni_si": .n($0.si), "giorni_no": .n($0.no)])
+        })
+        return .obj(o)
+    }
+
+    static func tondo(_ v: Double?, _ decimali: Int = 0) -> J {
+        guard let v, v.isFinite else { return .null }
+        let p = pow(10.0, Double(decimali))
+        return .num((v * p).rounded() / p)
+    }
+
+    private static func intero(_ v: Int?) -> J { v.map { .n($0) } ?? .null }
+
+    static func allenamento(_ a: Allenamento) -> J {
+        .obj(["data": .str(Formati.iso(a.inizio)), "ora": .str(Formati.ora(a.inizio)), "tipo": .str(a.nome), "minuti": tondo(a.minuti),
+              "km": tondo(a.km, 2), "passo": .opz(a.passo), "fc_media": tondo(a.fc), "fc_max": tondo(a.fcMax), "kcal": tondo(a.kcal),
+              "carico": tondo(a.carico), "fonte": .str(a.fonte)])
+    }
+
+    static func giorno(_ g: Giornata) -> J {
+        var o: [String: J] = [
+            "data": .str(Formati.iso(g.giorno)), "calcolato_alle": .str(Formati.ora(g.calcolata)),
+            "recupero": intero(g.recupero), "sonno": intero(g.sonno), "sforzo": intero(g.sforzo), "energia": intero(g.energia), "stress": intero(g.stress),
+            "giudizio": .str(g.livello.titolo), "perche": .str(g.motivo), "sforzo_consiglio": .str(g.consiglioSforzo),
+            "in_taratura": .bool(g.inTaratura), "notti_registrate": .n(g.notti),
+            "zone_battito_minuti": .arr(g.zone.map { tondo($0 / 60) }),
+            "allenamenti": .arr(g.allenamenti.map(allenamento)),
+        ]
+        for (m, v) in g.valori { if let x = Metrica(rawValue: m) { o[chiave(x)] = tondo(v, x.decimali) } }
+        o["parametri"] = .arr(g.parametri.filter { $0.valore != nil }.map { p in
+            .obj(["nome": .str(p.metrica.nome), "valore": tondo(p.valore, p.metrica.decimali), "unita": .str(p.metrica.unita),
+                  "di_solito_da": tondo(p.basso, p.metrica.decimali), "di_solito_a": tondo(p.alto, p.metrica.decimali)])
+        })
+        o["recupero_da_cosa_viene"] = .arr(g.termini.map { .obj(["cosa": .str($0.nome), "punti": tondo($0.punti, 1), "dettaglio": .str($0.dettaglio)]) })
+        if let n = g.notte {
+            o["notte"] = .obj([
+                "a_letto": .str(Formati.ora(n.inizio)), "sveglia": .str(Formati.ora(n.fine)), "ore_dormite": tondo(n.dormite, 2), "ore_necessarie": tondo(n.bisogno, 2),
+                "ore_rem": tondo(n.ore(.rem), 2), "ore_profondo": tondo(n.ore(.profondo), 2), "ore_leggero": tondo(n.ore(.leggero), 2),
+                "risvegli": .n(n.risvegli), "efficienza_pct": tondo(n.efficienza), "debito_ore": tondo(n.debito, 1),
+                "battito_medio": tondo(n.battitoMedio), "battito_minimo": tondo(n.battitoMinimo), "calo_battito_pct": tondo(n.calo),
+            ])
+        }
+        if let r = g.ritmo {
+            o["stasera"] = .obj(["a_letto_entro": .str(Formati.ora(g.aLettoEntro)), "sonno_che_serve_ore": tondo(g.bisognoStanotte, 2),
+                                 "ultimo_caffe_entro": .str(Formati.ora(r.ultimoCaffe)), "sveglia_abituale": .str(Formati.ora(r.sveglia))])
+        }
+        return .obj(o)
+    }
+
+    static func chiave(_ m: Metrica) -> String {
+        switch m {
+        case .hrv: "hrv_ms"
+        case .riposo: "battito_riposo"
+        case .battito: "battito_medio_giorno"
+        case .energia: "calorie_attive"
+        case .esercizio: "minuti_esercizio"
+        case .distanza: "km"
+        case .respiro: "respiri_minuto"
+        case .ossigeno: "ossigeno_pct"
+        case .temperatura: "temperatura_corporea"
+        case .polso: "temperatura_polso"
+        case .vo2: "vo2max"
+        case .peso: "peso_kg"
+        case .grasso: "massa_grassa_pct"
+        case .acqua: "acqua_ml"
+        case .caffeina: "caffeina_mg"
+        case .passi, .sistolica, .diastolica: m.rawValue
+        }
+    }
+
+    /// Una riga al giorno, la più recente prima, senza le caselle vuote.
+    static func giorni(_ s: Storico, _ quanti: Int) -> [J] {
+        let n = s.giorni.count
+        return (max(0, n - quanti)..<n).reversed().map { i in
+            var r: [String: J] = ["data": .str(Formati.iso(s.giorni[i]))]
+            for p in Punteggio.allCases { if s.serie(p).count == n, let v = s.serie(p)[i] { r[p.rawValue] = tondo(v) } }
+            if s.dormite.count == n, let v = s.dormite[i] { r["ore_sonno"] = tondo(v, 1) }
+            for m in [Metrica.hrv, .riposo, .passi, .energia, .respiro, .ossigeno, .peso, .vo2] {
+                if s.serie(m).count == n, let v = s.serie(m)[i] { r[chiave(m)] = tondo(v, m.decimali) }
+            }
+            return .obj(r)
+        }
+    }
+}

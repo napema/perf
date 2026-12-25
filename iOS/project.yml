@@ -1,0 +1,75 @@
+# Il progetto Xcode si genera da qui con XcodeGen, durante la compilazione su Codemagic.
+name: Perf
+options:
+  bundleIdPrefix: it.life.app
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_LANGUAGE: it
+targets:
+  # Le formule dei punteggi: le stesse del pacchetto, con i suoi test.
+  HealthScoring:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: ../Packages/WellnessKit/Sources/HealthScoring
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf.punteggi
+        SWIFT_VERSION: "6.0"
+        DEFINES_MODULE: YES
+  Perf:
+    type: application
+    platform: iOS
+    sources:
+      - path: Perf
+        excludes:
+          - Info.plist
+    dependencies:
+      - target: HealthScoring
+    info:
+      path: Perf/Info.plist
+      properties:
+        CFBundleDisplayName: Perf
+        CFBundleDevelopmentRegion: it
+        CFBundleLocalizations:
+          - it
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: Sfondo
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        CADisableMinimumFrameDurationOnPhone: true
+        NSHealthShareUsageDescription: Perf legge sonno, battito, movimento, allenamenti e misure del corpo per calcolare recupero, sonno e sforzo.
+        NSHealthUpdateUsageDescription: Perf salva in Salute il peso, l'acqua, la caffeina e i pisolini che registri qui.
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - perf.aggiorna
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: it.life.app.perf
+            CFBundleURLSchemes:
+              - perf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.life.app.perf
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+schemes:
+  Perf:
+    build:
+      targets:
+        Perf: all

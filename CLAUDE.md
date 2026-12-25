@@ -1,8 +1,27 @@
 # Perf
 
-App iPhone personale: un "Bevel privato", con qualcosa di Whoop. È un fork modificato di
-[Gaal Health](https://github.com/soma-intelligence/gaal-health) (Soma Labs, AGPL-3.0).
-Con l'utente si parla in italiano.
+App iPhone personale: un "Bevel privato", con qualcosa di Whoop. Con l'utente si parla in italiano.
+
+**Dal 25 dicembre 2026 l'app è nuova, scritta da zero in `iOS/`.** Il fork di
+[Gaal Health](https://github.com/soma-intelligence/gaal-health) (Soma Labs, AGPL-3.0) in `App/` resta
+solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule dei punteggi
+(`Packages/WellnessKit/Sources/HealthScoring`), l'età biologica e le icone.
+
+## L'app nuova
+
+- Funzioni e disposizione sono quelle di **Bevel**; l'aspetto è Liquid Glass come in Life e Domus, che
+  per l'utente sono il modello. Icone tridimensionali di Gaal (`object.*`).
+- Tab: **Oggi, Fitness, Diario, Biologia**, più il tasto più a destra (Registra). Sopra le tab la barra Chiedi.
+- `iOS/project.yml` genera il progetto con XcodeGen. Un file in `Core` e uno in `Viste` non possono avere
+  lo stesso nome.
+- `Core/Motore.swift` legge Salute, calcola e tiene tutto; `Core/Invio.swift` manda a Life.
+- **Claude dalla chat**: Perf scrive le righe `perf` e `perf_diario` nella tabella `riepiloghi` di Life, con
+  il login dell'utente. Il connettore MCP di Life le restituisce con lo strumento `moduli`. Nessuna modifica al server.
+- **Dentro l'app**: Apple Intelligence (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
+  che leggono i dati veri.
+- Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
+- `Core/Config.swift` non è nella repo: la compilazione lo scarica dalla repo pubblica di Life.
+- Il piano degli allenamenti e i pasti restano in Life; Perf li mostra soltanto.
 
 Le note che non possono stare in una repo pubblica (dati personali, percorsi sul PC) sono in
 `CLAUDE.local.md`, ignorato da git.
@@ -58,8 +77,8 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 
 Sul PC (Windows) non c'è Swift: si compila su GitHub.
 
-- **Si compila su Codemagic** (`codemagic.yaml`): `Compila Perf` per gli IPA, `Foto e test` per provare
-  l'app. Si avviano a mano dal sito. Gli artifact lì sono privati.
+- **Si compila su Codemagic** (`codemagic.yaml`): `Compila Perf` dà l'IPA dell'app nuova. `Foto e test`
+  riguarda ancora la vecchia. Si avviano a mano dal sito. Gli artifact lì sono privati.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
   `PUBBLICA_IPA` vale `si`: con le icone di Gaal resta spenta.
@@ -76,5 +95,5 @@ L'IPA non è firmato. Lo firma e installa la versione modificata di iloader, con
 - iloader aggiunge il team all'id e chiama così anche l'App Group. Il gruppo quindi si ricava
   (`SnapshotStore.appGroup`), non si scrive a mano.
 - La firma dura 7 giorni; con Apple ID gratuito ci stanno 3 app installate e 10 App ID nuovi a
-  settimana (Perf ne usa 2, per app e widget).
+  settimana (Perf ne usa 1: il widget non c'è ancora).
 - Niente notifiche push da server, niente Sign in with Apple.
