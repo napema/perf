@@ -43,3 +43,7 @@ esportazione.zip
 *.fit
 *.gpx
 *.tcx
+
+build-prove/
+foto/
+foto.log

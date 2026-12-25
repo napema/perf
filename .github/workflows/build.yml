@@ -62,6 +62,15 @@ jobs:
           xcodebuild -version
           echo "available=true" >> "$GITHUB_OUTPUT"
 
+      - name: Metal compiler
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          xcrun -k
+          if ! xcrun metal --version 2>/dev/null; then
+            xcodebuild -downloadComponent MetalToolchain | tail -2
+            for i in 1 2 3 4 5 6; do xcrun -k; xcrun metal --version 2>/dev/null && break; sleep 5; done
+          fi
+
       - name: Pick an iPhone simulator
         if: steps.xcode.outputs.available == 'true'
         run: |
@@ -124,6 +133,15 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
           swift --version
           echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: Metal compiler
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          xcrun -k
+          if ! xcrun metal --version 2>/dev/null; then
+            xcodebuild -downloadComponent MetalToolchain | tail -2
+            for i in 1 2 3 4 5 6; do xcrun -k; xcrun metal --version 2>/dev/null && break; sleep 5; done
+          fi
 
       - name: swift test
         if: steps.xcode.outputs.available == 'true'
