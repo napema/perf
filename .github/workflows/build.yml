@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: build-${{ github.ref }}
@@ -42,6 +43,7 @@ jobs:
     name: App on the iOS Simulator
     needs: checks
     # The hosted image with Xcode 27. The step below still skips with a notice if it ever goes missing.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
@@ -110,6 +112,7 @@ jobs:
     name: Packages
     needs: checks
     # Same requirement: Xcode 27, skipped with a notice when the image lacks it.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     strategy:
       fail-fast: false

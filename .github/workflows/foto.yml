@@ -1,9 +1,7 @@
 # Apre ogni schermata nel simulatore con dati finti, la fotografa e conserva le foto.
 name: Foto
 on:
-  push:
-    branches: [main, prove]
-    paths: ["App/**", "Packages/**", "strumenti/**", ".github/workflows/foto.yml"]
+  # Solo a mano: il Mac xcode-27 non arriva. Le foto si fanno su Codemagic.
   workflow_dispatch:
 
 concurrency:

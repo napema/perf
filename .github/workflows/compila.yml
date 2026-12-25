@@ -2,12 +2,7 @@
 # Le prove dei punteggi e dell'app girano a parte, in build.yml.
 name: Compila Perf
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - docs/**
-      - supabase/**
+  # Solo a mano: GitHub non assegna il Mac xcode-27 e ogni push finiva in errore. Si compila su Codemagic.
   workflow_dispatch:
 
 permissions:

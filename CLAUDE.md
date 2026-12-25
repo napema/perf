@@ -58,11 +58,14 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 
 Sul PC (Windows) non c'è Swift: si compila su GitHub.
 
-- `.github/workflows/compila.yml`: a ogni push su `main` crea e controlla `Perf.ipa` e
+- **Si compila su Codemagic** (`codemagic.yaml`): `Compila Perf` per gli IPA, `Foto e test` per provare
+  l'app. Si avviano a mano dal sito. Gli artifact lì sono privati.
+- `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
   `PUBBLICA_IPA` vale `si`: con le icone di Gaal resta spenta.
 - `.github/workflows/build.yml`: regole di scrittura e test (app, SomaUI, WellnessKit, SomaWidgetKit).
-- Entrambi girano sulla macchina `xcode-27`: `macos-latest` ha ancora Xcode 26.
+- A ogni push GitHub controlla solo le regole di scrittura. Il resto chiede la macchina `xcode-27`, che
+  non viene mai assegnata: per questo parte solo a mano. `macos-latest` ha ancora Xcode 26.
 - Esito: `gh run list -R napema/perf`. Non basta il verde: controllare che l'IPA contenga
   l'eseguibile e i permessi.
 

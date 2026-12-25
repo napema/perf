@@ -1,6 +1,6 @@
 #!/bin/bash
-# Compila, poi su due simulatori insieme prova l'app e ne fotografa le schermate
-# con dati finti. Le foto finiscono in foto/.
+# Compila, fotografa le schermate con dati finti in un simulatore, poi esegue i
+# test. Le foto finiscono in foto/.
 set -euo pipefail
 rm -rf foto /tmp/perf-foto prove-*.log; mkdir -p foto
 OPZIONI=(-project App/Prism.xcodeproj -scheme Prism -configuration Debug -derivedDataPath build-prove
@@ -22,7 +22,6 @@ t = [(x["name"] == "iPhone 18 Pro", k, x["udid"], x["deviceTypeIdentifier"])
 _, sistema, udid, tipo = sorted(t)[-1]
 print(udid, tipo, sistema)')
 echo "Simulatore $TIPO, $SISTEMA"
-SIM2=$(xcrun simctl create "Perf 2" "$TIPO" "$SISTEMA")
 
 
 INIZIO=$SECONDS
@@ -34,17 +33,11 @@ fi
 echo "Compilato in $((SECONDS - INIZIO)) s"
 python3 strumenti/mancanti.py > mancanti.txt || true
 
-# I test dei punteggi non dipendono dall'app: girano mentre i simulatori si accendono.
-(cd Packages/WellnessKit && swift test --jobs 4) > punteggi.log 2>&1 & P=$!
-accendi() {
-  xcrun simctl boot "$1" || true
-  perl -e 'alarm 300; exec @ARGV' xcrun simctl bootstatus "$1" -b > /dev/null || echo "Avvio lento: $1"
-  xcrun simctl status_bar "$1" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-}
-accendi "$SIM" & A=$!
-accendi "$SIM2" & B=$!
-wait $A $B || true
-echo "Simulatori accesi a $SECONDS s"
+# Un simulatore solo, e niente altro intanto: in due, più i test, il Mac si pianta.
+xcrun simctl boot "$SIM" || true
+perl -e 'alarm 300; exec @ARGV' xcrun simctl bootstatus "$SIM" -b > /dev/null || echo "Avvio lento"
+xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+echo "Simulatore acceso a $SECONDS s"
 
 APP=build-prove/Build/Products/Debug-iphonesimulator/Prism.app
 ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
@@ -89,33 +82,31 @@ giro() {
 
 INIZIO=$SECONDS
 STATO=0
-(
-  perl -e 'alarm 720; exec @ARGV' xcodebuild test-without-building "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" \
-    -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
-    -only-testing:PrismTests > prove-app.log 2>&1
-) & A=$!
-(
-  xcrun simctl install "$SIM2" "$APP"
-  giro "$SIM2" pieno '.' -health.fixture YES
-  giro "$SIM2" vuoto '^(oggi|corpo|claude) ' -health.empty YES
-  xcrun simctl ui "$SIM2" appearance dark
-  giro "$SIM2" scuro '^oggi ' -health.fixture YES
-  xcrun simctl ui "$SIM2" appearance light
-  n=0
-  for passo in focus about connect ready; do
-    scatta "$SIM2" "avvio-$n-$passo" -health.empty YES -onboarding.completed NO -onboarding.step $passo
-    n=$((n + 1))
-  done
-) & B=$!
-wait $A || STATO=$?
-echo "Test finiti dopo $((SECONDS - INIZIO)) s"
-wait $B || STATO=$?
-echo "Provato in $((SECONDS - INIZIO)) s"
-wait $P || { STATO=1; echo "PUNTEGGI FALLITI"; }
+xcrun simctl install "$SIM" "$APP"
+echo "Installata a $SECONDS s"
+giro "$SIM" pieno '.' -health.fixture YES
+giro "$SIM" vuoto '^(oggi|corpo|claude) ' -health.empty YES
+xcrun simctl ui "$SIM" appearance dark
+giro "$SIM" scuro '^oggi ' -health.fixture YES
+xcrun simctl ui "$SIM" appearance light
+n=0
+for passo in focus about connect ready; do
+  scatta "$SIM" "avvio-$n-$passo" -health.empty YES -onboarding.completed NO -onboarding.step $passo
+  n=$((n + 1))
+done
+echo "Foto in $((SECONDS - INIZIO)) s"
+ls /tmp/perf-foto/*.png | xargs -P 4 -I{} sh -c 'sips -Z 1100 -s format jpeg -s formatOptions 75 "$1" --out "foto/$(basename "$1" .png).jpg" > /dev/null' _ {}
+swift strumenti/fogli.swift foto || echo "Fogli non riusciti"
+
+INIZIO=$SECONDS
+perl -e 'alarm 720; exec @ARGV' xcodebuild test-without-building "${OPZIONI[@]}" \
+  -destination "platform=iOS Simulator,id=$SIM" \
+  -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
+  -only-testing:PrismTests > prove-app.log 2>&1 || { STATO=1; echo "TEST DELL'APP FALLITI"; }
+echo "Test dell'app in $((SECONDS - INIZIO)) s"
+(cd Packages/WellnessKit && swift test) > punteggi.log 2>&1 || { STATO=1; echo "PUNTEGGI FALLITI"; }
 grep -E "error:|✘|Test run with|Executed" punteggi.log | sort -u | head -30 || true
 grep -hE "error:|✘|Test run with|Test Case.*(passed|failed)|TEST EXECUTE|crashed" prove-*.log | sort -u | head -80 || true
 
-ls /tmp/perf-foto/*.png | xargs -P 4 -I{} sh -c 'sips -Z 1100 -s format jpeg -s formatOptions 75 "$1" --out "foto/$(basename "$1" .png).jpg" > /dev/null' _ {}
-swift strumenti/fogli.swift foto || echo "Fogli non riusciti"
 ls foto | wc -l
 exit $STATO
