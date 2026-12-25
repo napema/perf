@@ -14,6 +14,7 @@ struct OggiLife: View {
     @Environment(\.somaTheme) private var theme
     @State private var life = Life.shared
     @State private var collega = false
+    @Environment(\.scenePhase) private var fase
 
     var body: some View {
         SomaCard {
@@ -35,6 +36,9 @@ struct OggiLife: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task { await life.leggi() }
+        .onChange(of: fase) { _, nuova in
+            if nuova == .active { Task { await life.leggi() } }
+        }
         .sheet(isPresented: $collega) { LifeCollega() }
     }
 

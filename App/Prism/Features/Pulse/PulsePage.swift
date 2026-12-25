@@ -44,7 +44,7 @@ struct PulsePage: View {
                 route.page.zoomDestination(route)
             }
             .journeyDestinations()
-            .tabPageChrome(title: "Pulse", section: $router.pulseSection)
+            .tabPageChrome(title: "Oggi", section: $router.pulseSection)
         }
         .environment(\.zoomNamespace, zoom)
         .task { await health.start() }

@@ -28,7 +28,7 @@ struct OggiView: View {
                     .padding(.bottom, metrics.spaceS)
                 OggiAnelli(giornata: giornata)
                     .padding(.bottom, metrics.spaceS)
-                if health.status != .ready {
+                if saluteFerma {
                     HealthStatusCard()
                 } else if health.hasReadScores, health.scores?.nightsRecorded ?? 0 == 0 {
                     OggiCollega()
@@ -61,6 +61,15 @@ struct OggiView: View {
         .background(theme.colors.canvas.color.ignoresSafeArea())
         .task { await health.loadToday() }
         .scoreInputs(Self.parti, into: $inputs)
+    }
+
+    /// Salute non c'è o non ha risposto. Mentre legge non si dice niente: lo
+    /// dice già la testata.
+    private var saluteFerma: Bool {
+        switch health.status {
+        case .unavailable, .failed: true
+        case .idle, .loading, .ready: false
+        }
     }
 
     /// Una scheda che apre la pagina di un anello: lo zoom parte solo

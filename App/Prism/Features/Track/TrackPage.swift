@@ -42,7 +42,7 @@ struct TrackPage: View {
                 route.page.zoomDestination(route)
             }
             .journeyDestinations()
-            .tabPageChrome(title: "Track", section: $router.trackSection)
+            .tabPageChrome(title: "Diario", section: $router.trackSection)
         }
         .environment(\.zoomNamespace, zoom)
 #if DEBUG

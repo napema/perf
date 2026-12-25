@@ -58,7 +58,7 @@ struct LongevityPage: View {
                 route.page.zoomDestination(route)
             }
             .journeyDestinations()
-            .tabPageChrome(title: "Longevity", section: $router.longevitySection)
+            .tabPageChrome(title: "Corpo", section: $router.longevitySection)
         }
         .environment(\.zoomNamespace, zoom)
         .task { await health.start() }

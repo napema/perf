@@ -74,6 +74,7 @@
 "Apple Health is on" = "Apple Salute è attiva";
 "Apple Health" = "Apple Salute";
 "Around you" = "Intorno a te";
+"Asking Apple Health for what it holds. This takes a moment the first time." = "Chiedo i dati ad Apple Salute. La prima volta ci vuole un momento.";
 "Asleep against your need" = "Dormito rispetto al bisogno";
 "Asleep" = "Dormito";
 "Asleep, against your own baseline." = "Dormito, rispetto alla tua media.";
@@ -465,6 +466,7 @@
 "No Apple Health on this device" = "Apple Salute non c'è su questo dispositivo";
 "No HRV recorded for this day yet." = "Ancora nessuna HRV per questo giorno.";
 "No HRV yet" = "Ancora nessuna HRV";
+"No Health store here" = "Salute non c'è";
 "No Health store on this device" = "Salute non c'è su questo dispositivo";
 "No calendar access" = "Nessun accesso al calendario";
 "No data" = "Nessun dato";
@@ -761,6 +763,7 @@
 "The score measures arousal, not unhappiness." = "Il punteggio misura l'attivazione, non l'infelicità.";
 "The table fills in after two weeks of this score." = "La tabella si riempie dopo due settimane.";
 "Thirty days of sessions by type" = "Trenta giorni di sessioni per tipo";
+"This device has no Apple Health. The same pages read real values on iPhone and iPad." = "Questo dispositivo non ha Apple Salute.";
 "This evening" = "Stasera";
 "This morning" = "Stamattina";
 "This week" = "Questa settimana";
