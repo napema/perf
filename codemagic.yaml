@@ -8,6 +8,11 @@ workflows:
     environment:
       xcode: latest
     scripts:
+      # Gaal ha shader Metal, e su questi Mac il compilatore non è preinstallato
+      - name: Compilatore Metal
+        script: |
+          xcrun metal --version 2>/dev/null || xcodebuild -downloadComponent MetalToolchain
+          xcrun metal --version
       - name: Compila per iPhone
         script: |
           set -o pipefail
