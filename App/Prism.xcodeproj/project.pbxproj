@@ -76,6 +76,7 @@
 			<key>knownRegions</key>
 			<array>
 				<string>en</string>
+				<string>it</string>
 				<string>Base</string>
 			</array>
 			<key>mainGroup</key>

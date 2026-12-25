@@ -51,7 +51,7 @@ final class FotoUITests: XCTestCase {
     @MainActor
     func testFotoPrimoAvvio() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-health.empty", "YES"]
+        app.launchArguments = ["-health.empty", "YES", "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
         app.launch()
         sleep(4)
         try save("avvio-0")
@@ -61,7 +61,8 @@ final class FotoUITests: XCTestCase {
     private func shoot(_ kind: String, _ base: [String], _ pages: [(name: String, arguments: [String], scrolls: Int)]) throws {
         for page in pages {
             let app = XCUIApplication()
-            app.launchArguments = base + page.arguments + ["-onboarding.completed", "YES", "-checkin.quiet", "YES"]
+            app.launchArguments = base + page.arguments + ["-onboarding.completed", "YES", "-checkin.quiet", "YES",
+                                                       "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "\(page.name) did not open")
             sleep(5)
