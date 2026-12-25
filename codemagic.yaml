@@ -1,0 +1,41 @@
+# Ripiego quando GitHub non assegna un Mac con Xcode 27. Si avvia a mano (Start new build).
+# Stessi passi di .github/workflows/compila.yml; l'IPA resta tra gli artifact dell'account.
+workflows:
+  compila:
+    name: Compila Perf
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compila per iPhone
+        script: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -version | grep -q "Xcode 27"
+          xcodebuild -project App/Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="${PROJECT_BUILD_NUMBER:-1}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" || true; }
+          test -x build/Build/Products/Release-iphoneos/Prism.app/Prism
+      - name: Crea e controlla l'IPA
+        script: |
+          set -e
+          APP=Payload/Prism.app
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Prism.app Payload/
+          codesign --force --sign - --entitlements App/SomaWidgets/SomaWidgets.entitlements $APP/PlugIns/*.appex
+          codesign --force --sign - --entitlements App/Prism.entitlements $APP
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/Info.plist)" = it.life.app.perf
+          codesign -d --entitlements - --xml $APP 2>/dev/null | plutil -convert xml1 -o - - | tee permessi.txt
+          grep -q com.apple.developer.healthkit permessi.txt
+          zip -qry Perf.ipa Payload
+          rm -rf $APP/PlugIns
+          codesign --force --sign - --entitlements App/Prism.entitlements $APP
+          zip -qry Perf-senza-widget.ipa Payload
+          ls -lh *.ipa
+    artifacts:
+      - Perf.ipa
+      - Perf-senza-widget.ipa
+      - build.log
