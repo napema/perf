@@ -106,7 +106,7 @@ nonisolated enum MindNightStress {
             heartRate: inputs.lastNightBeats, hrv: inputs.lastNightHRV,
             dayHRV: hrvTerm?.value, hrvBaseline: hrvTerm?.baseline,
             restingHR: rhrTerm?.value ?? rhrTerm?.baseline,
-            maxHR: SomaScoringEngine.maxHeartRate(ageYears: inputs.age)
+            maxHR: FrequenzaMassima.per(eta: inputs.age)
         )
         return MindStressNight(start: window.start, end: window.end, samples: samples)
     }

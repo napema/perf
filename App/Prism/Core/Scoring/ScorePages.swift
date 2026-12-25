@@ -259,7 +259,7 @@ nonisolated enum ScorePages {
         }
 
         // Heart rate zones today, on the engine's zone edges.
-        let maxHR = SomaScoringEngine.maxHeartRate(ageYears: inputs?.age)
+        let maxHR = FrequenzaMassima.per(eta: inputs?.age)
         var seconds = Array(repeating: 0.0, count: 5)
         let beats = inputs?.todayHeartRate ?? []
         for (index, beat) in beats.enumerated() {
@@ -393,7 +393,7 @@ nonisolated enum ScorePages {
             heartRate: inputs?.todayHeartRate ?? [], dayStart: today, now: now, excluded: excluded,
             hrv: hrvTerm?.value, hrvBaseline: hrvTerm?.baseline,
             restingHR: rhrTerm?.value ?? rhrTerm?.baseline,
-            maxHR: SomaScoringEngine.maxHeartRate(ageYears: inputs?.age))
+            maxHR: FrequenzaMassima.per(eta: inputs?.age))
         let values = line.map(\.value)
 
         // A peak is a half hour in the high band that stands above both

@@ -83,6 +83,7 @@ enum BodyMath {
     /// The highest heart rate the zones are cut from: 220 less the age. Nil
     /// without an age, since a guess would move every zone.
     static func maxHeartRate(age: Int?) -> Double? {
+        if let scelta = FrequenzaMassima.scelta() { return scelta }
         guard let age, age > 0, age < 120 else { return nil }
         return Double(220 - age)
     }

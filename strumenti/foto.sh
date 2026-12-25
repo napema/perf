@@ -19,5 +19,6 @@ xcodebuild test -project App/Prism.xcodeproj -scheme Prism -configuration Debug 
   > foto.log 2>&1 || STATO=$?
 grep -E "error:|Test Case.*(passed|failed)|TEST (SUCCEEDED|FAILED)|crashed" foto.log | sort -u | head -60 || true
 for f in /tmp/perf-foto/*.png; do sips -Z 1100 -s format jpeg -s formatOptions 75 "$f" --out "foto/$(basename "${f%.png}").jpg" > /dev/null; done
+swift strumenti/fogli.swift foto || echo "Fogli non riusciti"
 ls foto | wc -l
 exit $STATO

@@ -15,9 +15,9 @@ enum LongevitySection: PageSection {
 
     var title: LocalizedStringResource {
         switch self {
-        case .body: "Body"
-        case .mind: "Mind"
-        case .environment: "Environment"
+        case .body: "Corpo"
+        case .mind: "Mente"
+        case .environment: "Ambiente"
         }
     }
 }

@@ -57,6 +57,10 @@ private struct SomaDeepLinkHandling: ViewModifier {
                 open(link)
             }
             .onOpenURL { url in
+                if ClaudeComando.shared.ricevi(url) {
+                    router.selection = "ask"
+                    return
+                }
                 if let link = SomaDeepLink(url: url) { open(link) }
             }
             .task {

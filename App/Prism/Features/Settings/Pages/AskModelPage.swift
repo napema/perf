@@ -38,16 +38,60 @@ struct AskModelPage: View {
                 .sensoryFeedback(.selection, trigger: effective)
             }
 
+            if effective == .claude { ClaudeIstruzioni() }
+
             if effective.needsKey || effective.needsEndpoint || effective == .azure || effective == .custom {
                 AskProviderFields(provider: effective, settings: settings)
                     .id(effective)
             }
 
-            SettingsFootnote(effective == .appleIntelligence
+            SettingsFootnote(effective == .claude
+                ? "La domanda e i numeri di oggi passano all'app Claude, con il tuo abbonamento."
+                : effective == .appleIntelligence
                 ? "Apple Intelligence answers on this iPhone. Nothing leaves it."
                 : effective == .soma
                 ? "Your question and today\u{2019}s numbers go to Soma\u{2019}s model, and nowhere else."
                 : "Your question and today\u{2019}s numbers go to \(effective.title) with your key. The key stays in this iPhone\u{2019}s Keychain.")
+        }
+    }
+}
+
+/// Come si crea il comando rapido, una volta sola, e un tasto per provarlo.
+private struct ClaudeIstruzioni: View {
+    @Environment(\.somaTheme) private var theme
+    @Environment(\.openURL) private var openURL
+
+    private let passi = [
+        "Installa l'app Claude ed entra con il tuo account.",
+        "Apri Comandi, crea un comando nuovo e chiamalo \u{201C}\(ClaudeComando.nome)\u{201D}.",
+        "Aggiungi l'azione di Claude che fa una domanda. Come messaggio scegli l'input del comando.",
+        "Come ultima azione aggiungi quella che ferma il comando e restituisce un risultato, con la risposta di Claude.",
+    ]
+
+    var body: some View {
+        SettingsSection("Prima volta") {
+            VStack(alignment: .leading, spacing: theme.metrics.spaceM) {
+                ForEach(passi.indices, id: \.self) { indice in
+                    HStack(alignment: .firstTextBaseline, spacing: theme.metrics.spaceM) {
+                        Text("\(indice + 1)")
+                            .somaFont(theme.typography.rowValue)
+                            .foregroundStyle(theme.colors.inkSecondary.color)
+                        Text(passi[indice])
+                            .somaFont(theme.typography.body)
+                            .foregroundStyle(theme.colors.inkPrimary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Button("Apri Comandi") {
+                    if let url = URL(string: "shortcuts://create-shortcut") { openURL(url) }
+                }
+                .somaFont(theme.typography.body)
+                .foregroundStyle(theme.colors.accent.color)
+                .frame(minHeight: theme.metrics.minimumTapTarget)
+            }
+            .padding(theme.metrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.colors.surface.color, in: .rect(cornerRadius: theme.metrics.cardCornerRadius, style: .continuous))
         }
     }
 }

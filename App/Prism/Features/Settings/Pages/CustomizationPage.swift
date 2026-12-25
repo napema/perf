@@ -18,6 +18,7 @@ struct CustomizationPage: View {
     @Environment(HealthDashboard.self) private var health
 
     @State private var settings = GlobalSettings.shared
+    @AppStorage(FrequenzaMassima.chiave) private var fcMassima = 0
     @State private var profiles = SomaProfileStore.shared
 
     var body: some View {
@@ -78,9 +79,10 @@ struct CustomizationPage: View {
                                   selection: $settings.customization.usualWindowDays)
             }
         case "zones":
-            SettingsLine("Heart rate zones", detail: zonesDetail) {
-                SomaNumber(maxHeartRate.map { String(localized: "Max \($0)") }, theme.typography.rowValue)
-                    .foregroundStyle(theme.colors.inkSecondary.color)
+            SettingsLine("Frequenza massima", detail: fcMassima == 0 ? zonesDetail : "Scelta da te: zone e carico partono da qui") {
+                SettingsMenuValue(title: "Frequenza massima", options: [0] + Array(150...225),
+                                  label: { $0 == 0 ? (maxHeartRate.map { "Stima \($0)" } ?? "Stima") : "\($0) bpm" },
+                                  selection: $fcMassima)
             }
         case "move":
             SettingsLine("Move goal") {

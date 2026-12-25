@@ -15,9 +15,9 @@ enum PulseSection: PageSection {
 
     var title: LocalizedStringResource {
         switch self {
-        case .today: "Today"
-        case .trends: "Trends"
-        case .explore: "Explore"
+        case .today: "Oggi"
+        case .trends: "Tendenze"
+        case .explore: "Scopri"
         }
     }
 }
@@ -35,7 +35,7 @@ struct PulsePage: View {
         NavigationStack(path: $router.pulsePath) {
             SomaPartSwitcher(selection: $router.pulseSection) { part in
                 switch part {
-                case .today: PulseTodayView()
+                case .today: OggiView()
                 case .trends: PulseTrendsView()
                 case .explore: PulseExploreView()
                 }

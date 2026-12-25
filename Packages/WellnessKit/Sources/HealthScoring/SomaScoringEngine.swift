@@ -336,7 +336,7 @@ private struct Pipeline {
 
         // Daily TRIMP. History estimates the load from motion aggregates and
         // the day's mean heart rate; today uses its measured zones.
-        let maxHR = SomaScoringEngine.maxHeartRate(ageYears: inputs.ageYears)
+        let maxHR = inputs.maxHeartRate ?? SomaScoringEngine.maxHeartRate(ageYears: inputs.ageYears)
         var trimp: [Double?] = (0..<count).map { index in
             let restHR = rhr[index] ?? rhrBaselineToday
             let awakeHours = sleepHours[index].map { max(6, min(20, 24 - $0)) } ?? 16

@@ -109,6 +109,8 @@ public struct ScoringInputs: Sendable {
 
     /// Age in years, from the date of birth. Nil when Health has none.
     public var ageYears: Double?
+    /// The person's own highest heart rate, bpm. Nil estimates it from age.
+    public var maxHeartRate: Double?
 
     public init(
         now: Date,
@@ -125,7 +127,8 @@ public struct ScoringInputs: Sendable {
         lastNightHeartRate: Double? = nil,
         lastNightVariability: Double? = nil,
         latestRestingHeartRate: Double? = nil,
-        ageYears: Double? = nil
+        ageYears: Double? = nil,
+        maxHeartRate: Double? = nil
     ) {
         self.now = now
         self.calendar = calendar
@@ -142,6 +145,7 @@ public struct ScoringInputs: Sendable {
         self.lastNightVariability = lastNightVariability
         self.latestRestingHeartRate = latestRestingHeartRate
         self.ageYears = ageYears
+        self.maxHeartRate = maxHeartRate
     }
 }
 

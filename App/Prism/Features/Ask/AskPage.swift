@@ -55,7 +55,20 @@ struct AskPage: View {
     @State private var providers = AskProviderSettings.shared
     @FocusState private var isFieldFocused: Bool
 
+    @State private var claude = ClaudeComando.shared
+
     private var isStreaming: Bool { streaming != nil }
+
+    /// La giornata come la mostra Oggi, con le ultime letture della notte.
+    private var giornata: Giornata {
+        Giornata(scores: health.scores, inputs: ScoreInputsCache.shared.value(for: OggiView.parti))
+    }
+
+    private var suggerimenti: [AskSuggestion] {
+        guard answering == nil, providers.effective == .claude else { return Ask.suggestions(facts) }
+        let temi: [(AskTopic, SomaAspect)] = [(.training, .activity), (.sleep, .sleep), (.mind, .mind)]
+        return zip(temi, ContestoClaude.domande(giornata)).map { AskSuggestion(topic: $0.0, question: $1, aspect: $0.1) }
+    }
 
     private var facts: AskFacts {
         AskFacts(today: health.today, variability: health.value(AskFacts.variabilityMetric), status: statuses.current)
@@ -134,7 +147,7 @@ struct AskPage: View {
                 SomaPageScroll {
                     Group {
                         if turns.isEmpty {
-                            AskReadyView(name: profile.profile.firstName, suggestions: Ask.suggestions(facts), send: send)
+                            AskReadyView(name: profile.profile.firstName, suggestions: suggerimenti, send: send)
                         } else {
                             AskConversationView(turns: turns, send: send, retry: answer, start: { sheet = .move }, openModels: { isShowingModels = true })
                         }
@@ -161,12 +174,12 @@ struct AskPage: View {
             .background(theme.colors.canvas.color.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { composer }
             .journeyDestinations()
-            .tabPageChrome(title: "Ask Soma")
+            .tabPageChrome(title: "Claude")
             .toolbar {
                 // The mark, small, in place of the bar's title: the title
                 // still names the window on a Mac and the page to VoiceOver.
                 ToolbarItem(placement: .principal) {
-                    SomaMark(accessibilityLabel: "Ask Soma")
+                    SomaMark(accessibilityLabel: "Claude")
                         .scaleEffect(0.8)
                 }
 #if !os(visionOS)
@@ -191,6 +204,12 @@ struct AskPage: View {
                 }
             }
             .task { await health.loadToday() }
+            .onChange(of: claude.domandaInAttesa, initial: true) { _, domanda in
+                guard let domanda else { return }
+                claude.domandaInAttesa = nil
+                startNew()
+                send(domanda)
+            }
             .sheet(item: $sheet) { sheet in
                 if sheet == .attach {
                     AskLogHub { choose($0) }
@@ -311,6 +330,9 @@ struct AskPage: View {
         let context: @MainActor @Sendable () -> AskContext = { AskContextBuilder.make(scores: scores, insights: [], profile: profile) }
         let provider = providers.effective
         switch provider {
+        case .claude:
+            let giornata = self.giornata
+            return ClaudeAskAnswering { ContestoClaude.testo(giornata: giornata, serie: scores, messaggi: $0) }
         case .appleIntelligence:
             return AppleIntelligenceAnswering(context: context)
         case .soma:
@@ -330,7 +352,7 @@ struct AskPage: View {
         guard !isStreaming, let index = turns.firstIndex(where: { $0.id == id }) else { return }
         let question = turns[index].question
         let facts = self.facts
-        let followUps = Ask.suggestions(facts).filter { Ask.normalized($0.question) != Ask.normalized(question) }
+        let followUps = suggerimenti.filter { Ask.normalized($0.question) != Ask.normalized(question) }
         let messages = turns[..<index].flatMap { turn in
             [AskMessage(role: .user, text: turn.question), AskMessage(role: .assistant, text: turn.answer.plainText)]
         } + [AskMessage(role: .user, text: question)]
@@ -441,7 +463,7 @@ struct AskPage: View {
             .buttonStyle(.somaGlassPress)
             .accessibilityLabel("Log something")
 
-            TextField(turns.isEmpty ? "Ask Soma anything" : "Ask a follow-up", text: $draft)
+            TextField(turns.isEmpty ? "Chiedi a Claude" : "Continua", text: $draft)
                 .textFieldStyle(.plain)
                 .somaFont(theme.typography.body)
                 .foregroundStyle(colors.inkPrimary.color)
@@ -653,10 +675,10 @@ struct AskReadyView: View {
 
         VStack(alignment: .leading, spacing: metrics.leadSpacing * 1.5) {
             VStack(alignment: .leading, spacing: metrics.spaceXS) {
-                Text(name.map { "Hi \($0)" } ?? String(localized: "Ask Soma"))
+                Text(name.map { "Ciao \($0)" } ?? "Chiedi a Claude")
                     .somaFont(type.title)
                     .foregroundStyle(colors.inkPrimary.color)
-                Text("Answers quote your Apple Health readings and say where each number comes from.")
+                Text("Risponde con i tuoi numeri di oggi e degli ultimi sette giorni.")
                     .somaFont(type.callout)
                     .foregroundStyle(colors.inkSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)

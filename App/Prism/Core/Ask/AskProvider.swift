@@ -15,6 +15,8 @@ import Security
 /// own accounts, reached with their key, which stays in the Keychain on this
 /// device and is sent only to that provider.
 nonisolated enum AskProvider: String, CaseIterable, Identifiable, Codable, Sendable {
+    /// Claude con l'abbonamento della persona, attraverso un comando rapido.
+    case claude
     case appleIntelligence
     case soma
     case openAI
@@ -28,6 +30,7 @@ nonisolated enum AskProvider: String, CaseIterable, Identifiable, Codable, Senda
 
     var title: String {
         switch self {
+        case .claude: "Claude"
         case .appleIntelligence: "Apple Intelligence"
         case .soma: "Soma"
         case .openAI: "OpenAI"
@@ -40,6 +43,7 @@ nonisolated enum AskProvider: String, CaseIterable, Identifiable, Codable, Senda
 
     var detail: String {
         switch self {
+        case .claude: "Il tuo abbonamento, senza chiavi. Passa dai Comandi rapidi."
         case .appleIntelligence: "On this iPhone. Free, private, fastest."
         case .soma: "Soma's model. 60 questions an hour."
         case .openAI: "Your OpenAI key"
@@ -51,7 +55,7 @@ nonisolated enum AskProvider: String, CaseIterable, Identifiable, Codable, Senda
     }
 
     /// Whether the provider needs the person's own key.
-    var needsKey: Bool { ![.appleIntelligence, .soma].contains(self) }
+    var needsKey: Bool { ![.claude, .appleIntelligence, .soma].contains(self) }
 
     /// Whether the person types the server's address.
     var needsEndpoint: Bool { self == .azure || self == .custom }
@@ -62,7 +66,7 @@ nonisolated enum AskProvider: String, CaseIterable, Identifiable, Codable, Senda
         case .openAI: "gpt-5"
         case .anthropic: "claude-sonnet-5-5"
         case .openRouter: "anthropic/claude-sonnet-5.5"
-        case .azure, .custom, .appleIntelligence, .soma: ""
+        case .azure, .custom, .claude, .appleIntelligence, .soma: ""
         }
     }
 }
@@ -96,12 +100,8 @@ final class AskProviderSettings {
         endpoints = defaults.dictionary(forKey: "ask.endpoints") as? [String: String] ?? [:]
     }
 
-    /// The provider in effect: the one chosen, else the best one this
-    /// device can run.
-    var effective: AskProvider {
-        if let chosen { return chosen }
-        return AppleIntelligence.availability == .available ? .appleIntelligence : .soma
-    }
+    /// The provider in effect: the one chosen, else Claude.
+    var effective: AskProvider { chosen ?? .claude }
 
     func model(for provider: AskProvider) -> String {
         let typed = models[provider.rawValue]?.trimmingCharacters(in: .whitespaces) ?? ""

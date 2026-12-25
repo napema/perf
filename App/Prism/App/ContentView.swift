@@ -92,10 +92,10 @@ struct ContentView: View {
         @Bindable var router = router
 
         return TabView(selection: $router.selection) {
-            Tab("Pulse", image: "soma.pulse", value: "pulse") { PulsePage() }
-            Tab("Longevity", image: "soma.longevity", value: "longevity") { LongevityPage() }
-            Tab("Track", image: "soma.track", value: "track") { TrackPage() }
-            Tab("Ask Soma", image: "soma.mark", value: "ask", role: .prominent) { AskPage() }
+            Tab("Oggi", image: "soma.pulse", value: "pulse") { PulsePage() }
+            Tab("Corpo", image: "soma.longevity", value: "longevity") { LongevityPage() }
+            Tab("Diario", image: "soma.track", value: "track") { TrackPage() }
+            Tab("Claude", image: "soma.mark", value: "ask", role: .prominent) { AskPage() }
         }
     }
 }

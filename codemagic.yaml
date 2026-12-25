@@ -95,6 +95,7 @@ workflows:
       - name: Fotografa
         script: bash strumenti/foto.sh
     artifacts:
+      - foto/foglio-*.jpg
       - foto/*.jpg
       - foto.log
       - punteggi.log

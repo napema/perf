@@ -85,7 +85,7 @@ nonisolated struct FitnessHistory: Sendable, Equatable {
         let heartRate = perWorkout.flatMap(\.1)
         let distances = Dictionary(perWorkout.compactMap { item in item.2.map { (item.0, $0) } }, uniquingKeysWith: { first, _ in first })
         let knownAge = await age
-        let maxHeartRate = knownAge.flatMap { $0 > 0 && $0 < 120 ? Double(220 - $0) : nil }
+        let maxHeartRate = FrequenzaMassima.scelta() ?? knownAge.flatMap { $0 > 0 && $0 < 120 ? Double(220 - $0) : nil }
 
         return FitnessHistory(
             now: now,

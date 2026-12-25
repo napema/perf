@@ -14,9 +14,9 @@ enum TrackSection: PageSection {
 
     var title: LocalizedStringResource {
         switch self {
-        case .journal: "Journal"
-        case .rituals: "Rituals"
-        case .customize: "Customize"
+        case .journal: "Diario"
+        case .rituals: "Rituali"
+        case .customize: "Modifica"
         }
     }
 }

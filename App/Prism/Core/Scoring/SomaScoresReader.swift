@@ -121,7 +121,8 @@ nonisolated enum SomaScoresReader {
             lastNightHeartRate: await nightHeartRate,
             lastNightVariability: night.flatMap { mean(variabilityReadings, in: $0) },
             latestRestingHeartRate: await latestResting,
-            ageYears: await birth
+            ageYears: await birth,
+            maxHeartRate: FrequenzaMassima.scelta()
         )
     }
 
