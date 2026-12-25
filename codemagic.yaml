@@ -89,10 +89,7 @@ workflows:
           fi
           # Nessun blocco qui: se manca davvero lo dice la compilazione
           exit 0
-      - name: Test dei punteggi
-        script: cd Packages/WellnessKit && swift test 2>&1 | tee ../../punteggi.log | tail -15
-        ignore_failure: true
-      - name: Fotografa
+      - name: Prove e foto
         script: bash strumenti/foto.sh
     artifacts:
       - foto/foglio-*.jpg

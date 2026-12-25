@@ -23,6 +23,8 @@ accendi() {
 }
 accendi "$SIM" & A=$!
 accendi "$SIM2" & B=$!
+# I test dei punteggi non dipendono dall'app: girano intanto che si compila.
+(cd Packages/WellnessKit && swift test --jobs 4) > punteggi.log 2>&1 & P=$!
 
 INIZIO=$SECONDS
 if ! xcodebuild build-for-testing "${OPZIONI[@]}" -destination "platform=iOS Simulator,id=$SIM" > foto.log 2>&1; then
@@ -47,6 +49,8 @@ prova due "$SIM2" -only-testing:PrismTests -only-testing:PrismUITests/FotoUITest
 wait $A || STATO=$?
 wait $B || STATO=$?
 echo "Provato in $((SECONDS - INIZIO)) s"
+wait $P || { STATO=1; echo "PUNTEGGI FALLITI"; }
+grep -E "error:|✘|Test run with|Executed" punteggi.log | sort -u | head -30 || true
 grep -hE "error:|✘|Test run with|Test Case.*(passed|failed)|TEST EXECUTE|crashed" prove-*.log | sort -u | head -80 || true
 
 ls /tmp/perf-foto/*.png | xargs -P 4 -I{} sh -c 'sips -Z 1100 -s format jpeg -s formatOptions 75 "$1" --out "foto/$(basename "$1" .png).jpg" > /dev/null' _ {}
