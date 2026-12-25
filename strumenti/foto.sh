@@ -21,4 +21,5 @@ grep -E "error:|✘|Test run with|Test Case.*(passed|failed)|TEST (SUCCEEDED|FAI
 for f in /tmp/perf-foto/*.png; do sips -Z 1100 -s format jpeg -s formatOptions 75 "$f" --out "foto/$(basename "${f%.png}").jpg" > /dev/null; done
 swift strumenti/fogli.swift foto || echo "Fogli non riusciti"
 ls foto | wc -l
+python3 strumenti/mancanti.py > mancanti.txt || true
 exit $STATO

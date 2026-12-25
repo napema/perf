@@ -99,3 +99,4 @@ workflows:
       - foto/*.jpg
       - foto.log
       - punteggi.log
+      - mancanti.txt
