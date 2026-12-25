@@ -3,6 +3,7 @@
 services:
   coach:
     build: .
+    pull_policy: build
     restart: unless-stopped
     init: true
     mem_limit: 1g
