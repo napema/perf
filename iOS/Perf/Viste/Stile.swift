@@ -442,7 +442,8 @@ struct Lineetta: View {
 
     var body: some View {
         Chart(punti) { p in
-            AreaMark(x: .value("Ora", p.ora), y: .value("Valore", p.valore))
+            // La base è il fondo della scala: da zero uscirebbe dalla scheda.
+            AreaMark(x: .value("Ora", p.ora), yStart: .value("Base", scala.lowerBound), yEnd: .value("Valore", p.valore))
                 .foregroundStyle(LinearGradient(colors: [colore.opacity(0.35), colore.opacity(0)], startPoint: .top, endPoint: .bottom))
                 .interpolationMethod(.monotone)
             LineMark(x: .value("Ora", p.ora), y: .value("Valore", p.valore))

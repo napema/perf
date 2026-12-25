@@ -59,7 +59,7 @@ enum Salute {
         case .distanza: .meterUnit(with: .kilo)
         case .ossigeno, .grasso: .percent()
         case .temperatura, .polso: .degreeCelsius()
-        case .vo2: HKUnit(from: "ml/kg*min")
+        case .vo2: .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute()))
         case .peso: .gramUnit(with: .kilo)
         case .sistolica, .diastolica: .millimeterOfMercury()
         case .acqua: .literUnit(with: .milli)

@@ -285,9 +285,12 @@ final class Motore {
             programma()
             let lavoro = Task {
                 await Motore.s.aggiorna(subito: true)
-                t.setTaskCompleted(success: true)
+                if !Task.isCancelled { t.setTaskCompleted(success: true) }
             }
-            t.expirationHandler = { lavoro.cancel() }
+            t.expirationHandler = {
+                lavoro.cancel()
+                t.setTaskCompleted(success: false)
+            }
         }
     }
 
