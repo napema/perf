@@ -68,9 +68,11 @@ final class Motore {
             if passati < 60 {
                 guard !inAttesa else { return }
                 inAttesa = true
-                try? await Task.sleep(for: .seconds(61 - passati))
-                inAttesa = false
-                await aggiorna()
+                Task {
+                    try? await Task.sleep(for: .seconds(61 - passati))
+                    inAttesa = false
+                    await aggiorna()
+                }
                 return
             }
         }
