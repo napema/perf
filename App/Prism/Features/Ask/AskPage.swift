@@ -332,7 +332,7 @@ struct AskPage: View {
         switch provider {
         case .claude:
             let giornata = self.giornata
-            return ClaudeAskAnswering { ContestoClaude.testo(giornata: giornata, serie: scores, messaggi: $0) }
+            return ClaudeAskAnswering { ContestoClaude.testo(giornata: giornata, serie: scores, messaggi: $0, life: Life.shared.giornata) }
         case .appleIntelligence:
             return AppleIntelligenceAnswering(context: context)
         case .soma:

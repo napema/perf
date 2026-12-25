@@ -8,7 +8,7 @@ import SomaUI
 
 /// La prima schermata di Perf: quanto posso spingere oggi, perché, e che cosa
 /// fare fino a stasera. Dall'alto: il giudizio, i tre punteggi, l'obiettivo di
-/// sforzo, energia e stress, i parametri della notte, il sonno di stanotte,
+/// sforzo, la giornata di Life, energia e stress, i parametri della notte, il sonno di stanotte,
 /// la settimana e Claude.
 struct OggiView: View {
     static let parti: Set<ScoreDetailInputs.Part> = [.heart, .breathing, .nightVitals]
@@ -34,6 +34,7 @@ struct OggiView: View {
                     OggiCollega()
                 }
                 scheda(.strain) { OggiSforzo(giornata: giornata) }
+                OggiLife(livello: giornata.livello)
                 HStack(spacing: metrics.cardSpacing) {
                     TileLink(value: ScoreRoute.energy) {
                         OggiRiquadro(titolo: "Energia", valore: giornata.energia, nota: Self.energia(giornata.energia),
@@ -207,7 +208,7 @@ private struct OggiAnello: View {
 
 // MARK: - Schede
 
-private struct OggiTitolo: View {
+struct OggiTitolo: View {
     let titolo: String
     var nota: String?
     @Environment(\.somaTheme) private var theme

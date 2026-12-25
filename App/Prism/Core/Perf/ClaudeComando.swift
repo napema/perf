@@ -109,7 +109,7 @@ final class ClaudeComando {
 /// Che cosa Claude riceve con ogni domanda: chi è, e i numeri di oggi.
 nonisolated enum ContestoClaude {
     static func testo(giornata: Giornata, serie: SomaScores?, messaggi: [(utente: Bool, testo: String)],
-                      adesso: Date = Date()) -> String {
+                      life: LifeGiornata? = nil, adesso: Date = Date()) -> String {
         var righe = [
             "Sei il coach di salute e prestazione dentro Perf, l'app personale di chi scrive.",
             "Rispondi in italiano, in modo diretto: prima la risposta, poi il perché con i numeri qui sotto, poi una sola cosa da fare. Massimo 120 parole, testo semplice senza formattazione.",
@@ -138,6 +138,16 @@ nonisolated enum ContestoClaude {
         }
         if let serie {
             righe.append("Ultimi 7 giorni, dal più vecchio a oggi. Recupero: \(elenco(serie.recoverySeries)). Sonno: \(elenco(serie.sleepSeries)). Sforzo: \(elenco(serie.strainSeries)).")
+        }
+        if let life {
+            righe.append("")
+            righe.append("LA GIORNATA IN LIFE")
+            if let seduta = life.seduta {
+                let dove = [seduta.ora, seduta.dettagli].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+                righe.append("Allenamento: \(seduta.titolo)\(dove.isEmpty ? "" : " (\(dove))"), \(seduta.fatta ? "fatto" : "da fare").")
+            }
+            righe += life.davanti(Life.ora(adesso)).prefix(8).map { "Impegno: \($0.titolo), \($0.inizio.map { "alle \($0)" } ?? "tutto il giorno")." }
+            righe += life.task.prefix(8).map { "Da fare: \($0.titolo)\($0.in_ritardo == true ? ", in ritardo" : "")." }
         }
         let precedenti = messaggi.dropLast().suffix(6)
         if !precedenti.isEmpty {
