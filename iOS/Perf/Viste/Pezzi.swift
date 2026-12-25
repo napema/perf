@@ -80,7 +80,7 @@ struct Quadrante: View {
             .offset(y: misura * 0.38)
         }
         .frame(width: misura, height: misura)
-        .glassEffect(.regular, in: .circle)
+        .scheda(in: Circle())
         .frame(maxWidth: .infinity)
         .animation(.spring(duration: 0.7), value: valore)
         .accessibilityElement(children: .ignore)
@@ -225,7 +225,7 @@ struct SchedaMonitor: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .scheda(24)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

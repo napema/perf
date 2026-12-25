@@ -54,7 +54,7 @@ struct VistaPunteggio: View {
     private func testa(_ g: Giornata, _ v: Int?) -> some View {
         var fascia: ClosedRange<Double>?
         if punteggio == .sforzo, let a = g.obiettivoDa, let b = g.obiettivoA, a < b { fascia = Double(a) / 100...Double(b) / 100 }
-        return Vetro(tinta: punteggio.colore(v)) {
+        return Vetro {
             HStack(spacing: 18) {
                 Anello(valore: v.map { Double($0) / 100 }, colore: punteggio.colore(v), misura: 118, spessore: 12, fascia: fascia) {
                     VStack(spacing: 0) {
@@ -100,7 +100,7 @@ struct Domanda: View {
             }
             .padding(16)
             .contentShape(Rectangle())
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+            .scheda()
         }
         .buttonStyle(.plain)
     }
@@ -164,7 +164,7 @@ private struct DettaglioSonno: View {
         }
         if let r = g.ritmo {
             Sezione(titolo: "Stanotte") {
-                Vetro(tinta: .lilla) {
+                Vetro {
                     HStack {
                         Dato(nome: "A letto entro", valore: Formati.ora(g.aLettoEntro))
                         Dato(nome: "Sonno che serve", valore: Formati.durata(g.bisognoStanotte))
@@ -403,6 +403,9 @@ struct VistaMetrica: View {
                     }
                 }
                 Text(metrica.spiegazione).font(.subheadline)
+                if metrica == .vo2, s.vo2Stimato == true {
+                    Text("Garmin non lo passa a Salute: qui è una stima, dal passo e dal battito delle tue corse.").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Vetro {
                 SceltaPeriodo(giorni: $periodo)

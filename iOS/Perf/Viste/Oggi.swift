@@ -1,3 +1,4 @@
+import LifeModuli
 import SwiftUI
 
 struct VistaOggi: View {
@@ -130,7 +131,7 @@ private struct Corpo: View {
             }
             .padding(16)
             .contentShape(Rectangle())
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+            .scheda()
         }
         .buttonStyle(.plain)
     }
@@ -170,7 +171,7 @@ private struct Anelli: View {
     let g: Giornata
 
     var body: some View {
-        Vetro(tinta: g.livello.colore, spazio: 16) {
+        Vetro(spazio: 16) {
             HStack(alignment: .top) {
                 anello(.sforzo)
                 Spacer(minLength: 4)
@@ -251,7 +252,7 @@ private struct Stasera: View {
     let g: Giornata
 
     var body: some View {
-        Vetro(tinta: .lilla) {
+        Vetro {
             Intestazione(oggetto: .sonno, titolo: "Per dormire bene stanotte")
             HStack {
                 Dato(nome: "A letto entro", valore: Formati.ora(g.aLettoEntro))
@@ -313,8 +314,8 @@ private struct Linea: View {
                     } else if v.daFare, Calendar.current.isDateInToday(g.giorno) {
                         Button {
                             tocco()
-                            Giro.s.fitness = .oggi
-                            Giro.s.scheda = .fitness
+                            // La scheda della seduta si apre qui, senza cambiare pagina.
+                            if Moduli.s.pronti, v.id.hasPrefix("seduta|") { Regia.s.dettaglio(String(v.id.dropFirst(7))) } else { Giro.s.scheda = .fitness }
                         } label: { riga(v) }
                             .buttonStyle(.plain)
                     } else { riga(v) }

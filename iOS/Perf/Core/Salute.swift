@@ -12,6 +12,7 @@ struct Base: Sendable {
     var eta: Double?
     var maschio: Bool?
     var altezza: Double?
+    var vo2Stimato = false
 
     func serie(_ m: Metrica) -> [Double?] { metriche[m] ?? Array(repeating: nil, count: giorni.count) }
     var vuota: Bool { sonno.isEmpty && allenamenti.isEmpty && metriche.values.allSatisfy { $0.allSatisfy { $0 == nil } } }
@@ -21,8 +22,8 @@ struct Base: Sendable {
 enum Salute {
     static let negozio = HKHealthStore()
     static var disponibile: Bool { HKHealthStore.isHealthDataAvailable() }
-    /// Giorni letti: novanta da mostrare e altri trenta perché le medie siano già piene.
-    static let giorniLetti = 120
+    /// Giorni letti: novanta da mostrare, sei mesi per l'età e un altro mese perché le medie siano già piene.
+    static let giorniLetti = 215
 
     // MARK: Tipi
 

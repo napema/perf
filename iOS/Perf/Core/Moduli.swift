@@ -11,6 +11,11 @@ final class Moduli {
 
     private(set) var pronti = false
     private(set) var muscoli: [PonteLife.Muscolo] = []
+    /// Sedute, palestra, corsa e mobilità di Life, pronte da mostrare.
+    private(set) var foto = PonteLife.Foto()
+    private(set) var settimana: PonteLife.Settimana?
+    /// Sale a ogni novità di Life: chi legge a richiesta si aggiorna.
+    private(set) var versione = 0
 
     /// A ogni cambio di sessione, e a ogni apertura.
     func collega() {
@@ -25,17 +30,30 @@ final class Moduli {
         collega()
         PonteLife.dimentica()
         muscoli = []
+        foto = PonteLife.Foto()
+        settimana = nil
     }
 
     private func cambiato() {
         pronti = true
-        muscoli = PonteLife.muscoli
+        leggi()
         // Le zone sono una scelta sola, quella di Life. Se cambiano si rifanno i conti.
         if let z = PonteLife.zone, z.limiti != Preferenze.limitiLife || z.fcMassima != Preferenze.fcMassimaLife {
             Preferenze.limitiLife = z.limiti
             Preferenze.fcMassimaLife = z.fcMassima
             Task { await Motore.s.aggiorna(subito: true) }
         }
+    }
+
+    /// Anche quando arrivano corse nuove da Salute: la mobilità dopo la corsa dipende da lì.
+    func leggi() {
+        guard pronti else { return }
+        let nuovi = PonteLife.muscoli
+        if nuovi != muscoli { muscoli = nuovi }
+        if let f = PonteLife.foto(corsoOggi: Motore.s.corsa(Date()) != nil), f != foto { foto = f }
+        let s = PonteLife.settimana(0)
+        if s != settimana { settimana = s }
+        versione += 1
     }
 
     func giri(_ a: Allenamento) -> [PonteLife.Giro] {

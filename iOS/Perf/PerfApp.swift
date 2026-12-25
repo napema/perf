@@ -1,3 +1,4 @@
+import LifeModuli
 import SwiftUI
 
 @main
@@ -34,7 +35,6 @@ final class Giro {
     static let s = Giro()
     enum Scheda: Hashable { case oggi, fitness, diario, biologia, registra }
     var scheda = Scheda.oggi
-    var fitness = VistaFitness.Parte.carico
     var registra = false
     var chiedi = false
     var domanda: String?
@@ -47,7 +47,7 @@ final class Giro {
 
 struct Radice: View {
     var body: some View {
-        if Motore.s.stato == .daCollegare { Benvenuto() } else { Schede() }
+        if Motore.s.stato == .daCollegare { Benvenuto() } else { Schede().modifier(StratoLife()) }
     }
 }
 

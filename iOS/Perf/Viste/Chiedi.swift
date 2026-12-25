@@ -65,7 +65,7 @@ struct VistaChiedi: View {
 
     @ViewBuilder private var inizio: some View {
         if let o = ai.ostacolo {
-            Vetro(tinta: .ambra) {
+            Vetro {
                 Label(o, systemImage: "exclamationmark.circle").font(.subheadline)
                 Text("Intanto puoi chiedere a Claude, che legge gli stessi dati.").font(.footnote).foregroundStyle(.secondary)
             }
@@ -83,7 +83,7 @@ struct VistaChiedi: View {
                 }
                 .padding(16)
                 .contentShape(Rectangle())
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+                .scheda(22)
             }
             .buttonStyle(.plain)
         }
@@ -98,7 +98,7 @@ struct VistaChiedi: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .contentShape(Rectangle())
-            .glassEffect(.regular.tint(Color.corallo.opacity(0.18)).interactive(), in: .rect(cornerRadius: 22))
+            .scheda(22)
         }
         .buttonStyle(.plain)
         .disabled(!Rete.s.connesso)
@@ -108,7 +108,7 @@ struct VistaChiedi: View {
         if m.mio {
             Text(m.testo).font(.body)
                 .padding(.horizontal, 16).padding(.vertical, 11)
-                .glassEffect(.regular.tint(Color.corallo.opacity(0.35)), in: .rect(cornerRadius: 22))
+                .background(Color.corallo.opacity(0.28), in: .rect(cornerRadius: 22))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 40)
         } else {

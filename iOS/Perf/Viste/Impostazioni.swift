@@ -38,6 +38,7 @@ struct VistaImpostazioni: View {
 
     var body: some View {
         Form {
+            Group {
             Section("Claude e Life") {
                 if Rete.s.connesso {
                     LabeledContent("Life", value: "Collegata")
@@ -80,6 +81,8 @@ struct VistaImpostazioni: View {
             } footer: {
                 Text("Punteggi e icone vengono da Gaal Health di Soma Labs, licenza AGPL 3.0. Perf è un'app personale e non è un dispositivo medico.")
             }
+            }
+            .listRowBackground(Color("Scheda"))
         }
         .scrollContentBackground(.hidden)
         .background { SfondoVivo(colori: [.lilla, .corallo]) }

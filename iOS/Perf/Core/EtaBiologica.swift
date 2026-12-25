@@ -1,8 +1,8 @@
 import Foundation
 
-// Da `BiologicalAge.swift` di Gaal Health (Soma Labs, AGPL-3.0): stessi
-// coefficienti e stessi limiti, con i nomi in italiano. Una stima di
-// benessere, mai una diagnosi.
+// I coefficienti di VO2, battito, passi e durata del sonno vengono da `BiologicalAge.swift` di Gaal
+// Health (Soma Labs, AGPL-3.0). Le voci, le finestre e il ritmo seguono la guida pubblica di WHOOP Age.
+// Una stima di benessere, mai una diagnosi.
 
 /// I nove valori del sangue di PhenoAge (Levine), nell'unità della formula.
 enum Esame: String, CaseIterable, Codable, Identifiable {
@@ -78,15 +78,68 @@ enum Esame: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// Età e ritmo di invecchiamento, impostati come in WHOOP: nove abitudini misurate, la media di sei mesi
+/// per l'età, gli ultimi trenta giorni contro quei sei mesi per il ritmo, un aggiornamento a settimana.
+/// HRV e sangue restano fuori: la prima dice poco tra una persona e l'altra, il secondo ha la sua età.
 enum EtaBiologica {
+    enum Voce: String, CaseIterable, Codable, Sendable {
+        case dormite, regolarita, leggere, intense, forza, passi, riposo, vo2, magra
+
+        var nome: String {
+            switch self {
+            case .dormite: "Ore di sonno"
+            case .regolarita: "Regolarità del sonno"
+            case .leggere: "Tempo in zona 1, 2 e 3"
+            case .intense: "Tempo in zona 4 e 5"
+            case .forza: "Allenamento di forza"
+            case .passi: "Passi al giorno"
+            case .riposo: "Battito a riposo"
+            case .vo2: "VO2 max"
+            case .magra: "Massa magra"
+            }
+        }
+
+        var gruppo: String {
+            switch self {
+            case .dormite, .regolarita: "Sonno"
+            case .leggere, .intense, .forza, .passi: "Movimento"
+            case .riposo, .vo2, .magra: "Forma"
+            }
+        }
+
+        var oggetto: Oggetto {
+            switch self {
+            case .dormite, .regolarita: .sonno
+            case .leggere, .intense, .passi: .attivita
+            case .forza, .magra, .vo2: .corpo
+            case .riposo: .cuore
+            }
+        }
+
+        /// Dove conviene stare.
+        var obiettivo: String {
+            switch self {
+            case .dormite: "tra 7 e 8 ore"
+            case .regolarita: "sotto i 40 minuti di differenza"
+            case .leggere: "almeno 150 minuti a settimana"
+            case .intense: "20 o 40 minuti a settimana"
+            case .forza: "da 40 a 90 minuti a settimana"
+            case .passi: "da 8.000 a 12.000"
+            case .riposo: "sotto i 60 bpm"
+            case .vo2: "più alto possibile per la tua età"
+            case .magra: "tienila con proteine e forza"
+            }
+        }
+    }
+
     struct Pezzo: Identifiable, Hashable {
-        var id: String { nome }
-        var nome: String
-        var categoria: String
-        var oggetto: Oggetto
+        var voce: Voce
         /// Anni con il segno: sotto zero è più giovane.
         var anni: Double
         var valore: String
+        /// Lo stesso negli ultimi trenta giorni, se ci sono abbastanza misure.
+        var recente: Double?
+        var id: String { voce.rawValue }
     }
 
     struct Esito {
@@ -94,39 +147,85 @@ enum EtaBiologica {
         var anagrafica: Double
         var scarto: Double
         var pezzi: [Pezzo]
-        var giorni: Int
-        var margine: Double
+        /// 1 è il tempo che passa: sotto rallenti, sotto zero torni indietro.
+        var ritmo: Double?
+        /// Le notti degli ultimi 31 giorni.
+        var notti: Int
+        var aggiornata: Date
+        var settimane: [Punto]
+        var ritmi: [Punto]
+
+        static let nottiPiene = 21
+        var provvisoria: Bool { notti < Self.nottiPiene }
+        /// Le tabelle partono dagli adulti: sotto i 18 il numero non vuol dire niente.
+        var testo: String { eta < 18 ? "<18" : Formati.numero(eta, decimali: 1) }
+        /// Quello che costa di più: è da lì che si guadagna.
+        var daMigliorare: Pezzo? { pezzi.filter { $0.anni > 0.15 }.max { $0.anni < $1.anni } }
     }
 
     private static let gamma = log(2) / 8.0
+    /// Le misure si somigliano tra loro: chi corre ha anche battito basso e VO2 alto. Sommarle intere conterebbe due volte.
+    private static let sconto = 0.75
 
-    static func calcola(_ s: Storico, esami: [Esame: Double]) -> Esito? {
-        guard let anagrafica = s.eta, anagrafica >= 18 else { return nil }
-        let maschio = s.maschio ?? true
-        var pezzi: [Pezzo] = []
-        var logaritmo = 0.0
-        var giorni = 0
-
-        func media(_ m: Metrica, minimo: Int) -> Double? {
-            let v = s.serie(m).compactMap { $0 }
-            guard v.count >= minimo else { return nil }
-            var num = 0.0, den = 0.0
-            for (i, x) in v.enumerated() {
-                let peso = pow(0.5, Double(v.count - 1 - i) / 90)
-                num += peso * x
-                den += peso
+    static func calcola(_ s: Storico, zone: [String: [Double]]) -> Esito? {
+        guard let anagrafica = s.eta, anagrafica >= 18, let l = s.lungo, let ultimo = l.giorni.indices.last else { return nil }
+        let c = Calendar.current
+        // Ferma all'ultima domenica, come in WHOOP: di giorno in giorno sarebbe solo rumore.
+        let indietro = (c.component(.weekday, from: l.giorni[ultimo]) + 6) % 7
+        func lettura(_ fino: Int) -> (scarto: Double, ritmo: Double?, lunghi: [Voce: (Double, String)], recenti: [Voce: (Double, String)])? {
+            guard fino >= 30 else { return nil }
+            let lunghi = finestra(s, l, zone, fino: fino, giorni: 180), recenti = finestra(s, l, zone, fino: fino, giorni: 30)
+            guard lunghi.count >= 3 else { return nil }
+            let scarto = max(-10, min(10, lunghi.values.reduce(0) { $0 + $1.0 }))
+            // Il ritmo confronta le stesse voci: una misura nuova non deve sembrare un anno perso.
+            let comuni = lunghi.keys.filter { recenti[$0] != nil }
+            var ritmo: Double?
+            if comuni.count >= 3, storia(l, fino: fino) >= 45 {
+                var differenza = 0.0
+                for v in comuni { differenza += (recenti[v]?.0 ?? 0) - (lunghi[v]?.0 ?? 0) }
+                ritmo = max(-1, min(3, 1 + differenza / 0.5))
             }
-            giorni = max(giorni, v.count)
-            return num / den
+            return (scarto, ritmo, lunghi, recenti)
         }
-        func aggiungi(_ nome: String, _ categoria: String, _ o: Oggetto, _ log: Double, _ valore: String) {
-            let anni = max(-3, min(3, log / gamma))
-            pezzi.append(Pezzo(nome: nome, categoria: categoria, oggetto: o, anni: anni, valore: valore))
-            logaritmo += anni * gamma
+        let fine = ultimo - indietro
+        guard let ora = lettura(fine) else { return nil }
+        var settimane: [Punto] = [], ritmi: [Punto] = []
+        for n in (0..<8).reversed() {
+            let i = fine - n * 7
+            guard i > 0, let x = lettura(i) else { continue }
+            settimane.append(Punto(ora: l.giorni[i], valore: anagrafica - Double(ultimo - i) / 365.25 + x.scarto))
+            if let r = x.ritmo { ritmi.append(Punto(ora: l.giorni[i], valore: r)) }
         }
+        let pezzi = ora.lunghi.map { v, x in Pezzo(voce: v, anni: x.0, valore: x.1, recente: ora.recenti[v]?.0) }
+        return Esito(eta: anagrafica + ora.scarto, anagrafica: anagrafica, scarto: ora.scarto,
+                     pezzi: pezzi.sorted { abs($0.anni) > abs($1.anni) }, ritmo: ora.ritmo,
+                     notti: l.dormite.prefix(ultimo + 1).suffix(31).compactMap { $0 }.count,
+                     aggiornata: l.giorni[fine], settimane: settimane, ritmi: ritmi)
+    }
 
-        if let v = media(.vo2, minimo: 3) {
-            let (m, d): (Double, Double) = switch anagrafica {
+    /// Da quanti giorni ci sono misure.
+    private static func storia(_ l: Storico.Lungo, fino: Int) -> Int {
+        let riposi = l.metriche[Metrica.riposo.rawValue] ?? []
+        let primo = l.giorni.indices.first { ($0 < riposi.count && riposi[$0] != nil) || ($0 < l.dormite.count && l.dormite[$0] != nil) }
+        return primo.map { max(0, fino - $0 + 1) } ?? 0
+    }
+
+    /// Gli anni di ogni voce nella finestra che finisce quel giorno, con il valore che li spiega.
+    private static func finestra(_ s: Storico, _ l: Storico.Lungo, _ zone: [String: [Double]], fino: Int, giorni: Int) -> [Voce: (Double, String)] {
+        let da = max(0, fino - giorni + 1)
+        let breve = giorni <= 31
+        let maschio = s.maschio ?? true
+        let eta = s.eta ?? 30
+        var esito: [Voce: (Double, String)] = [:]
+        func pieni(_ serie: [Double?]) -> [Double] { serie.count > fino ? serie[da...fino].compactMap { $0 } : [] }
+        func media(_ m: Metrica, _ minimo: Int) -> Double? {
+            let v = pieni(l.metriche[m.rawValue] ?? [])
+            return v.count >= minimo ? v.reduce(0, +) / Double(v.count) : nil
+        }
+        func metti(_ v: Voce, _ log: Double, _ testo: String) { esito[v] = (max(-3, min(3, log * sconto / gamma)), testo) }
+
+        if let v = media(.vo2, breve ? 2 : 3) {
+            let (m, d): (Double, Double) = switch eta {
             case ..<30: (maschio ? 48 : 42, 6)
             case ..<40: (maschio ? 44 : 38, 6)
             case ..<50: (maschio ? 40 : 34, 5)
@@ -134,49 +233,67 @@ enum EtaBiologica {
             case ..<70: (maschio ? 32 : 26, 5)
             default: (maschio ? 28 : 23, 4)
             }
-            aggiungi("VO2 max", "Forma", .corpo, -0.18 * (v - m) / d, "\(Metrica.vo2.testo(v)) ml/kg/min")
+            metti(.vo2, -0.18 * (v - m) / d, "\(Metrica.vo2.testo(v)) ml/kg/min\(s.vo2Stimato == true ? ", stimato dalle corse" : "")")
         }
-        if let v = media(.hrv, minimo: 20) {
-            let m = max(18, 40 + (48 - min(max(anagrafica, 18), 50)))
-            aggiungi("HRV", "Forma", .mente, -0.16 * (v - m) / max(10, m * 0.25), "\(Metrica.hrv.testo(v)) ms")
+        if let v = media(.riposo, breve ? 5 : 14) {
+            metti(.riposo, -(maschio ? 0.18 : 0.16) * ((maschio ? 68 : 72) - v) / 10, "\(Metrica.riposo.testo(v)) bpm")
         }
-        if let v = media(.riposo, minimo: 20) {
-            aggiungi("Battito a riposo", "Forma", .cuore, -(maschio ? 0.18 : 0.16) * ((maschio ? 68 : 72) - v) / 10, "\(Metrica.riposo.testo(v)) bpm")
+        if let v = media(.passi, breve ? 7 : 14), v > 0 {
+            metti(.passi, -0.18 * (exp(-7000 / 4000.0) - exp(-v / 4000)) / 0.12, "\(Metrica.passi.testo(v)) passi")
         }
-        if let v = media(.passi, minimo: 14), v > 0 {
-            let z = (exp(-7000 / 4000.0) - exp(-v / 4000)) / 0.12
-            aggiungi("Passi al giorno", "Movimento", .attivita, -0.18 * z, Metrica.passi.testo(v))
+        let ore = pieni(l.dormite)
+        if ore.count >= (breve ? 7 : 14) {
+            let m = ore.reduce(0, +) / Double(ore.count)
+            metti(.dormite, m < 7 ? 0.058 * (7 - m) : 0.122 * max(0, m - 8), Formati.durata(m))
         }
-        let notti = s.dormite.compactMap { $0 }.filter { $0 > 0 }
-        if notti.count >= 14 {
-            let m = notti.reduce(0, +) / Double(notti.count)
-            let d = (notti.map { ($0 - m) * ($0 - m) }.reduce(0, +) / Double(notti.count)).squareRoot()
-            aggiungi("Regolarità del sonno", "Sonno", .sonno, -0.14 * (0.08 - d / m) / 0.085, "variazione di \(Formati.durata(d))")
-            aggiungi("Durata del sonno", "Sonno", .sonno, m < 7 ? 0.058 * (7 - m) : 0.122 * (m - 7), Formati.durata(m))
-            giorni = max(giorni, notti.count)
+        let mezzi = pieni(l.meta)
+        if mezzi.count >= (breve ? 7 : 14) {
+            // Quanto si sposta il centro della notte: mezz'ora è ottimo, due ore è un fuso orario a settimana.
+            let m = mezzi.reduce(0, +) / Double(mezzi.count)
+            let d = (mezzi.map { ($0 - m) * ($0 - m) }.reduce(0, +) / Double(mezzi.count)).squareRoot()
+            metti(.regolarita, max(-0.12, min(0.24, 0.16 * (d - 0.9))), "sposti la notte di \(Formati.durata(d))")
         }
-        if let h = s.altezza, h > 1, let kg = s.ultimo(.peso)?.valore {
-            let bmi = kg / (h * h)
-            aggiungi("Peso e altezza", "Corpo", .corpo, 0.10 * abs(bmi - 22.5) / 3, "BMI \(Formati.numero(bmi, decimali: 1))")
+        let misurati = l.giorni[da...fino].compactMap { zone[Formati.iso($0)] }.filter { $0.count == 6 && $0.reduce(0, +) > 0 }
+        if misurati.count >= (breve ? 10 : 21) {
+            func aSettimana(_ quali: ClosedRange<Int>) -> Double {
+                var secondi = 0.0
+                for z in misurati { secondi += z[quali].reduce(0, +) }
+                return secondi / 60 / Double(misurati.count) * 7
+            }
+            func curva(_ peso: Double, _ scala: Double, _ x: Double, _ pari: Double) -> Double { -peso * (exp(-pari / scala) - exp(-x / scala)) }
+            let piano = aSettimana(1...3), forte = aSettimana(4...5)
+            metti(.leggere, curva(0.30, 120, piano, 150), "\(Formati.durata(piano / 60)) a settimana")
+            metti(.intense, curva(0.20, 40, forte, 20), "\(Formati.durata(forte / 60)) a settimana")
         }
-        if let v = media(.grasso, minimo: 3) {
-            let m: Double = anagrafica < 40 ? (maschio ? 19 : 28) : anagrafica < 60 ? (maschio ? 22 : 31) : (maschio ? 24 : 33)
-            aggiungi("Massa grassa", "Corpo", .corpo, -0.10 * min((m - v) / 6, 1.5), "\(Metrica.grasso.testo(v))%")
+        // Senza nessun allenamento letto non si può dire che la forza manchi.
+        if l.forza.count > fino, s.allenamenti.isEmpty == false {
+            // Conta da quando si registrano le sedute: prima non si sa.
+            let inizio = max(da, l.forza.firstIndex { $0 > 0 } ?? da)
+            if fino - inizio >= 20 {
+                let v = l.forza[inizio...fino].reduce(0, +) / Double(fino - inizio + 1) * 7
+                metti(.forza, forza(v), v < 1 ? "nessuna registrata" : "\(Formati.durata(v / 60)) a settimana")
+            }
         }
-        if let v = media(.sistolica, minimo: 3) {
-            aggiungi("Pressione", "Corpo", .cuore, -0.17 * min((120 - v) / 15, 0.7), "\(Metrica.sistolica.testo(v)) mmHg")
+        if let kg = media(.peso, 1), let g = media(.grasso, 1), let h = s.altezza, h > 1 {
+            let indice = kg * (1 - g / 100) / (h * h), pari = maschio ? 17.5 : 14.5
+            metti(.magra, max(-0.05, 0.05 * (pari - indice)), "\(Formati.numero(kg * (1 - g / 100), decimali: 1)) kg")
         }
-        if esami.count >= 3 {
-            let quota = Double(esami.count) / Double(Esame.allCases.count)
-            let anni = max(-5, min(5, (fenotipica(esami, anagrafica, maschio) - anagrafica) * quota))
-            pezzi.append(Pezzo(nome: "Esami del sangue", categoria: "Sangue", oggetto: .natura, anni: anni, valore: "\(esami.count) valori su 9"))
-            logaritmo += anni * gamma
-        }
-        guard pezzi.count >= 2, giorni >= 14 || esami.count >= 3 else { return nil }
-        let scarto = max(-6, min(6, logaritmo / gamma))
-        let margine: Double = giorni >= 80 && pezzi.count >= 4 ? 2 : giorni >= 30 && pezzi.count >= 3 ? 3 : 4
-        return Esito(eta: max(15, anagrafica + scarto), anagrafica: anagrafica, scarto: scarto,
-                     pezzi: pezzi.sorted { abs($0.anni) > abs($1.anni) }, giorni: giorni, margine: margine)
+        return esito
+    }
+
+    /// Un po' di forza protegge, tantissima non aggiunge: la curva degli studi scende fino a un'ora e poi risale.
+    private static func forza(_ minuti: Double) -> Double {
+        let punti: [(Double, Double)] = [(0, 0.08), (20, 0), (45, -0.09), (90, -0.06), (140, 0)]
+        guard let dopo = punti.firstIndex(where: { $0.0 >= minuti }) else { return 0 }
+        guard dopo > 0 else { return punti[0].1 }
+        let a = punti[dopo - 1], b = punti[dopo]
+        return a.1 + (b.1 - a.1) * (minuti - a.0) / (b.0 - a.0)
+    }
+
+    /// L'età che dicono gli esami, a parte. Con meno di sei valori sarebbe quasi tutta mediana.
+    static func daiEsami(_ esami: [Esame: Double], _ s: Storico) -> Double? {
+        guard esami.count >= 6, let eta = s.eta, eta >= 18 else { return nil }
+        return fenotipica(esami, eta, s.maschio ?? true)
     }
 
     /// L'età fenotipica di Levine; i valori mancanti usano la mediana.

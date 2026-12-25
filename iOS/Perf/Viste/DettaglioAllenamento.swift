@@ -84,7 +84,7 @@ struct VistaAllenamento: View {
 
     private var testa: some View {
         let sforzo = Carico.sforzo(a.carico, forma: forma)
-        return Vetro(tinta: .arancio) {
+        return Vetro {
             HStack(spacing: 18) {
                 Anello(valore: Double(sforzo) / 100, colore: .arancio, misura: 112, spessore: 12) {
                     VStack(spacing: 0) {

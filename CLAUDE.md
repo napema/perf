@@ -20,10 +20,15 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Dentro l'app**: Apple Intelligence (`Core/Intelligenza.swift`), gratis e sul telefono, con strumenti
   che leggono i dati veri.
 - Il carico è uno solo: stessa formula di Life (`Carico.trimp`, riposo 55, medie a 42 e 7 giorni).
-- **Allenamenti e Mobilità sono le schermate di Life**, non copie: `strumenti/prendi-life.sh` scarica in
-  `iOS/Life` (ignorata da git) il commit `LIFE_COMMIT` di `codemagic.yaml` e lo prepara; `iOS/Ponte` è
-  l'unica parte che Perf vede (`PonteLife`, `PaginaLife`). Per aggiornarle si alza il commit. I dati
-  restano di Life, che non perde niente. I pasti restano in Life.
+- **Fitness: le pagine sono di Perf, dati, player e fogli sono di Life**, non copie:
+  `strumenti/prendi-life.sh` scarica in `iOS/Life` (ignorata da git) il commit `LIFE_COMMIT` di
+  `codemagic.yaml`, lo prepara e gli dà i colori di Perf; `iOS/Ponte` è l'unica parte che Perf vede:
+  `Lettura.swift` legge, `Regia.swift` apre player e fogli, `StratoLife` li presenta e sta una volta sola
+  alla radice. Per aggiornare si alza il commit. I dati restano di Life. I pasti restano in Life.
+- **Aspetto**: fondo antracite con un solo alone tenue in alto, schede piene (`.scheda()`). Il vetro solo a
+  comandi, tab e barra Chiedi. Deciso dall'utente: niente sfondi a più colori.
+- **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
+- L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.
 - **I dati arrivano da Apple Salute, dove li scrive Garmin Connect. Mai Intervals.icu in Perf**, per scelta
   dell'utente. Garmin scrive solo da aperto: `Core/Fonti.swift` si accorge se è fermo e Oggi lo dice.

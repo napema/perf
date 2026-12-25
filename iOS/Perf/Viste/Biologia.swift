@@ -6,25 +6,16 @@ struct VistaBiologia: View {
     private var s: Storico { Motore.s.storico }
 
     var body: some View {
-        let e = EtaBiologica.calcola(s, esami: ArchivioEsami.valori)
-        Pagina(colori: [.lilla, .corallo, .verde]) {
+        let e = Motore.s.eta
+        Pagina(colori: [.lilla]) {
             testa(e)
             if let e {
-                Sezione(titolo: "Che cosa la muove", nota: "in anni") {
-                    Vetro(spazio: 14) {
-                        ForEach(e.pezzi) { p in
-                            HStack(spacing: 12) {
-                                Icona3D(oggetto: p.oggetto, misura: 30)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(p.nome).font(.subheadline.weight(.medium))
-                                    Text(p.valore).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text("\(p.anni > 0 ? "+" : "")\(Formati.numero(p.anni, decimali: 1))").font(.body.weight(.semibold)).monospacedDigit()
-                                    .foregroundStyle(abs(p.anni) < 0.15 ? Color.secondary : p.anni < 0 ? .verde : .arancio)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
+                RitmoEta(esito: e)
+                Sezione(titolo: "Che cosa la muove", nota: "anni, media di 6 mesi") {
+                    Vetro(spazio: 16) { ForEach(e.pezzi) { RigaPezzo(p: $0) } }
+                    let mancano = EtaBiologica.Voce.allCases.filter { v in !e.pezzi.contains { $0.voce == v } }
+                    if !mancano.isEmpty {
+                        Text("Non misurate: \(mancano.map { $0 == .vo2 ? $0.nome : $0.nome.lowercased() }.joined(separator: ", ")).").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                     }
                 }
             }
@@ -32,7 +23,10 @@ struct VistaBiologia: View {
             Sezione(titolo: "Esami del sangue", nota: esami.valori.isEmpty ? nil : Formati.breve(esami.data)) {
                 Vetro {
                     if esami.valori.isEmpty {
-                        Text("Con almeno tre di questi nove valori l'età biologica tiene conto anche del sangue: \(Esame.allCases.map { $0.nome.lowercased() }.joined(separator: ", ")).").font(.subheadline)
+                        Text("Con almeno sei di questi nove valori calcolo anche l'età che dice il sangue, a parte: \(Esame.allCases.map { $0.nome.lowercased() }.joined(separator: ", ")).").font(.subheadline)
+                    }
+                    if let x = EtaBiologica.daiEsami(ArchivioEsami.valori, s) {
+                        Dato(nome: "Età dal sangue", valore: Formati.numero(x, decimali: 1), unita: "anni", colore: x <= (s.eta ?? x) ? .verde : .arancio)
                     }
                     ForEach(Esame.allCases.filter { esami.valori[$0.rawValue] != nil }) { x in
                         HStack {
@@ -59,20 +53,21 @@ struct VistaBiologia: View {
                 ArcoEta(esito: e)
                 Text(abs(e.scarto) < 0.3 ? "Come la tua età" : "\(Formati.numero(abs(e.scarto), decimali: 1)) anni \(e.scarto < 0 ? "in meno" : "in più") della tua età")
                     .font(.headline).foregroundStyle(e.scarto <= 0.3 ? Color.verde : .arancio)
-                Text("Stima su \(e.giorni) giorni, più o meno \(Formati.numero(e.margine)) anni. Non è una diagnosi.").font(.caption).foregroundStyle(.secondary)
+                Text(e.provvisoria ? "Provvisoria: \(e.notti) notti su \(EtaBiologica.Esito.nottiPiene) negli ultimi 31 giorni." : "Aggiornata \(Formati.giorno(e.aggiornata).lowercased()). Non è una diagnosi.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
         } else {
-            Vetro(tinta: .lilla) {
+            Vetro {
                 Intestazione(oggetto: .cuore, titolo: "Età biologica")
                 if s.eta == nil {
                     Text("Serve la tua data di nascita: scrivila in Salute, oppure metti l'età nelle impostazioni di Perf.").font(.subheadline)
                 } else if (s.eta ?? 0) < 18 {
                     Text("Le formule valgono dai 18 anni in su. Qui sotto trovi comunque tutte le tue misure.").font(.subheadline)
                 } else {
-                    let notti = s.dormite.compactMap { $0 }.count
-                    Text("Arriva dopo venti giorni di dati. Finora ho \(notti) notti e \(s.serie(.riposo).compactMap { $0 }.count) giorni di battito a riposo.").font(.subheadline)
-                    Barra(quota: Double(notti) / 20, colore: .lilla)
+                    let notti = (s.lungo?.dormite ?? s.dormite).compactMap { $0 }.count
+                    Text("Servono almeno tre voci misurate, con due settimane di dati. Finora ho \(notti) notti.").font(.subheadline)
+                    Barra(quota: Double(notti) / 14, colore: .lilla)
                 }
             }
         }
@@ -131,14 +126,108 @@ private struct ArcoEta: View {
             VStack(spacing: 0) {
                 Icona3D(oggetto: .cuore, misura: 44)
                 Text("Età biologica").font(.subheadline).foregroundStyle(.secondary)
-                Text(Formati.numero(esito.eta, decimali: 1)).font(.system(size: 60, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(esito.testo).font(.system(size: 60, weight: .bold, design: .rounded)).monospacedDigit()
                 Text("La tua età: \(Formati.numero(esito.anagrafica, decimali: 1))").font(.caption).foregroundStyle(.secondary)
             }
             .padding(.bottom, 14)
         }
         .frame(height: 214)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Età biologica \(Formati.numero(esito.eta, decimali: 1)), la tua età è \(Formati.numero(esito.anagrafica, decimali: 1))")
+        .accessibilityLabel("Età biologica \(esito.testo), la tua età è \(Formati.numero(esito.anagrafica, decimali: 1))")
+    }
+}
+
+/// Il ritmo: quanto sei invecchiato nell'ultimo mese rispetto ai sei mesi.
+private struct RitmoEta: View {
+    let esito: EtaBiologica.Esito
+
+    private var colore: Color { (esito.ritmo ?? 1) <= 1.05 ? .verde : (esito.ritmo ?? 1) < 2 ? .ambra : .arancio }
+
+    private var frase: String {
+        guard let r = esito.ritmo else { return "Serve almeno un mese e mezzo di dati per confrontare l'ultimo mese con i precedenti." }
+        switch r {
+        case ..<0: return "Nell'ultimo mese stai tornando indietro."
+        case ..<0.9: return "Nell'ultimo mese invecchi più piano del tempo che passa."
+        case ..<1.15: return "Vai al passo del tempo."
+        case ..<2: return "Nell'ultimo mese invecchi un po' più in fretta."
+        default: return "Nell'ultimo mese le abitudini sono peggiorate parecchio."
+        }
+    }
+
+    var body: some View {
+        Sezione(titolo: "Ritmo di invecchiamento", nota: "ultimi 30 giorni") {
+            Vetro(spazio: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(esito.ritmo.map { "\(Formati.numero($0, decimali: 1))x" } ?? "-").font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(esito.ritmo == nil ? Color.secondary : colore)
+                    if esito.provvisoria, esito.ritmo != nil { Text("provvisorio").font(.caption).foregroundStyle(.secondary) }
+                }
+                if let r = esito.ritmo {
+                    VStack(spacing: 5) {
+                        GeometryReader { g in
+                            let q = min(1, max(0, (r + 1) / 4))
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(LinearGradient(colors: [.verde, .verde, .ambra, .arancio], startPoint: .leading, endPoint: .trailing)).opacity(0.55).frame(height: 8)
+                                Circle().fill(.white).overlay(Circle().strokeBorder(colore, lineWidth: 4)).frame(width: 20, height: 20).offset(x: (g.size.width - 20) * q)
+                            }
+                            .frame(maxHeight: .infinity)
+                        }
+                        .frame(height: 22)
+                        HStack {
+                            ForEach(["-1x", "0x", "1x", "2x", "3x"], id: \.self) { t in
+                                Text(t)
+                                if t != "3x" { Spacer(minLength: 0) }
+                            }
+                        }
+                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .accessibilityHidden(true)
+                }
+                Text(frase).font(.subheadline)
+                if let p = esito.daMigliorare {
+                    Label("\(p.voce.nome): \(p.valore). Meglio \(p.voce.obiettivo).", systemImage: "arrow.down.right.circle").font(.footnote).foregroundStyle(.secondary)
+                }
+                if esito.settimane.count > 2 {
+                    Divider().opacity(0.5)
+                    Text("Età, settimana per settimana").font(.caption).foregroundStyle(.secondary)
+                    GraficoLinea(punti: esito.settimane, colore: .lilla, decimali: 1, unita: "anni", altezza: 120)
+                }
+            }
+        }
+    }
+}
+
+/// Una voce: quanto vale, quanti anni sposta e se nell'ultimo mese va meglio.
+private struct RigaPezzo: View {
+    let p: EtaBiologica.Pezzo
+
+    var body: some View {
+        let colore: Color = abs(p.anni) < 0.15 ? .secondary : p.anni < 0 ? .verde : .arancio
+        VStack(spacing: 7) {
+            HStack(spacing: 12) {
+                Icona3D(oggetto: p.voce.oggetto, misura: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.voce.nome).font(.subheadline.weight(.medium))
+                    Text(p.valore).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 6)
+                if let r = p.recente, abs(r - p.anni) >= 0.1 {
+                    Image(systemName: r < p.anni ? "arrow.down.right" : "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(r < p.anni ? Color.verde : .arancio)
+                        .accessibilityLabel(r < p.anni ? "nell'ultimo mese va meglio" : "nell'ultimo mese va peggio")
+                }
+                Text("\(p.anni > 0 ? "+" : "")\(Formati.numero(p.anni, decimali: 1))").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(colore)
+            }
+            // Dal centro: a sinistra ti ringiovanisce, a destra ti invecchia.
+            GeometryReader { g in
+                let meta = g.size.width / 2, largo = max(3, meta * min(1, abs(p.anni) / 3))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.08))
+                    Capsule().fill(colore).frame(width: largo).offset(x: p.anni < 0 ? meta - largo : meta)
+                }
+            }
+            .frame(height: 5)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

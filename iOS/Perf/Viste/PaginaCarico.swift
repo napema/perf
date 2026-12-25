@@ -71,7 +71,7 @@ struct SchedaCarico: View {
     var body: some View {
         let q = Carico.quadro(Motore.s.storico.carico)
         NavigationLink { PaginaCarico() } label: {
-            Vetro(tinta: q.stato.colore) {
+            Vetro {
                 Intestazione(oggetto: .attivita, titolo: "Carico cardio", freccia: true)
                 HStack(alignment: .bottom, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -109,7 +109,7 @@ struct PaginaCarico: View {
     }
 
     @ViewBuilder private func cardio(_ q: Carico.Quadro) -> some View {
-        Vetro(tinta: q.stato.colore) {
+        Vetro {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(Formati.numero(q.faticaOggi)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()
                 VStack(alignment: .leading, spacing: 1) {

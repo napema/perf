@@ -18,7 +18,7 @@ struct AvvisoOrologio: View {
     let orologio: Fonti.Orologio
 
     var body: some View {
-        Vetro(tinta: .arancio) {
+        Vetro {
             Label("\(orologio.app) è fermo dal \(Formati.breve(orologio.ultimo))", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
                 .font(.headline).foregroundStyle(Color.arancio)
             Text("Da allora a Salute non arrivano notte, battito e corse. Apri \(orologio.app), aspetta che finisca di sincronizzare e torna qui.")

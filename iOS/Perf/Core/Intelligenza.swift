@@ -159,6 +159,10 @@ enum Contesto {
         if Calendar.current.isDateInToday(g.giorno) {
             let c = Carico.quadro(Motore.s.storico.carico)
             r.append("Carico: \(c.stato.rawValue), fatica \(Formati.numero(c.faticaOggi, decimali: 1)) contro forma \(Formati.numero(c.formaOggi, decimali: 1)).")
+            if let e = Motore.s.eta {
+                r.append("Età biologica \(e.testo), \(Formati.numero(abs(e.scarto), decimali: 1)) anni \(e.scarto < 0 ? "in meno" : "in più") della vera\(e.ritmo.map { ", ritmo di invecchiamento \(Formati.numero($0, decimali: 1)) volte" } ?? "").")
+                if let p = e.daMigliorare { r.append("Quello che costa di più: \(p.voce.nome.lowercased()), \(p.valore); meglio \(p.voce.obiettivo).") }
+            }
             let stanchi = Moduli.s.muscoli.filter { $0.pronto < 60 }
             if !stanchi.isEmpty { r.append("Muscoli ancora stanchi: " + stanchi.map { "\($0.nome) pronti al \($0.pronto)%" }.joined(separator: ", ") + ".") }
         }

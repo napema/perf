@@ -97,7 +97,7 @@ struct VistaRegistra: View {
             }
             .frame(maxWidth: .infinity, minHeight: 96)
             .contentShape(Rectangle())
-            .glassEffect(.regular.tint(colore.opacity(0.14)).interactive(), in: .rect(cornerRadius: 22))
+            .scheda(22)
         }
         .buttonStyle(.plain)
     }

@@ -458,6 +458,20 @@ struct Storico: Codable, Sendable {
     var eta: Double?
     var maschio: Bool?
     var altezza: Double?
+    /// Vero quando il VO2 max viene dalle corse e non dall'orologio.
+    var vo2Stimato: Bool?
+    var lungo: Lungo?
+
+    /// Sette mesi di misure: l'età ha bisogno di medie lunghe.
+    struct Lungo: Codable, Sendable {
+        var giorni: [Date]
+        var metriche: [String: [Double?]] = [:]
+        var dormite: [Double?] = []
+        /// Il centro della notte, in ore dalla mezzanotte.
+        var meta: [Double?] = []
+        /// Minuti di forza di ogni giorno.
+        var forza: [Double] = []
+    }
 
     func serie(_ p: Punteggio) -> [Double?] { punteggi[p.rawValue] ?? [] }
     func serie(_ m: Metrica) -> [Double?] { metriche[m.rawValue] ?? [] }

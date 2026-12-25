@@ -7,6 +7,9 @@ extension Color {
         self.init(red: Double((esadecimale >> 16) & 0xFF) / 255, green: Double((esadecimale >> 8) & 0xFF) / 255, blue: Double(esadecimale & 0xFF) / 255)
     }
 
+    /// Da "#30D158", come arrivano da Life.
+    static func esa(_ testo: String) -> Color { Color(esadecimale: UInt32(testo.trimmingCharacters(in: ["#"]), radix: 16) ?? 0x8E8E93) }
+
     static let corallo = Color(esadecimale: 0xFF6B61)
     static let arancio = Color(esadecimale: 0xFF8B3D)
     static let ambra = Color(esadecimale: 0xFFB92E)
@@ -81,34 +84,38 @@ func tocco() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 @MainActor
 func toccoRiuscito() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 
-/// Aloni morbidi dietro il vetro, con i colori di quello che si guarda.
+/// Il fondo di ogni pagina: antracite, con un solo alone tenue in alto che sfuma prima delle schede.
 struct SfondoVivo: View {
     let colori: [Color]
     @Environment(\.colorScheme) private var schema
 
     var body: some View {
-        GeometryReader { geo in
-            let l = geo.size.width, h = geo.size.height
-            ZStack {
-                Color("Sfondo")
-                ForEach(Array(colori.prefix(3).enumerated()), id: \.offset) { i, c in
-                    Circle()
-                        .fill(c.opacity(schema == .dark ? 0.30 : 0.24))
-                        .frame(width: l * 0.95, height: l * 0.95)
-                        .blur(radius: 90)
-                        .offset(x: [-0.28, 0.32, 0.0][i] * l, y: [-0.32, -0.12, 0.34][i] * h)
-                }
-            }
-            .frame(width: l, height: h)
+        ZStack(alignment: .top) {
+            Color("Sfondo")
+            LinearGradient(stops: [
+                .init(color: (colori.first ?? .clear).opacity(schema == .dark ? 0.20 : 0.16), location: 0),
+                .init(color: (colori.first ?? .clear).opacity(schema == .dark ? 0.07 : 0.05), location: 0.5),
+                .init(color: (colori.first ?? .clear).opacity(0), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+                .saturation(0.7)
+                .containerRelativeFrame(.vertical) { h, _ in h * 0.36 }
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: colori)
     }
 }
 
-/// Una scheda di vetro.
+extension View {
+    /// Il fondo delle schede: pieno, così i numeri si leggono. Il vetro resta ai comandi e alle barre.
+    func scheda(_ raggio: CGFloat = 26) -> some View { scheda(in: RoundedRectangle(cornerRadius: raggio, style: .continuous)) }
+
+    func scheda(in forma: some InsettableShape) -> some View {
+        background(Color("Scheda"), in: forma).overlay(forma.strokeBorder(Color.primary.opacity(0.06)).allowsHitTesting(false))
+    }
+}
+
+/// Una scheda.
 struct Vetro<Contenuto: View>: View {
-    var tinta: Color? = nil
     var spazio: CGFloat = 12
     @ViewBuilder var contenuto: () -> Contenuto
 
@@ -116,7 +123,7 @@ struct Vetro<Contenuto: View>: View {
         VStack(alignment: .leading, spacing: spazio) { contenuto() }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular.tint(tinta?.opacity(0.14)), in: .rect(cornerRadius: 26))
+            .scheda()
     }
 }
 

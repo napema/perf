@@ -13,10 +13,13 @@ già stata provata sull'iPhone con i dati veri.
 | Carico cardio con zona ottimale e giorni per stato | Bevel | C'è, stessa formula di Life |
 | Carico muscolare | Bevel | C'è come muscoli pronti, da Life |
 | Dettaglio allenamento: zone, recupero del battito, intertempi, grafici | Bevel | C'è, se l'orologio scrive quei dati in Salute |
-| Allenamenti, palestra, mobilità, piano | Life | Ci sono, in Fitness |
+| Allenamenti, palestra, corsa, mobilità, piano | Life | Ci sono, in Fitness: pagine di Perf, player e dati di Life |
 | Bisogno e debito di sonno, ora di andare a letto | Whoop | C'è |
 | Diario con effetti sul recupero | Whoop, Bevel | C'è |
-| Età biologica e biomarcatori | Whoop, Bevel | C'è, con esami scritti a mano |
+| Età biologica con nove voci, media di sei mesi | Whoop | C'è, provvisoria sotto 21 notti su 31 |
+| Ritmo di invecchiamento | Whoop | C'è, dopo un mese e mezzo di dati |
+| Età dal sangue e biomarcatori | Bevel | C'è, a parte, con sei esami scritti a mano |
+| VO2 max | Tutti e due | Garmin non lo passa a Salute: stimato dalle corse, e lo dice |
 | Tutte le misure con ricerca | Bevel | C'è |
 | Fonti dei dati e avviso se l'orologio si ferma | Nessuno | C'è |
 | Coach a parole | Tutti e due | Apple Intelligence nell'app, Claude dalla chat |
@@ -28,4 +31,5 @@ già stata provata sull'iPhone con i dati veri.
 
 1. La seduta del giorno che si adatta al recupero.
 2. Widget e avvisi.
-3. Fitbit Air con la Google Health API, quando c'è.
+3. Fitbit Air con la Google Health API: HRV, respiro, temperatura e fasi del sonno, che Salute non riceve.
+4. I punteggi calcolati sul server.

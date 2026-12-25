@@ -1,8 +1,8 @@
 import Combine
 import SwiftUI
 
-// L'unica porta tra Perf e il codice di Life. Allenamenti e Mobilità sono proprio le schermate di
-// Life, compilate da un commit fissato della sua repo: stessi dati, stesse regole, nessuna copia.
+// L'unica porta tra Perf e il codice di Life. Motore, player e fogli sono quelli di Life, compilati da
+// un commit fissato della sua repo: stessi dati, stesse regole, nessuna copia. Le pagine le disegna Perf.
 
 public enum PonteLife {
     /// I limiti delle zone di battito scelti in Life: fine della 1, della 2, della 3 e della 4.
@@ -31,6 +31,7 @@ public enum PonteLife {
     private static var spento = false
     private static var davanti = true
     private static var ascolti: Set<AnyCancellable> = []
+    @MainActor static var alCambio: (@MainActor () -> Void)?
 
     // MARK: Accesso e vita
 
@@ -45,11 +46,13 @@ public enum PonteLife {
     @MainActor
     public static func avvia(alCambio: @escaping @MainActor () -> Void) {
         guard Rete.s.connesso else { return }
+        self.alCambio = alCambio
         if spento, pronto {
             // Un nuovo accesso dopo un'uscita: il motore c'è già, i dati vanno ripresi da capo.
             spento = false
             Logica.s.avvia()
             Archivio.s.avvia()
+            Regia.s.pronta = true
             alCambio()
         }
         guard !avviato else { return }
@@ -64,10 +67,11 @@ public enum PonteLife {
                 Logica.s.avvia()
                 Archivio.s.avvia()
                 pronto = true
+                Regia.s.pronta = true
                 Logica.s.visibile(davanti)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Logica.s.preparaLetture() }
                 Logica.s.$versione
-                    .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+                    .debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)
                     .sink { _ in MainActor.assumeIsolated { alCambio() } }
                     .store(in: &ascolti)
                 alCambio()
@@ -98,6 +102,7 @@ public enum PonteLife {
     public static func dimentica() {
         guard pronto, !Rete.s.connesso else { return }
         spento = true
+        Regia.s.pronta = false
         Archivio.s.ferma()
         Archivio.s.svuota()
         Logica.s.azzeraMemoria()
@@ -136,36 +141,13 @@ public enum PonteLife {
 
 }
 
-/// Una schermata di Life dentro Perf. Va messa in un NavigationStack.
+/// Le due pagine di Mobilità che restano di Life: foto e bersagli, programma. Vanno messe in un NavigationStack.
 public struct PaginaLife: View {
-    public enum Scheda: String, Sendable { case oggi, palestra, mobilita, piano }
-
+    public enum Scheda: String, Sendable { case progressi, altro }
     private let scheda: Scheda
-    @State private var mobilita = "oggi"
-
     public init(_ scheda: Scheda) { self.scheda = scheda }
 
     public var body: some View {
-        Group {
-            if scheda == .mobilita {
-                VistaMobilita(scheda: mobilita)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Menu {
-                                Picker("Mobilità", selection: $mobilita) {
-                                    Label("Oggi", systemImage: "figure.flexibility").tag("oggi")
-                                    Label("Progressi", systemImage: "chart.line.uptrend.xyaxis").tag("progressi")
-                                    Label("Altro", systemImage: "ellipsis").tag("altro")
-                                }
-                            } label: { Image(systemName: "ellipsis") }
-                                .accessibilityLabel("Sezioni di Mobilità")
-                        }
-                    }
-            } else {
-                VistaTraining(scheda: scheda.rawValue)
-            }
-        }
-        .tint(Color(hex: Modulo.di(scheda == .mobilita ? "mobilita" : "allenamenti")?.colore ?? "#FF453A"))
-        .modifier(StratoAvvisi())
+        VistaMobilita(scheda: scheda.rawValue).tint(Color(hex: "#FF8B3D")).navigationBarTitleDisplayMode(.inline)
     }
 }

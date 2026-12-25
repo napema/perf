@@ -22,7 +22,7 @@ final class Invio {
         guard attivo, let utente = Rete.s.sessione?.userId, let oggi = Motore.s.oggi else { return }
         if !subito, let ultimo, Date().timeIntervalSince(ultimo) < 300 { return }
         let storico = Motore.s.storico
-        let dati = Self.riepilogo(oggi, storico, effetti: Diario.s.effetti(storico), diario: Diario.s.dati, esami: ArchivioEsami.valori)
+        let dati = Self.riepilogo(oggi, storico, effetti: Diario.s.effetti(storico), diario: Diario.s.dati, eta: Motore.s.eta, esami: ArchivioEsami.valori)
         let copiaDiario = J.parse((try? JSONEncoder().encode(Diario.s.dati)) ?? Data())
         let impronta = dati.hashValue ^ copiaDiario.hashValue
         if impronta == ultimaImpronta { return }
@@ -46,10 +46,10 @@ final class Invio {
 
     // MARK: Che cosa legge Claude
 
-    static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, esami: [Esame: Double]) -> J {
+    static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, eta: EtaBiologica.Esito?, esami: [Esame: Double]) -> J {
         var o: [String: J] = [
             "modulo": "Perf",
-            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'orologio Garmin attraverso Garmin Connect; la palestra viene da Life. Se orologio.fermo è vero, Garmin Connect non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprire Garmin Connect. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato.",
+            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'orologio Garmin attraverso Garmin Connect; la palestra viene da Life. Se orologio.fermo è vero, Garmin Connect non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprire Garmin Connect. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato. HRV, respiro, ossigeno e VO2 max del Garmin non arrivano mai: Garmin Connect non li passa ad Apple Salute. La HRV c'è solo nei giorni in cui è stata scritta a mano.",
             "oggi": giorno(g),
             "ultimi_giorni": .arr(giorni(s, 60)),
             "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
@@ -67,10 +67,20 @@ final class Invio {
         if !Moduli.s.muscoli.isEmpty {
             o["muscoli_pronti_pct"] = .obj(Dictionary(Moduli.s.muscoli.map { ($0.nome, J.n($0.pronto)) }, uniquingKeysWith: { a, _ in a }))
         }
-        if let e = EtaBiologica.calcola(s, esami: esami) {
-            o["eta_biologica"] = .obj(["stima": tondo(e.eta, 1), "scarto_anni": tondo(e.scarto, 1), "margine_anni": tondo(e.margine),
-                                       "che_cosa_pesa": .arr(e.pezzi.map { .obj(["nome": .str($0.nome), "anni": tondo($0.anni, 1), "valore": .str($0.valore)]) })])
+        if s.vo2Stimato == true, let v = s.ultimo(.vo2)?.valore {
+            o["vo2max"] = .obj(["valore": tondo(v, 1), "come": "Stimato da Perf dal passo e dal battito delle corse degli ultimi 60 giorni, non misurato dall'orologio."])
         }
+        if let e = eta {
+            o["eta_biologica"] = .obj([
+                "nota": "Come WHOOP Age: media di sei mesi, aggiornata la domenica. Il ritmo confronta gli ultimi 30 giorni con i sei mesi: 1 è il tempo che passa, sotto 1 rallenta, sotto 0 torna indietro. Anni con il segno: sotto zero è più giovane.",
+                "stima": .str(e.testo), "scarto_anni": tondo(e.scarto, 1), "ritmo": tondo(e.ritmo, 1), "aggiornata": .str(Formati.iso(e.aggiornata)),
+                "provvisoria": .bool(e.provvisoria), "notti_su_31": .n(e.notti),
+                "che_cosa_pesa": .arr(e.pezzi.map { p in
+                    .obj(["nome": .str(p.voce.nome), "anni": tondo(p.anni, 1), "anni_ultimi_30_giorni": tondo(p.recente, 1), "valore": .str(p.valore), "obiettivo": .str(p.voce.obiettivo)])
+                }),
+            ])
+        }
+        if let x = EtaBiologica.daiEsami(esami, s) { o["eta_dagli_esami_del_sangue"] = tondo(x, 1) }
         let nomi = Dictionary(diario.voci.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let ultimi = diario.giorni.keys.sorted().suffix(30)
         o["diario"] = .arr(ultimi.reversed().map { d in
@@ -112,7 +122,7 @@ final class Invio {
             "zone_battito_minuti": .arr(g.zone.map { tondo($0 / 60) }),
             "allenamenti": .arr(g.allenamenti.map(allenamento)),
         ]
-        for (m, v) in g.valori { if let x = Metrica(rawValue: m) { o[chiave(x)] = tondo(v, x.decimali) } }
+        for (m, v) in g.valori { if let x = Metrica(rawValue: m), x != .vo2 || Motore.s.storico.vo2Stimato != true { o[chiave(x)] = tondo(v, x.decimali) } }
         o["parametri"] = .arr(g.parametri.filter { $0.valore != nil }.map { p in
             .obj(["nome": .str(p.metrica.nome), "valore": tondo(p.valore, p.metrica.decimali), "unita": .str(p.metrica.unita),
                   "di_solito_da": tondo(p.basso, p.metrica.decimali), "di_solito_a": tondo(p.alto, p.metrica.decimali)])
@@ -162,6 +172,7 @@ final class Invio {
             for p in Punteggio.allCases { if s.serie(p).count == n, let v = s.serie(p)[i] { r[p.rawValue] = tondo(v) } }
             if s.dormite.count == n, let v = s.dormite[i] { r["ore_sonno"] = tondo(v, 1) }
             for m in [Metrica.hrv, .riposo, .passi, .energia, .respiro, .ossigeno, .peso, .vo2] {
+                if m == .vo2, s.vo2Stimato == true { continue }
                 if s.serie(m).count == n, let v = s.serie(m)[i] { r[chiave(m)] = tondo(v, m.decimali) }
             }
             return .obj(r)
