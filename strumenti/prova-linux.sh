@@ -44,7 +44,7 @@ base = pezzo(m, "extension Base {", "/// Il permesso di finire un lavoro") + s[s
 doppi = pezzo(s, "    static func senzaDoppioni(", "    static func descrizione(")
 f = leggi("strumenti/linux/Finta.swift")
 def da(file, inizio, fine): return pezzo(leggi("iOS/Perf/" + file), inizio, fine)
-pezzi = {"SALUTE": doppi, "MOTORE": conti, "BASE": base,
+pezzi = {"SALUTE": doppi, "MOTORE": conti.replace("nonisolated private static func storico", "nonisolated static func storico"), "BASE": base,
          "PAGINA": da("Core/Intelligenza.swift", "    enum Pagina: String", "\n"),
          "OROLOGIO": da("Core/Fonti.swift", "    struct Orologio:", "    private static let tipi"),
          "SEDUTA": da("Core/Moduli.swift", "    var sedutaDiOggi:", "    /// A ogni cambio"),
@@ -69,6 +69,9 @@ tipi += pas[pas.index("public extension PonteLife {"):pas.index("    // MARK: Le
 (p / "Sources/LifeModuli/J.swift").write_text(j2, encoding="utf-8")
 r = leggi("iOS/Perf/Core/Rete.swift")
 (p / "Sources/Perf/Rete.swift").write_text(r[:r.index("/// Gli accessi stanno solo qui")].replace("        c.waitsForConnectivity = false\n", "").replace("import Security", "import CryptoKit\nimport FoundationNetworking"), encoding="utf-8")
+# Le frasi divise da iOS qui non ci sono: si taglia al punto.
+le = leggi("iOS/Perf/Core/Letture.swift"); i = le.index("            analisi.enumerateSubstrings"); z = le.index("            return stride(from: 0, to: frasi.count", i)
+(p / "Sources/Perf/Letture.swift").write_text(le[:i] + '            frasi = analisi.components(separatedBy: ". ").filter { !$0.isEmpty }\n' + le[z:], encoding="utf-8")
 w = leggi("iOS/Comune/FotoWidget.swift").replace(", .completeFileProtectionUntilFirstUserAuthentication", "")
 i = w.index("        return FileManager.default.containerURL"); w = w[:i] + '        return FileManager.default.temporaryDirectory.appending(path: "\\(app).widget.json")' + w[w.index("\n", i):]
 (p / "Sources/Perf/FotoWidget.swift").write_text(w, encoding="utf-8")
