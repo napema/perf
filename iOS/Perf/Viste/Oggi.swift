@@ -13,6 +13,7 @@ struct VistaOggi: View {
         Pagina(colori: colori) {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if Rete.s.daRifare { AvvisoAccesso() }
+            if Google.s.daRifare { AvvisoGoogle() }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
             } else if m.giorno > Date() {

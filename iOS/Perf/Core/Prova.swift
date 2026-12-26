@@ -5,7 +5,7 @@ import HealthKit
 /// Solo nelle prove automatiche: riempie la Salute del simulatore con giorni inventati. Nell'app installata non c'è.
 /// Si accende con l'argomento `-prova` seguito dal nome dello scenario.
 enum Prova {
-    enum Scenario: String { case pieno, senzanotte, fermo, vuoto, unora }
+    enum Scenario: String { case pieno, senzanotte, fermo, vuoto, unora, fitbit }
 
     static let scenario: Scenario? = {
         let a = ProcessInfo.processInfo.arguments
@@ -56,7 +56,7 @@ enum Prova {
             if fine > adesso { fine = adesso.addingTimeInterval(-1200) }
             var t = fine.addingTimeInterval(-caso(6.6, 8.4) * 3600)
             let inizio = t
-            if !(scenario == .senzanotte && i == 0) {
+            if !((scenario == .senzanotte || scenario == .fitbit) && i == 0) {
                 let giro: [HKCategoryValueSleepAnalysis] = [.asleepCore, .asleepDeep, .asleepCore, .asleepREM, .awake]
                 var k = 0
                 while t < fine {
@@ -67,7 +67,9 @@ enum Prova {
                 metti(.riposo, (caso(49, 56)).rounded(), ore(7.2) > adesso ? adesso.addingTimeInterval(-600) : ore(7.2))
                 metti(.respiro, caso(13.6, 15.1), fine.addingTimeInterval(-3600))
                 metti(.ossigeno, caso(95, 98), fine.addingTimeInterval(-3000))
-                metti(.hrv, caso(52, 84), fine.addingTimeInterval(-2400))
+                // Con il Fitbit la HRV in Salute non c'è: deve arrivare da Google.
+                let v = caso(52, 84)
+                if scenario != .fitbit { metti(.hrv, v, fine.addingTimeInterval(-2400)) }
             }
             // Il battito: fitto negli ultimi giorni, rado prima.
             let passo = i < 6 ? 300.0 : 1800

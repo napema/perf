@@ -60,6 +60,34 @@ def confronta(v, regola):
     a, b = (float(v), float(x)) if isinstance(v, (int, float)) else (str(v), x)
     return {"gt": a > b, "gte": a >= b, "lt": a < b, "lte": a <= b}.get(op, True)
 
+def google(tipo, chiesta):
+    """Google Health finto: novanta notti di Fitbit, più un dato di un'altra fonte che non deve contare."""
+    if not chiesta.get("filter", "").startswith(("sleep.interval.civil_end_time >= ", tipo.replace("-", "_") + ".date >= ")): return 400, {"error": {"status": "INVALID_ARGUMENT"}}
+    da = D.date.fromisoformat(chiesta["filter"].split('"')[1])
+    giorni = [oggi - D.timedelta(days=i) for i in range(90) if oggi - D.timedelta(days=i) >= da]
+    campo = {"daily-heart-rate-variability": ("dailyHeartRateVariability", "averageHeartRateVariabilityMilliseconds", lambda i: 60 + i % 9 + .5),
+             "daily-resting-heart-rate": ("dailyRestingHeartRate", "beatsPerMinute", lambda i: str(50 + i % 5)),
+             "daily-respiratory-rate": ("dailyRespiratoryRate", "breathsPerMinute", lambda i: 14 + i % 3 / 10),
+             "daily-oxygen-saturation": ("dailyOxygenSaturation", "averagePercentage", lambda i: 96.0),
+             "daily-sleep-temperature-derivations": ("dailySleepTemperatureDerivations", "nightlyTemperatureCelsius", lambda i: 33.4 + i % 4 / 10)}.get(tipo)
+    data = lambda d: {"year": d.year, "month": d.month, "day": d.day}
+    if campo:
+        punti = [{"dataSource": {"platform": "FITBIT"}, campo[0]: {"date": data(d), campo[1]: campo[2](d.toordinal())}} for d in giorni]
+        return 200, {"dataPoints": punti + [{"dataSource": {"platform": "HEALTH_KIT"}, campo[0]: {"date": data(oggi), campo[1]: 999}}]}
+    if tipo != "sleep": return 404, {}
+    punti = []
+    for d in giorni:
+        t, fasi = D.datetime.combine(d, D.time(0, 10)).astimezone(D.timezone.utc) - D.timedelta(hours=1), []
+        # Se le prove girano di notte, quella di oggi finisce venti minuti fa.
+        t = min(t, D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(minutes=14 * 33 + 20))
+        for k in range(14):
+            b = t + D.timedelta(minutes=33)
+            fasi.append({"type": ["LIGHT", "DEEP", "LIGHT", "REM", "AWAKE"][k % 5] if k % 10 != 9 else "LIGHT", "startTime": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "endTime": b.strftime("%Y-%m-%dT%H:%M:%SZ")})
+            t = b
+        punti.append({"dataSource": {"platform": "FITBIT"}, "sleep": {"type": "STAGES", "stages": fasi}})
+    n = int(chiesta.get("pageToken") or 0)
+    return 200, {"dataPoints": punti[n:n + 25], **({"nextPageToken": str(n + 25)} if n + 25 < len(punti) else {})}
+
 class S(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
@@ -69,6 +97,9 @@ class S(BaseHTTPRequestHandler):
     def tabella(self): return urlsplit(self.path).path.removeprefix("/rest/v1/")
     def corpo(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
     def do_GET(self):
+        if self.path.startswith("/google/v4/users/me/dataTypes/"):
+            u = urlsplit(self.path)
+            return self.di(*google(u.path.split("/")[6], dict(parse_qsl(u.query)))) if self.headers.get("Authorization") == "Bearer g" else self.di(401, {})
         with blocco:
             n = self.tabella()
             if n == "stato": return self.di(200, {**contati, "righe": {k: len(v) for k, v in T.items()}, "moduli": [r["modulo"] for r in T["riepiloghi"]]})
@@ -81,6 +112,9 @@ class S(BaseHTTPRequestHandler):
             a, _, b = (self.headers.get("Range") or "0-999").partition("-")
             self.di(200, righe[int(a):int(b or 999) + 1])
     def do_POST(self):
+        if self.path == "/google/token":
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            return self.di(200, {"access_token": "g", "expires_in": 3599})
         nuove, q = self.corpo(), dict(parse_qsl(urlsplit(self.path).query))
         if not self.path.startswith("/rest/"): return self.di(200, {})
         with blocco:

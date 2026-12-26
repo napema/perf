@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
@@ -25,7 +26,7 @@ enum AppOrologio: String, CaseIterable, Identifiable {
         ]
         case .google: [
             "Apri Google Health e aspetta che il bracciale finisca di sincronizzare.",
-            "In Google Health vai in Collegamenti, App e servizi, Apple Salute, e accendila: di norma è spenta.",
+            "In Google Health tocca l'icona dei dispositivi in alto a sinistra, poi le app partner, poi Apple Salute, e accendila: di norma è spenta.",
             "In Impostazioni di iPhone, App, Salute, Accesso dati e dispositivi, Google Health: attiva tutto quello che può scrivere.",
         ]
         }
@@ -34,7 +35,7 @@ enum AppOrologio: String, CaseIterable, Identifiable {
     var manca: String {
         switch self {
         case .garmin: "Garmin non passa a Salute HRV, respiro, ossigeno e VO2 max."
-        case .google: "Google Health passa a Salute sonno, battito, passi, allenamenti e parametri della notte, ma non la HRV."
+        case .google: "Google Health passa a Salute sonno, battito, passi, allenamenti e parametri della notte, ma non la HRV: quella arriva con il collegamento diretto qui sotto."
         }
     }
 
@@ -94,8 +95,9 @@ struct PaginaFonti: View {
                 Picker("App", selection: $app) { ForEach(AppOrologio.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                 ForEach(Array(app.passi.enumerated()), id: \.offset) { passo($0.offset + 1, $0.element) }
                 Button("Apri \(app.rawValue)") { tocco(); app.apri() }.buttonStyle(.glassProminent)
-                Text("\(app.manca) La HRV della notte puoi scriverla tu da Registra.").font(.caption).foregroundStyle(.secondary)
+                Text(app == .garmin ? "\(app.manca) La HRV della notte puoi scriverla tu da Registra." : app.manca).font(.caption).foregroundStyle(.secondary)
             }
+            if app == .google || Google.s.collegato { CollegaFitbit() }
             DaChiusa()
             Sezione(titolo: "Ultimo dato in Salute") {
                 Vetro(spazio: 14) {
@@ -132,6 +134,76 @@ struct PaginaFonti: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(n)").font(.subheadline.weight(.bold)).foregroundStyle(Color.arancio)
             Text(testo).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Il Fitbit senza passare da Salute: la HRV, e la notte quando Salute è in ritardo.
+private struct CollegaFitbit: View {
+    @Environment(\.webAuthenticationSession) private var accesso
+    @State private var codice = ""
+    @State private var occupato = false
+    @State private var errore: String?
+    @State private var toglie = false
+
+    private var g: Google { .s }
+
+    var body: some View {
+        Sezione(titolo: "Fitbit, collegamento diretto") {
+            Vetro(spazio: 12) {
+                if g.collegato {
+                    HStack {
+                        Label(g.daRifare ? "Accesso scaduto" : "Collegato", systemImage: g.daRifare ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .font(.headline).foregroundStyle(g.daRifare ? Color.arancio : .verde)
+                        Spacer(minLength: 4)
+                        if let q = g.dati.quando { Text("\(Formati.breve(q)), \(Formati.ora(q))").font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
+                    }
+                    if let e = errore ?? g.errore { Text(e).font(.subheadline) }
+                    HStack(spacing: 10) {
+                        if g.daRifare { Button("Rifai l'accesso") { collega(g.accesso?.cliente ?? "") }.buttonStyle(.glassProminent) }
+                        Button("Scollega", role: .destructive) { toglie = true }.buttonStyle(.glass)
+                    }
+                    .font(.subheadline.weight(.medium)).disabled(occupato)
+                } else {
+                    Text("Porta la HRV della notte, che in Salute non arriva.").font(.subheadline)
+                    TextField("Codice cliente di Google", text: $codice, axis: .vertical)
+                        .font(.footnote.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(14).background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14))
+                    if let errore { Text(errore).font(.footnote).foregroundStyle(Color.arancio) }
+                    PulsantePieno(testo: "Collega Google", simbolo: "link", occupato: occupato) {
+                        if let c = Google.cliente(codice) { collega(c) } else { errore = "Il codice finisce con .apps.googleusercontent.com: copialo intero." }
+                    }
+                }
+            }
+            Spiega(titolo: "Dove trovo il codice", testo: "Una volta sola, da console.cloud.google.com con l'account del Fitbit:\n1. Crea un progetto e abilita Google Health API.\n2. In Google Auth Platform crea l'app, tipo Esterno.\n3. In Pubblico tocca Pubblica app: se resta in prova l'accesso scade ogni sette giorni.\n4. In Client crea un client iOS, con ID pacchetto it.life.app.perf, e copia il suo ID.\nGoogle dirà che l'app non è verificata: è la tua, vai avanti e spunta tutte e due le voci.")
+        }
+        .confirmationDialog("Scollegare il Fitbit?", isPresented: $toglie, titleVisibility: .visible) {
+            Button("Scollega", role: .destructive) { g.scollega() }
+        } message: { Text("La HRV smette di arrivare. Il resto continua da Salute.") }
+    }
+
+    private func collega(_ cliente: String) {
+        let r = Google.Richiesta(cliente: cliente)
+        guard !occupato, let u = r.indirizzo else { return }
+        (occupato, errore) = (true, nil)
+        Task {
+            defer { occupato = false }
+            do {
+                let ritorno = try await accesso.authenticate(using: u, callback: .customScheme(Google.schema(cliente)), additionalHeaderFields: [:])
+                try await g.concludi(r, ritorno)
+            } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            } catch { errore = error.localizedDescription }
+        }
+    }
+}
+
+/// Google non accetta più l'accesso: la HRV si è fermata.
+struct AvvisoGoogle: View {
+    var body: some View {
+        Vetro {
+            Label("Rifai l'accesso a Google", systemImage: "person.crop.circle.badge.exclamationmark").font(.headline).foregroundStyle(Color.arancio)
+            Text("È scaduto: finché non rientri la HRV del Fitbit non arriva.").font(.subheadline)
+            NavigationLink("Sistema") { PaginaFonti() }.buttonStyle(.glassProminent).font(.subheadline.weight(.medium))
         }
     }
 }

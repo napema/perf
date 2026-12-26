@@ -38,7 +38,7 @@ final class Rete {
     @ObservationIgnored private var rinnovo: Task<Void, Error>?
 
     init() {
-        sessione = Self.leggiPortachiavi()
+        sessione = Portachiavi.leggi(Sessione.self, Self.servizio)
         #if DEBUG
         if Prova.attiva { sessione = Prova.sessione }
         #endif
@@ -104,7 +104,7 @@ final class Rete {
     func esci() {
         sessione = nil
         daRifare = false
-        Self.scriviPortachiavi(nil)
+        Portachiavi.scrivi(Sessione?.none, Self.servizio)
         Moduli.s.uscito()
         Coach.s.uscito()
     }
@@ -122,7 +122,7 @@ final class Rete {
         let s = Sessione(access: access, refresh: refresh, scade: Date().timeIntervalSince1970 + durata, userId: r.user.id.t, email: r.user.email.str)
         sessione = s
         daRifare = false
-        Self.scriviPortachiavi(s)
+        Portachiavi.scrivi(s, Self.servizio)
         Moduli.s.collega()
     }
 
@@ -195,21 +195,22 @@ final class Rete {
         _ = try await chiedi("\(urlBase)/rest/v1/\(tabella)?on_conflict=\(conflitto)", metodo: "POST", corpo: J.arr(righe).codificato, intestazioni: ["Prefer": "resolution=merge-duplicates"], riprova: true)
     }
 
-    // MARK: Portachiavi
-
     private nonisolated static let servizio = "perf.sessione"
+}
 
-    private nonisolated static func leggiPortachiavi() -> Sessione? {
+/// Gli accessi stanno solo qui, mai in un file: leggibili anche da chiusa, dopo il primo sblocco.
+enum Portachiavi {
+    static func leggi<T: Decodable>(_ tipo: T.Type, _ servizio: String) -> T? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: servizio, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var r: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
-        return try? JSONDecoder().decode(Sessione.self, from: d)
+        return try? JSONDecoder().decode(tipo, from: d)
     }
 
-    private nonisolated static func scriviPortachiavi(_ s: Sessione?) {
+    static func scrivi<T: Encodable>(_ v: T?, _ servizio: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: servizio]
         SecItemDelete(base as CFDictionary)
-        guard let s, let d = try? JSONEncoder().encode(s) else { return }
+        guard let v, let d = try? JSONEncoder().encode(v) else { return }
         var nuovo = base
         nuovo[kSecValueData as String] = d
         nuovo[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
