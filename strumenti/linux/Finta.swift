@@ -3,6 +3,7 @@ import Foundation
 import HealthScoring
 import LifeModuli
 import Observation
+import SwiftUI
 
 // Le parti dell'app che su Linux non esistono, ridotte al minimo. Servono solo alle prove.
 
@@ -97,3 +98,10 @@ enum Salute {
 //FINITA
 //GIUDIZIO
 //BASE
+
+extension Color {
+    init(esadecimale: Int) { self.init() }
+    static let verde = Color(), lilla = Color(), arancio = Color(), ambra = Color(), azzurro = Color(), corallo = Color()
+}
+extension Punteggio { var colore: Color { Color() } }
+extension Carico.Stato { var colore: Color { Color() } }

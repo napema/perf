@@ -237,6 +237,29 @@ struct ProveVita {
         #expect(copia.giorni.count == d.dati.giorni.count && copia.voci == d.voci)
     }
 
+    @Test("Ogni andamento: un valore al giorno, la norma dove c'è, e parole leggibili")
+    func andamenti() async throws {
+        for (gruppo, l) in Tendenza.gruppi {
+            for t in l {
+                for lunga in [false, true] {
+                    let s = t.serie(lunga: lunga)
+                    #expect(s.giorni.allSatisfy { ($0.valore ?? 0).isFinite && ($0.basso ?? 0) <= ($0.alto ?? 0) }, "\(t.nome)")
+                    if let u = s.ultimo, let v = u.valore {
+                        leggibile(t.testo(v), t.nome)
+                        if let x = t.stato(u) { leggibile(x.testo, t.nome) }
+                    }
+                    if let c = s.cambio(30) { leggibile(t.scarto(c), t.nome) }
+                    #expect(s.medie(ultimi: 30).count <= 31)
+                }
+                leggibile(t.spiegazione, "\(gruppo), \(t.nome)")
+                #expect(t.sorelle.contains(t))
+                // Le fasce coprono tutto senza buchi: ogni giorno finisce in una sola.
+                for (a, b) in zip(t.fette, t.fette.dropFirst()) { #expect(a.a == b.da, "\(t.nome)") }
+            }
+        }
+        #expect(Tendenza.durata.serie().ultimo != nil && Tendenza.metrica(.hrv).serie().ultimo != nil && Tendenza.cardio.serie(lunga: true).giorni.count == Motore.s.storico.lungo?.giorni.count)
+    }
+
     @Test("Un numero rotto non fa cadere niente")
     func rotti() {
         #expect(J.num(.nan).int == nil && J.num(1e300).int == nil && J.str("inf").int == nil && J.num(3.9).int == 3 && J.num(-3.9).int == -3)

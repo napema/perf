@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 P=${1:-/tmp/perf-linux}
 rm -rf "$P"; mkdir -p "$P"/Sources/{Perf,CryptoKit,SwiftUI,HealthKit,Apple,UIKit,UserNotifications,WidgetKit,BackgroundTasks,LifeModuli} "$P/Tests/PerfTests"
 cp -R Packages/WellnessKit/Sources/HealthScoring "$P/Sources/"
-cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro}.swift "$P/Sources/Perf/"
+cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro,Tendenza}.swift "$P/Sources/Perf/"
 cp iOS/PerfTests/{Finti,ProveGoogle}.swift strumenti/linux/{ProveCambio,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
 cat > "$P/Package.swift" <<'S'
 // swift-tools-version: 6.2
@@ -30,7 +30,7 @@ S
 cp strumenti/linux/Apple.swift "$P/Sources/Apple/"
 for m in UIKit UserNotifications WidgetKit BackgroundTasks; do echo '@_exported import Apple' > "$P/Sources/$m/A.swift"; done
 echo 'import Foundation' > "$P/Sources/HealthKit/H.swift"
-echo '@_exported import Foundation' > "$P/Sources/SwiftUI/S.swift"
+printf '@_exported import Foundation\npublic struct Color: Hashable, Sendable { public init() {} }\n' > "$P/Sources/SwiftUI/S.swift"
 python3 - "$P" <<'S'
 import re, sys
 from pathlib import Path
@@ -85,7 +85,7 @@ def senza(t, *titoli):
         i = t.index('    @Test("' + x); f = t.find('\n    @Test("', i + 5); z = t.index("\n}\n", i) + 1
         t = t[:i] + (t[f + 1:] if f != -1 and f < z else t[z:])
     return t
-(p / "Tests/PerfTests/ProveGiornata.swift").write_text(senza(g, "Ogni andamento regge", "Ogni indirizzo perf://", "Un file che non"), encoding="utf-8")
+(p / "Tests/PerfTests/ProveGiornata.swift").write_text(senza(g, "Ogni indirizzo perf://", "Un file che non"), encoding="utf-8")
 (p / "Tests/PerfTests/ProveDati.swift").write_text(leggi("iOS/PerfTests/ProveDati.swift"), encoding="utf-8")
 S
 CASA=$PWD
