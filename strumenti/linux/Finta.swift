@@ -1,22 +1,22 @@
 import CryptoKit
 import Foundation
 import HealthScoring
+import LifeModuli
+import Observation
 
-// Le parti dell'app che su Linux non esistono, ridotte al minimo. Servono solo alle prove dei conti e del collegamento a Google.
+// Le parti dell'app che su Linux non esistono, ridotte al minimo. Servono solo alle prove.
 
-enum Config { static let supabaseUrl = "http://127.0.0.1:8787" }
+enum Config {
+    static let supabaseUrl = "http://127.0.0.1:8787"
+    static let supabaseKey = "prova"
+}
 
 enum Prova {
     enum Scenario { case fitbit }
     static let scenario: Scenario? = .fitbit
     static let attiva = true
-}
-
-struct ErroreRete: LocalizedError {
-    let messaggio: String
-    var codice = 0
-    var accessoPerso: Bool { [400, 401, 403].contains(codice) }
-    var errorDescription: String? { messaggio }
+    static let buona = Sessione(access: "prova", refresh: "prova", scade: 4_000_000_000, userId: "00000000-0000-4000-8000-000000000001", email: "prova@esempio.it")
+    nonisolated(unsafe) static var sessione = buona
 }
 
 enum Portachiavi {
@@ -24,13 +24,37 @@ enum Portachiavi {
     static func scrivi<T: Encodable>(_ v: T?, _ servizio: String) {}
 }
 
+/// In memoria, ma passando davvero da JSON: se una cosa non torna identica si vede qui.
 enum Archivio {
-    static func leggi<T: Decodable>(_ tipo: T.Type, _ nome: String) -> T? { nil }
-    static func scrivi<T: Encodable>(_ v: T, _ nome: String) {}
+    nonisolated(unsafe) private static var file: [String: Data] = [:]
+    private static let blocco = NSLock()
+    static func leggi<T: Decodable>(_ tipo: T.Type, _ nome: String) -> T? { blocco.withLock { file[nome] }.flatMap { try? JSONDecoder().decode(tipo, from: $0) } }
+    static func scrivi<T: Encodable>(_ v: T, _ nome: String) {
+        let d = try? JSONEncoder().encode(v)
+        blocco.withLock { file[nome] = d }
+    }
 }
 
-struct FotoWidget {
-    struct Carica { var ultima: Int; var ricaricato: Int; var consumato: Int }
+enum Intelligenza {
+//PAGINA
+}
+
+enum Fonti {
+//OROLOGIO
+}
+
+@MainActor
+final class Moduli {
+    static let s = Moduli()
+    var muscoli: [PonteLife.Muscolo] = []
+    var settimana: PonteLife.Settimana?
+    var pasti: PonteLife.FotoPasti?
+    var piano: [String: [PonteLife.Seduta]] = [:]
+    var saltate: [PonteLife.Seduta] = []
+    var muti = false
+//SEDUTA
+    func collega() {}
+    func uscito() {}
 }
 
 /// Il battito e le calorie minuto per minuto, che sul telefono darebbe Salute.
@@ -43,7 +67,13 @@ enum Salute {
 @MainActor
 final class Motore {
     static let s = Motore()
+    var storico = Storico()
+    var oggi: Giornata?
+    var orologio: Fonti.Orologio?
+    var eta: EtaBiologica.Esito?
     func aggiorna(subito: Bool = false, tutto: Bool = false) async {}
+//CORSA
 //MOTORE
 }
+//FINITA
 //BASE

@@ -49,7 +49,7 @@ enum J: Hashable {
     }
     /// Il numero, o zero.
     var d: Double { num ?? 0 }
-    var int: Int? { num.map { Int($0) } }
+    var int: Int? { num.flatMap { Int(exactly: $0.rounded(.towardZero)) } }
     /// Vero come in JavaScript: esiste e non è falso, zero o vuoto.
     var vero: Bool {
         switch self {
@@ -94,7 +94,8 @@ enum J: Hashable {
         switch self {
         case .null: return NSNull()
         case .bool(let b): return b
-        case .num(let n): return n
+        // Un infinito nel JSON farebbe chiudere l'app: diventa vuoto.
+        case .num(let n): return n.isFinite ? n : NSNull()
         case .str(let s): return s
         case .arr(let a): return a.map { $0.grezzo }
         case .obj(let o): return o.mapValues { $0.grezzo }

@@ -49,6 +49,25 @@ def claude():
         if time.time() - x["nata"] > 2:
             x.update(testo="**Risposta di prova.** Oggi puoi fare la seduta com'è scritta.", fatto=True, errore=False, scelte=["Va bene", "Accorciala"])
     c["up"] = ms()
+    lavori(d)
+
+def lavori(d):
+    """Le cose chieste da un tasto: stima, idee, menu, seduta, e la seduta che entra nel piano."""
+    v = (d or {}).get("valore", {})
+    r = meta("perf_lavori")
+    if not r:
+        r = {"user_id": IO, "modulo": "allenamenti", "chiave": "perf_lavori", "up": ms(), "valore": {}}
+        T["atlas_meta"].append(r)
+    voce = {"nome": "Riso e pollo", "porzione": "300 g", "kcal": 540, "p": 42, "c": 61, "g": 12}
+    fatti = {"stima": {"voci": [voce, {**voce, "nome": "Mela", "kcal": 80}], "nota": "A occhio."}, "idee": {"idee": [{"nome": "Ciotola di riso", "perche": "Chiude le proteine.", "voci": [voce]}]},
+             "menu": {"giorni": [{"data": g(1), "fasce": {"pranzo": [voce]}}], "nota": "Leggero la sera."},
+             "seduta": {"seduta": {"tipo": "corsa", "titolo": "Facile", "sottotitolo": "Corsa lenta", "perche": "Per recuperare.", "minuti": 40, "km": 6.5, "data": g(0), "ora": "18:00",
+                                   "passi": [{"nome": "Riscaldamento", "secondi": 600}, {"tipo": "ripeti", "volte": 4, "passi": [{"nome": "Forte"}, {"nome": "Piano"}]}, {"nome": "Lento", "metri": 3000}],
+                                   "versioneMinima": {"titolo": "Venti minuti", "minuti": 20}}, "attenzione": ""}}
+    for q in v.get("richieste", []):
+        r["valore"].setdefault(q["id"], {"fatto": True, **fatti.get(q["tipo"], {"errore": "Non so farlo."})})
+    a = v.get("applica") or {}
+    if a.get("id") in r["valore"] and "m1" in a.get("quali", []): r["valore"][a["id"]]["nelPiano"] = True
 
 def confronta(v, regola):
     op, _, x = regola.partition(".")
@@ -102,6 +121,10 @@ class S(BaseHTTPRequestHandler):
             return self.di(*google(u.path.split("/")[6], dict(parse_qsl(u.query)))) if self.headers.get("Authorization") == "Bearer g" else self.di(401, {})
         with blocco:
             n = self.tabella()
+            if n.startswith("guasto"):
+                # Le prime due volte il server è in affanno, poi risponde.
+                contati[n] = contati.get(n, 0) + 1
+                return self.di(503, {"message": "occupato"}) if contati[n] < 3 else self.di(200, [{"volte": contati[n]}])
             if n == "stato": return self.di(200, {**contati, "righe": {k: len(v) for k, v in T.items()}, "moduli": [r["modulo"] for r in T["riepiloghi"]]})
             if n not in T:
                 contati["ignote"].add(n)
@@ -116,6 +139,10 @@ class S(BaseHTTPRequestHandler):
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
             return self.di(200, {"access_token": "g", "expires_in": 3599})
         nuove, q = self.corpo(), dict(parse_qsl(urlsplit(self.path).query))
+        if self.path.startswith("/auth/v1/token"):
+            contati["rinnovi"] = contati.get("rinnovi", 0) + 1
+            if (nuove or {}).get("refresh_token") == "scaduto": return self.di(400, {"error_description": "Invalid Refresh Token"})
+            return self.di(200, {"access_token": "nuovo", "refresh_token": "prova", "expires_in": 3600, "user": {"id": IO, "email": "prova@esempio.it"}})
         if not self.path.startswith("/rest/"): return self.di(200, {})
         with blocco:
             t = T.setdefault(self.tabella(), [])
