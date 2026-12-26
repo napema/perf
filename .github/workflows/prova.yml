@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: Il Mac da chiedere a GitHub
+        description: Il Mac da chiedere a GitHub, no per provare solo le formule
         default: macos-latest
       quali:
         description: Quali prove delle pagine, vuoto per tutte
@@ -33,9 +33,10 @@ jobs:
           import PackageDescription
           let package = Package(name: "p", targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
           E
-          cd /tmp/p && swift test 2>&1 | tail -40
+          cd /tmp/p && swift test 2>&1 | tee prova.log | grep -E "error:|✘|Test run|issue" | tail -60; test "${PIPESTATUS[0]}" = 0
   app:
     name: Perf su un iPhone simulato
+    if: inputs.mac != 'no'
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 120
     steps:
