@@ -134,29 +134,10 @@ struct GiornoFitness: View {
         let futuro = giorno > Date()
         let sedute = (Moduli.s.piano[Formati.iso(giorno)] ?? []).filter { futuro || $0.stato == .saltata }
         Sezione(titolo: Formati.giorno(giorno), nota: fatti.isEmpty ? nil : Formati.durata(fatti.reduce(0) { $0 + $1.minuti } / 60)) {
-            ForEach(Array(fatti)) { a in NavigationLink(value: a) { Vetro { RigaAttivita(a: a) } }.buttonStyle(.plain) }
-            ForEach(sedute) { s in
-                Vetro {
-                    Button { tocco(); Regia.s.dettaglio(s.id) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: s.haCorsa ? "figure.run" : "dumbbell.fill").font(.body.weight(.semibold)).foregroundStyle(Color.esa(s.colore))
-                                .frame(width: 42, height: 42).background(Color.esa(s.colore).opacity(0.17), in: .circle)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text([s.categoria, s.ora].compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
-                                Text(s.titolo).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                                if s.stato == .saltata { Text("Saltata").font(.caption.weight(.medium)).foregroundStyle(Color.ambra) }
-                            }
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if futuro { ConsiglioSeduta(id: s.id) }
-                }
-            }
-            if fatti.isEmpty, sedute.isEmpty {
-                Vetro { Label(futuro ? "Niente in programma." : "Giorno di riposo.", systemImage: "zzz").font(.subheadline).foregroundStyle(.secondary) }
+            Elenco(rientro: 62) {
+                ForEach(Array(fatti)) { a in NavigationLink(value: a) { RigaAttivita(a: a) } }
+                ForEach(sedute) { RigaSeduta(s: $0) }
+                if fatti.isEmpty, sedute.isEmpty { RigaVoce(oggetto: .sonno, titolo: "Riposo", freccia: false) }
             }
         }
     }
@@ -235,7 +216,7 @@ enum CaricoMuscoli {
 struct QuadrantiCarico: View {
     var body: some View {
         let cardio = Carico.quadro(Motore.s.storico.carico), muscoli = CaricoMuscoli.quadro
-        Sezione(titolo: "Carico di allenamento", nota: "ultimi 7 giorni") {
+        Sezione(titolo: "Carico", nota: "7 giorni") {
             HStack(spacing: 12) {
                 NavigationLink { PaginaCarico() } label: { quadrante("Cardio", cardio) }
                 NavigationLink { PaginaCarico(muscoli: true) } label: { quadrante("Muscolare", muscoli) }
@@ -254,7 +235,7 @@ struct QuadrantiCarico: View {
             }
             Text(q.stato.rawValue).font(.subheadline.weight(.medium)).foregroundStyle(q.stato.colore).lineLimit(1)
             Tachimetro(valore: q.faticaOggi, ottimale: q.ottimale, massimo: massimo, colore: q.stato.colore).padding(.top, 2)
-            Text(q.ottimale.map { "Ottimale: \(Formati.numero($0.lowerBound)) a \(Formati.numero($0.upperBound))" } ?? "Ancora pochi dati")
+            Text(q.ottimale.map { "Ottimale \(Formati.numero($0.lowerBound)) a \(Formati.numero($0.upperBound))" } ?? "Pochi dati")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit().frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.8)
         }
         .contentShape(Rectangle())
@@ -356,7 +337,7 @@ struct RiquadriCardio: View {
         let s = Motore.s.storico, cardio = s.allenamenti.filter(\.cardio)
         let durata = Cumulo(cardio.map { ($0.inizio, $0.minuti) }), calorie = Cumulo(cardio.map { ($0.inizio, $0.kcal ?? 0) })
         let zone = Self.zone(7)
-        Sezione(titolo: "Cardio", nota: "ultimi 28 giorni") {
+        Sezione(titolo: "Ultimi 28 giorni") {
             LazyVGrid(columns: dueColonne, spacing: 12) {
                 NavigationLink { TuttiAllenamenti() } label: {
                     Riquadretto(titolo: "Durata", valore: Formati.durata(durata.totale / 60), sotto: durata.confronto) { DisegnoCumulo(c: durata, colore: .azzurro) }
@@ -435,14 +416,9 @@ struct PaginaZone: View {
             Vetro(spazio: 14) {
                 Text("Tempo in ogni zona").font(.subheadline.weight(.semibold))
                 ZoneBattito(zone: z)
-                Text("Conta tutta la giornata, non solo gli allenamenti.").font(.caption).foregroundStyle(.secondary)
             }
             FocusCardio(zone: z)
-            Vetro(spazio: 8) {
-                Label("Come si legge", systemImage: "info.circle").font(.subheadline.weight(.semibold))
-                Text("Il lavoro facile costruisce la base e si recupera in fretta. Quello intenso alza il ritmo che riesci a tenere. L'anaerobico serve a poco a poco: stanca molto.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Domanda(testo: "Mi alleno nelle zone giuste per il mio obiettivo?")
+            Spiega(titolo: "Come si legge", testo: "Il lavoro facile costruisce la base e si recupera in fretta. Quello intenso alza il ritmo che riesci a tenere. L'anaerobico serve a poco a poco: stanca molto.")
         }
         .navigationTitle("Zone di battito")
         .toolbarTitleDisplayMode(.inline)
@@ -456,7 +432,6 @@ private struct ElencoRecuperi: View {
         Pagina(colori: [.lilla]) {
             Vetro {
                 if v.count > 1 { GraficoLinea(punti: v.map { Punto(ora: $0.quando, valore: $0.valore.calo) }, colore: .lilla, unita: "bpm") }
-                Text("Di quanto scende il battito nel primo minuto dopo lo sforzo. Più scende in fretta, più il cuore è allenato. Vale solo se ti fermi davvero alla fine.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !v.isEmpty {
                 Vetro(spazio: 14) {
@@ -470,42 +445,41 @@ private struct ElencoRecuperi: View {
                     }
                 }
             }
+            Spiega(titolo: "Che cos'è", testo: "Di quanto scende il battito nel primo minuto dopo lo sforzo. Più scende in fretta, più il cuore è allenato. Vale solo se ti fermi davvero alla fine.")
         }
         .navigationTitle("Recupero del battito")
         .toolbarTitleDisplayMode(.inline)
     }
 }
 
+/// Serie e chili delle ultime quattro settimane contro le quattro prima.
 struct RiquadriForza: View {
     var body: some View {
         let fatte = Moduli.s.foto.palestra.fatte.compactMap { s in Formati.daISO(s.data).map { ($0, s) } }
         let serie = Cumulo(fatte.map { ($0.0, Double(CaricoMuscoli.serie($0.1))) }), chili = Cumulo(fatte.map { ($0.0, $0.1.chili) })
-        Sezione(titolo: "Forza", nota: "ultimi 28 giorni") {
-            LazyVGrid(columns: dueColonne, spacing: 12) {
-                NavigationLink(value: PaginaFitness.palestra) {
-                    Riquadretto(titolo: "Serie totali", valore: Formati.numero(serie.totale), sotto: serie.confronto) { DisegnoCumulo(c: serie, colore: .corallo) }
-                }
-                NavigationLink(value: PaginaFitness.palestra) {
-                    Riquadretto(titolo: "Volume", valore: "\(Formati.numero(chili.totale)) kg", sotto: chili.confronto) { DisegnoCumulo(c: chili, colore: .corallo) }
-                }
+        LazyVGrid(columns: dueColonne, spacing: 12) {
+            NavigationLink { PaginaCarico(muscoli: true) } label: {
+                Riquadretto(titolo: "Serie", valore: Formati.numero(serie.totale), sotto: serie.confronto) { DisegnoCumulo(c: serie, colore: .corallo) }
             }
-            .buttonStyle(.plain)
-            RecuperoMuscoli()
+            NavigationLink { PaginaCarico(muscoli: true) } label: {
+                Riquadretto(titolo: "Volume", valore: "\(Formati.numero(chili.totale)) kg", sotto: chili.confronto) { DisegnoCumulo(c: chili, colore: .corallo) }
+            }
         }
+        .buttonStyle(.plain)
     }
 }
 
 /// Quanto è pronto ogni gruppo, due per riga.
-private struct RecuperoMuscoli: View {
+struct RecuperoMuscoli: View {
     var body: some View {
         let muscoli = Moduli.s.muscoli.sorted { $0.pronto < $1.pronto }
         if !muscoli.isEmpty {
             NavigationLink { PaginaCarico(muscoli: true) } label: {
                 Vetro(spazio: 14) {
                     HStack {
-                        Text("Recupero muscolare").font(.subheadline.weight(.semibold))
+                        Text("Muscoli pronti").font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text("\(muscoli.count(where: { $0.pronto >= 80 })) su \(muscoli.count) pronti").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(muscoli.count(where: { $0.pronto >= 80 })) su \(muscoli.count)").font(.footnote).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 14) {
@@ -530,47 +504,27 @@ private struct RecuperoMuscoli: View {
     }
 }
 
-/// Le routine di Life, pronte da avviare.
-struct RoutineVicine: View {
+/// Tutto il cardio in una pagina: volume, zone, cuore ed efficienza.
+struct PaginaCardio: View {
     var body: some View {
-        let v = Moduli.s.foto.palestra.routine
-        Sezione(titolo: "Routine", nota: v.isEmpty ? nil : "\(v.count) da Life") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(v) { r in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(r.nome).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(r.esercizi.prefix(4).map(\.nome).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
-                            Spacer(minLength: 4)
-                            HStack {
-                                Text("\(r.esercizi.count) esercizi, \(r.serie) serie").font(.caption2).foregroundStyle(.secondary)
-                                Spacer(minLength: 4)
-                                Button("Inizia \(r.nome)", systemImage: "play.fill") { tocco(); Regia.s.iniziaRoutine(r.id) }
-                                    .labelStyle(.iconOnly).font(.footnote.weight(.semibold)).buttonStyle(.glassProminent).buttonBorderShape(.circle)
-                            }
-                        }
-                        .padding(14)
-                        .frame(width: 214, height: 132, alignment: .topLeading)
-                        .scheda(24, viva: true)
-                        .contentShape(Rectangle())
-                        .onTapGesture { tocco(); Regia.s.modificaRoutine(r.id) }
-                    }
-                    Button { tocco(); Regia.s.modificaRoutine(nil) } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus").font(.title3.weight(.semibold))
-                            Text("Nuova routine").font(.footnote.weight(.medium))
-                        }
-                        .foregroundStyle(.secondary)
-                        .frame(width: 128, height: 132)
-                        .scheda(24, viva: true)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+        Pagina(colori: [.arancio]) {
+            RiquadriCardio()
+            let punti = Self.efficienza
+            if punti.count > 2 {
+                Sezione(titolo: "Metri per battito", nota: "nelle corse") {
+                    Vetro { GraficoLinea(punti: punti, colore: .verde, decimali: 2, unita: "m", altezza: 130) }
                 }
-                .padding(.horizontal, 16)
+                Spiega(titolo: "Che cos'è", testo: "Quanti metri fai a ogni battito. Se sale, vai più veloce a parità di fatica.")
             }
-            .scrollClipDisabled()
-            .padding(.horizontal, -16)
+        }
+        .navigationTitle("Cardio")
+        .toolbarTitleDisplayMode(.inline)
+    }
+
+    @MainActor private static var efficienza: [Punto] {
+        Motore.s.storico.allenamenti.filter { $0.corsa && ($0.km ?? 0) > 0.5 }.reversed().compactMap { a in
+            guard let km = a.km, let fc = a.fc, a.minuti > 5 else { return nil }
+            return Punto(ora: a.inizio, valore: km * 1000 / a.minuti / fc)
         }
     }
 }

@@ -33,7 +33,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
   misure e i consigli per seduta; `perf_piano` il risultato di Ricalibra; `perf_memoria` quello che l'utente vuole
   che sappia (la scrive anche il suo Claude di claude.ai con il connettore). `Core/Letture.swift` legge,
-  `Viste/VociClaude.swift` mostra. Le analisi stanno chiuse e si aprono a tocco. **Ricalibra** (nel server `check`)
+  `Viste/VociClaude.swift` mostra. **Ricalibra** (nel server `check`)
   compare solo in Fitness e solo con sedute saltate nuove. Propone: il piano cambia solo con le modifiche approvate.
 - **Apple Intelligence** (`Core/Intelligenza.swift`) è spenta di norma: si accende da Impostazioni e scrive solo dove
   Claude non ha scritto.
@@ -46,7 +46,13 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro fumé (`.scheda()`) su
   grafite quasi nera, con due veli tenui solo in alto. Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
   colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
-  I giorni di Oggi stanno in fila con quello scelto al centro.
+  Oggi non ha la fila dei giorni: si tocca il titolo e scende il calendario del mese (`CalendarioMese.swift`).
+- **Life e Perf hanno lo stesso stile**: gerarchia e righe di Life, sfondo e schede di Perf. I pezzi in comune stanno in `Elementi.swift`:
+  `Elenco` (più righe in una scheda sola), `RigaVoce`, `TestoCorto`, `Spiega`, `SegnoClaude`. Titoli di sezione corti, raggio 24, 22 punti fra i blocchi.
+- **Pochissimo testo a vista**, deciso dall'utente: di Claude si vede una riga con la conclusione (`RigaClaude`), il resto si apre in un foglio.
+  Niente suggerimenti sparsi, niente paragrafi fissi: le spiegazioni stanno chiuse in fondo.
+- **Fitness ha quattro blocchi** sotto la striscia dei giorni: Oggi, Allenati, Carico, Andamento. Una cosa nuova va dentro una sottopagina, non lì.
+  Ogni sottopagina segue lo stesso ordine: che cosa fare, com'è andata, i dati, il resto in un elenco.
 - **Ogni misura nel tempo passa da `Core/Tendenza.swift`**: valori, norma mobile, fasce e parole. `VistaTendenza` è la pagina,
   `SchedaTrend` la scheda, `ElencoTrend` l'elenco. Una misura nuova si aggiunge lì e basta.
 - **Mappe**: `Core/Percorso.swift` legge la strada da Salute (`HKWorkoutRoute`) o da un GPX o TCX condiviso con Perf. Garmin Connect

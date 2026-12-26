@@ -12,7 +12,7 @@ struct DettaglioStress: View {
             NavigationLink(value: Metrica.battito) { media(.battito, .cuore) }
         }
         .buttonStyle(.plain)
-        SchedaClaude(pagina: .stress, giornata: g, riserva: frase)
+        SchedaClaude(pagina: .stress, giornata: g)
         if g.curvaStress.count > 1 {
             Sezione(titolo: "La giornata", nota: "da fermo") {
                 Vetro { grafico }
@@ -20,11 +20,6 @@ struct DettaglioStress: View {
             ripartizione
         }
         Sezione(titolo: "Calmati adesso") { Vetro { Respiro() } }
-    }
-
-    private var frase: String {
-        guard let v = g.stress ?? g.stressVeglia else { return "Per lo stress serve il battito della giornata: arriva quando l'orologio si sincronizza." }
-        return v < 30 ? "Il cuore è tranquillo quando sei fermo." : v < 60 ? "Un po' di tensione, niente di strano. Una pausa breve basta." : "Il cuore lavora più del necessario anche da fermo. Due minuti di respiro lento aiutano subito."
     }
 
     private func media(_ m: Metrica, _ o: Oggetto) -> some View {

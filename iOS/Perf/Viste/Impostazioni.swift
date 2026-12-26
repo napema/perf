@@ -151,7 +151,7 @@ private struct SezioneCoach: View {
             LabeledContent("Server di casa", value: c.collegato ? "Acceso" : c.maiVisto ? "Da installare" : "Spento")
             if let v = c.vivo { LabeledContent("Ultimo segnale", value: "\(Formati.giorno(v)) \(Formati.ora(v))") }
             NavigationLink { VistaMemoria() } label: { Label("Cosa sa di te", systemImage: "brain.head.profile") }
-            Button("Rifai tutte le analisi", systemImage: "sparkles") { Task { await Letture.s.rianalizza() } }.disabled(!c.collegato || Letture.s.analizza)
+            Button("Rifai tutte le analisi", systemImage: "text.bubble") { Task { await Letture.s.rianalizza() } }.disabled(!c.collegato || Letture.s.analizza)
             if let e = Letture.s.errore { Text(e).font(.footnote).foregroundStyle(Color.arancio) }
             Button("Controlla adesso", systemImage: "arrow.clockwise") { Task { await c.leggi(); await Letture.s.leggi() } }
         } header: { Text("Claude nell'app") } footer: {

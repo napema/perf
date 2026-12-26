@@ -63,20 +63,18 @@ struct VistaAllenamento: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 22) {
                 if let p = t?.percorso { TestaMappa(a: a, percorso: p, intera: $intera).padding(.horizontal, -16).padding(.bottom, -40) }
                 titolo
                 testa
                 AnalisiAllenamento(a: a)
                 riflessione
-                if t != nil, t?.percorso == nil, a.km != nil, !a.simbolo.contains("treadmill") { senzaMappa }
                 cuore
                 dislivello
                 if giri.count > 1 { intertempi }
                 grafici
                 esercizi
                 if !Traccia.muscoli(a).isEmpty { muscoli }
-                Domanda(testo: "Com'è andata la mia ultima seduta di \(a.nome.lowercased()) rispetto alle altre?")
             }
             .padding(.horizontal, 16)
             .padding(.top, t?.percorso == nil ? 6 : 0)
@@ -87,7 +85,12 @@ struct VistaAllenamento: View {
         .background { SfondoVivo(colori: [.arancio, .corallo]) }
         .navigationTitle(t?.percorso == nil ? a.nome : "")
         .toolbarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fatto") { scrive = false } } }
+        .toolbar {
+            if t != nil, t?.percorso == nil, a.km != nil {
+                ToolbarItem(placement: .topBarTrailing) { Menu("Altro", systemImage: "ellipsis") { Button("Aggiungi la traccia", systemImage: "map") { scegliFile = true } } }
+            }
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fatto") { scrive = false } }
+        }
         .fullScreenCover(isPresented: $intera) { if let t, let p = t.percorso { MappaIntera(a: a, percorso: p, traccia: t) } }
         .fileImporter(isPresented: $scegliFile, allowedContentTypes: [.xml, .init(importedAs: "com.topografix.gpx"), .init(importedAs: "com.garmin.tcx")]) { esito in
             guard case .success(let file) = esito else { return }
@@ -179,15 +182,6 @@ struct VistaAllenamento: View {
         Vetro(spazio: 8) {
             Label("Come ti sei sentito?", systemImage: "square.and.pencil").font(.subheadline.weight(.semibold))
             TextField("Scrivi due parole: le legge anche Claude", text: $nota, axis: .vertical).lineLimit(1...5).font(.subheadline).focused($scrive)
-        }
-    }
-
-    private var senzaMappa: some View {
-        Vetro {
-            Label("Manca la mappa", systemImage: "map").font(.subheadline.weight(.semibold))
-            Text("Garmin Connect manda a Salute i numeri ma non la strada. Dal sito di Garmin Connect apri l'attività, esporta il GPX e condividilo con Perf: si attacca da solo a questo allenamento.")
-                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Scegli il file", systemImage: "square.and.arrow.down") { scegliFile = true }.font(.footnote.weight(.semibold)).buttonStyle(.glass)
         }
     }
 

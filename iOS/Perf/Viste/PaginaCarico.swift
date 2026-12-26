@@ -104,70 +104,49 @@ struct PaginaCarico: View {
                 Text("Muscolare").tag(Vista.muscoli)
             }
             .pickerStyle(.segmented)
-            SchedaClaude(pagina: .carico)
-            if vista == .cardio { cardio(q) } else { muscolare(q) }
+            testa(q)
+            if vista == .cardio { SchedaClaude(pagina: .carico) }
+            if vista == .cardio { cardio(q) } else { SchedaMuscoli() }
+            Spiega(titolo: "Come si legge", testo: vista == .cardio
+                ? "La linea è la fatica degli ultimi 7 giorni. La banda verde è quanto reggi, dalle ultime 6 settimane. \(q.stato.spiegazione)"
+                : "Sono le serie alla settimana fatte in palestra, con le più recenti che pesano di più.")
         }
         .navigationTitle("Carico")
         .toolbarTitleDisplayMode(.inline)
     }
 
-    @ViewBuilder private func muscolare(_ q: Carico.Quadro) -> some View {
-        Vetro {
+    /// Il numero grande, la parola e il grafico: quello che si guarda per primo.
+    private func testa(_ q: Carico.Quadro) -> some View {
+        Vetro(spazio: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Formati.numero(q.faticaOggi)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(Formati.numero(q.faticaOggi)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(q.stato.rawValue).font(.headline).foregroundStyle(q.stato.colore)
-                    if let r = q.ottimale { Text("Ottimale: \(Formati.numero(r.lowerBound)) a \(Formati.numero(r.upperBound))").font(.subheadline).foregroundStyle(.secondary) }
+                    if let r = q.ottimale { Text("Ottimale \(Formati.numero(r.lowerBound)) a \(Formati.numero(r.upperBound))").font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
-            Text("Sono le serie alla settimana, con le più recenti che pesano di più. Contano solo quelle fatte in palestra.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            GraficoCarico(quadro: q, giorni: 60, assi: true, altezza: 180)
+            GraficoCarico(quadro: q, giorni: periodo, assi: true, altezza: 200)
+            SceltaPeriodo(giorni: $periodo)
         }
-        SchedaMuscoli()
     }
 
     @ViewBuilder private func cardio(_ q: Carico.Quadro) -> some View {
         Vetro {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Formati.numero(q.faticaOggi)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(q.stato.rawValue).font(.headline).foregroundStyle(q.stato.colore)
-                    if let r = q.ottimale { Text("Ottimale: \(Formati.numero(r.lowerBound)) a \(Formati.numero(r.upperBound))").font(.subheadline).foregroundStyle(.secondary) }
-                }
-            }
-            Text(q.stato.spiegazione).font(.subheadline)
-        }
-        Vetro {
-            Picker("Periodo", selection: $periodo) {
-                Text("7 giorni").tag(7)
-                Text("30 giorni").tag(30)
-                Text("90 giorni").tag(90)
-            }
-            .pickerStyle(.segmented)
-            GraficoCarico(quadro: q, giorni: periodo, assi: true, altezza: 210)
-            HStack(spacing: 14) {
-                Label("Ultimi 7 giorni", systemImage: "circle.fill").foregroundStyle(q.stato.colore)
-                Label("Quanto reggi", systemImage: "square.fill").foregroundStyle(Color.verde.opacity(0.6))
-            }
-            .font(.caption2)
-        }
-        Vetro {
             HStack {
-                Dato(nome: "Forma, 6 settimane", valore: Formati.numero(q.formaOggi, decimali: 1))
-                Dato(nome: "Fatica, 7 giorni", valore: Formati.numero(q.faticaOggi, decimali: 1))
+                Dato(nome: "Forma", valore: Formati.numero(q.formaOggi, decimali: 1))
+                Dato(nome: "Fatica", valore: Formati.numero(q.faticaOggi, decimali: 1))
                 Dato(nome: "Rapporto", valore: q.rapporto.map { Formati.numero($0, decimali: 2) } ?? "-")
             }
         }
         let giorni = Array(q.stati.suffix(periodo))
         let conti = Dictionary(grouping: giorni, by: \.rawValue).values.sorted { $0.count > $1.count }
-        Sezione(titolo: "Come hai passato i giorni", nota: "\(giorni.count) giorni") {
+        Sezione(titolo: "I tuoi giorni", nota: "\(giorni.count) giorni") {
             Vetro(spazio: 14) {
                 ForEach(conti.map { ($0[0], $0.count) }, id: \.0.rawValue) { stato, n in
                     RigaQuota(nome: stato.rawValue, quota: Double(n) / Double(max(1, giorni.count)), coda: n == 1 ? "1 giorno" : "\(n) giorni", colore: stato.colore)
                 }
             }
         }
-        Domanda(testo: "Come distribuisco il carico della prossima settimana?")
     }
 }
 

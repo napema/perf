@@ -52,14 +52,7 @@ struct VistaTendenza: View {
             if !voce.fette.isEmpty { ripartizione(f) }
             if voce.perSettimana, f.count(where: { $0.valore != nil }) > 10 { settimana(f) }
             if !s.vuota { analisi(s) }
-            Vetro(spazio: 8) {
-                Label("Che cos'è", systemImage: "info.circle").font(.subheadline.weight(.semibold))
-                Text(voce.spiegazione).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if voce == .metrica(.vo2), Motore.s.storico.vo2Stimato == true {
-                    Text("Garmin non lo passa a Salute: qui è una stima, dal passo e dal battito delle tue corse.").font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            Domanda(testo: "Come sta andando la mia misura \(voce.nome.lowercased())?")
+            Spiega(titolo: "Che cos'è", testo: voce == .metrica(.vo2) && Motore.s.storico.vo2Stimato == true ? "\(voce.spiegazione) Qui è una stima, dal passo e dal battito delle tue corse." : voce.spiegazione)
         }
         .navigationTitle(voce.nome)
         .toolbarTitleDisplayMode(.inline)
@@ -428,13 +421,9 @@ struct ElencoTrend: View {
     let voci: [Tendenza]
 
     var body: some View {
-        let piene = voci.filter(\.haDati), vuote = voci.filter { !$0.haDati }
+        let piene = voci.filter(\.haDati)
         Sezione(titolo: titolo, nota: piene.isEmpty ? nil : "ultimi 30 giorni") {
             ForEach(piene) { SchedaTrend(voce: $0) }
-            if !vuote.isEmpty {
-                Text("In Salute non trovo: \(vuote.map { $0 == .metrica(.hrv) || $0 == .metrica(.vo2) ? $0.nome : $0.nome.lowercased() }.joined(separator: ", ")).")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
-            }
         }
     }
 }

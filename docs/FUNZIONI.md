@@ -13,7 +13,7 @@ già stata provata sull'iPhone con i dati veri.
 | Carico cardio con zona ottimale e giorni per stato | Bevel | C'è, stessa formula di Life |
 | Carico muscolare | Bevel | C'è: tachimetro sulle serie di Life, e muscoli pronti |
 | Banca del sonno, durata, fasi, orari: ognuna con la sua pagina | Bevel | C'è, con norma mobile, ripartizione e andamento |
-| Giorni a capsule in Fitness, riquadri di cardio e forza, routine | Bevel | Ci sono |
+| Giorni a capsule in Fitness, calendario del mese in Oggi, riquadri di cardio e forza, routine | Bevel | Ci sono |
 | Consumo di energia per sonno e attività | Bevel | C'è, solo con la notte |
 | Oggi da ordinare a piacere | Bevel | C'è |
 | Dettaglio allenamento: zone, recupero del battito, intertempi, grafici | Bevel | C'è, se l'orologio scrive quei dati in Salute |

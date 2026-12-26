@@ -117,12 +117,11 @@ private struct BarraChiedi: View {
             Giro.s.chiedi = true
         } label: {
             HStack(spacing: 10) {
-                Image("soma.mark").font(.body.weight(.semibold)).foregroundStyle(Color.corallo)
-                Text("Chiedi a Claude").font(.subheadline.weight(.medium)).lineLimit(1)
+                SegnoClaude(misura: 28)
+                Text("Chiedi a Claude").font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 10).padding(.trailing, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

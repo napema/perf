@@ -113,7 +113,7 @@ struct SfondoVivo: View {
 extension View {
     /// Il vetro delle schede, fumé: sotto resta un velo del colore della scheda, così i testi si leggono.
     /// `tinta` lo scalda appena, solo per quello che chiede attenzione; `viva` risponde al dito.
-    func scheda(_ raggio: CGFloat = 26, tinta: Color? = nil, viva: Bool = false) -> some View {
+    func scheda(_ raggio: CGFloat = 24, tinta: Color? = nil, viva: Bool = false) -> some View {
         scheda(in: RoundedRectangle(cornerRadius: raggio, style: .continuous), tinta: tinta, viva: viva)
     }
 
@@ -145,7 +145,7 @@ struct Pagina<Contenuto: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) { contenuto() }
+            VStack(alignment: .leading, spacing: 22) { contenuto() }
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .padding(.bottom, 40)

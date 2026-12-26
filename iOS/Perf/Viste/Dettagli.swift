@@ -32,21 +32,10 @@ struct VistaPunteggio: View {
             case .sforzo: ElencoTrend(voci: Tendenza.sforzo.filter { $0 != .cardio })
             case .energia, .stress: ElencoTrend(voci: Tendenza.energia)
             }
-            Domanda(testo: domanda)
         }
         .navigationTitle(punteggio.nome)
         .navigationSubtitle(Formati.giorno(m.giorno))
         .toolbarTitleDisplayMode(.inline)
-    }
-
-    private var domanda: String {
-        switch punteggio {
-        case .sonno: "Come posso dormire meglio, guardando le ultime due settimane?"
-        case .recupero: "Che cosa sta tenendo basso o alto il mio recupero?"
-        case .sforzo: "Quanto dovrei allenarmi nei prossimi giorni?"
-        case .energia: "Quando avrò più energia oggi e come la uso?"
-        case .stress: "Quando sono stato più sotto stress e che cosa posso fare?"
-        }
     }
 
     private func testa(_ g: Giornata, _ v: Int?) -> some View {
@@ -145,31 +134,9 @@ struct VistaPunteggio: View {
     }
 
     private func fraseSonno(_ g: Giornata) -> String {
-        guard let n = g.notte else { return "Non vedo la notte. Se hai dormito con l'orologio, apri Garmin Connect per sincronizzarlo." }
+        guard let n = g.notte else { return "Non vedo la notte: apri Garmin Connect." }
         let manca = n.bisogno - n.dormite
         return manca > 0.25 ? "Hai dormito \(Formati.durata(n.dormite)): ne mancano \(Formati.durata(manca))." : "Hai dormito \(Formati.durata(n.dormite)): ti è bastato."
-    }
-}
-
-/// Porta la domanda nella conversazione.
-struct Domanda: View {
-    let testo: String
-    var body: some View {
-        Button {
-            tocco()
-            Giro.s.apriChat(testo)
-        } label: {
-            HStack(spacing: 10) {
-                Image("soma.mark").foregroundStyle(Color.corallo)
-                Text(testo).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }
-            .padding(16)
-            .contentShape(Rectangle())
-            .scheda(viva: true)
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -255,7 +222,7 @@ struct BancaSonno: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                     LineaTrend(voce: voce, giorni: Array(s.giorni.suffix(30)), altezza: 92)
-                    Text(consiglio(u?.valore)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(consiglio(u?.valore)).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
                 }
                 .contentShape(Rectangle())
             }
@@ -268,7 +235,7 @@ struct BancaSonno: View {
         if v > -0.5 { return v > 0.5 ? "Hai dormito più del necessario: sei coperto." : "Sei in pari: basta dormire quanto ti serve." }
         // Un'ora in più a notte è il massimo che si riesce davvero a tenere.
         let notti = max(2, Int((-v / 0.75).rounded(.up)))
-        return notti <= 7 ? "Con 45 minuti in più a notte torni in pari in \(notti) notti." : "È parecchio: 45 minuti in più a notte per due settimane, senza cercare di recuperare tutto insieme."
+        return notti <= 7 ? "Con 45 minuti in più a notte torni in pari in \(notti) notti." : "È parecchio: 45 minuti in più a notte per due settimane."
     }
 }
 
@@ -326,9 +293,6 @@ private struct DettaglioRecupero: View {
             Sezione(titolo: "Parametri della notte") {
                 Vetro(spazio: 14) {
                     ForEach(g.parametri) { p in NavigationLink(value: p.metrica) { RigaFascia(parametro: p) }.buttonStyle(.plain) }
-                    if !g.parametri.contains(where: { $0.metrica == .hrv }) {
-                        Text("Manca la HRV: Garmin non la passa a Salute. Se la scrivi tu da Registra entra nel recupero, altrimenti contano battito a riposo e sonno.").font(.caption).foregroundStyle(.secondary)
-                    }
                 }
             }
         }
@@ -354,7 +318,7 @@ private struct DettaglioSforzo: View {
                     }
                     .frame(height: 18)
                     Text(g.consiglioSforzo).font(.subheadline)
-                    if g.obiettivoStimato { Text("Manca il recupero di oggi: questo obiettivo viene dal carico delle ultime settimane.").font(.caption).foregroundStyle(.secondary) }
+                    if g.obiettivoStimato { Text("Stimato: manca il recupero di oggi.").font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }

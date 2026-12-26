@@ -1,94 +1,119 @@
 import LifeModuli
 import SwiftUI
 
-// Le parole di Claude dentro le pagine. Apple Intelligence compare solo se accesa dalle impostazioni.
+// Le parole di Claude dentro le pagine. A vista c'è solo una riga con la conclusione: il resto sta in un foglio.
+// Apple Intelligence compare solo se accesa dalle impostazioni.
 
-/// Una riga che si apre: chiusa occupa poco, aperta mostra tutto.
-struct Richiudibile<Contenuto: View>: View {
-    let titolo: String
-    var piccolo = false
-    @ViewBuilder var contenuto: () -> Contenuto
-    @State private var aperta = false
+/// Quello che si legge aprendo una riga di Claude.
+struct ParoleClaude {
+    var titolo: String
+    var breve = ""
+    var cambiato: String?
+    var lettura: Letture.Lettura?
+    var quando: Date?
+}
 
-    init(_ titolo: String, piccolo: Bool = false, @ViewBuilder contenuto: @escaping () -> Contenuto) {
-        self.titolo = titolo
-        self.piccolo = piccolo
-        self.contenuto = contenuto
+/// Una riga sola: il fumetto e la conclusione. Si tocca e si apre tutto.
+struct RigaClaude: View {
+    let parole: ParoleClaude
+    @State private var aperto = false
+
+    var body: some View {
+        Button {
+            tocco()
+            aperto = true
+        } label: {
+            HStack(spacing: 11) {
+                SegnoClaude()
+                Text(parole.titolo).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Claude: \(parole.titolo)")
+        .sheet(isPresented: $aperto) { FoglioClaude(parole: parole) }
+    }
+}
+
+private struct FoglioClaude: View {
+    let parole: ParoleClaude
+    @Environment(\.dismiss) private var chiudi
+
+    var body: some View {
+        NavigationStack {
+            Pagina(colori: [.corallo]) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(parole.titolo).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    if !parole.breve.isEmpty { Text(parole.breve).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+                    if let c = parole.cambiato {
+                        Label { Text(c).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.ambra) }
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                if let l = parole.lettura { Approfondimento(lettura: l) }
+                Button("Parlane con Claude", systemImage: "text.bubble") {
+                    tocco()
+                    chiudi()
+                    Task {
+                        // La chat si apre dalla radice: prima deve chiudersi questo foglio.
+                        try? await Task.sleep(for: .seconds(0.6))
+                        Giro.s.chiedi = true
+                    }
+                }
+                .font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+            }
+            .navigationTitle("Claude")
+            .navigationSubtitle(parole.quando.map { "Alle \(Formati.ora($0))" } ?? "")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { chiudi() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// La riga di Claude in Oggi: una linea sola per tutto il giorno. La sera la sostituisce il consiglio per la notte.
+struct LineaClaude: View {
+    let giornata: Giornata
+
+    private var parole: ParoleClaude? {
+        let l = Letture.s.pagina(.oggi, giornata.giorno), quando = Letture.s.quando(giornata.giorno)
+        if let p = Coach.s.parola(giornata.giorno), p.tipo == "sera" || l == nil, p.quando > (quando ?? .distantPast) {
+            return ParoleClaude(titolo: p.titolo.isEmpty ? p.testo : p.titolo, breve: p.titolo.isEmpty ? "" : p.testo, lettura: l, quando: p.quando)
+        }
+        guard let l else { return nil }
+        return ParoleClaude(titolo: l.titolo.isEmpty ? l.breve : l.titolo, breve: l.titolo.isEmpty ? "" : l.breve, cambiato: l.cambiato, lettura: l, quando: quando)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                tocco()
-                withAnimation(.snappy) { aperta.toggle() }
-            } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Color.corallo)
-                    Text(titolo).font(piccolo ? .footnote.weight(.medium) : .subheadline.weight(.semibold)).foregroundStyle(piccolo ? .secondary : .primary).multilineTextAlignment(.leading)
-                    Spacer(minLength: 6)
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(aperta ? 180 : 0))
+        if let parole {
+            RigaClaude(parole: parole)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    Circle().fill(giornata.livello.colore).frame(width: 9, height: 9)
+                    Text(giornata.livello.titolo).font(.subheadline.weight(.semibold))
                 }
-                .contentShape(Rectangle())
+                if Intelligenza.s.attiva { TestoTelefono(pagina: .oggi, giornata: giornata) }
+                if Calendar.current.isDateInToday(giornata.giorno) { StatoAnalisi() }
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(aperta ? "Aperto" : "Chiuso")
-            if aperta { contenuto() }
         }
     }
 }
 
-/// Il pezzo corto, da mettere dentro una scheda: la conclusione, e sotto l'analisi intera.
-struct TestoClaude: View {
+/// Il testo di Apple Intelligence, dove Claude non ha scritto.
+struct TestoTelefono: View {
     let pagina: Intelligenza.Pagina
     let giornata: Giornata
-    var riserva: String?
-    @State private var aperta = false
 
     var body: some View {
-        let l = Letture.s.pagina(pagina, giornata.giorno)
-        // In Oggi c'è una linea sola per tutto il giorno. La sera la sostituisce il consiglio per la notte.
-        let parola = pagina == .oggi ? Coach.s.parola(giornata.giorno).flatMap { $0.tipo == "sera" || l == nil ? $0 : nil } : nil
-        let quando = Letture.s.quando(giornata.giorno)
-        let fresca = parola.map { $0.quando > (quando ?? .distantPast) } ?? false
-        let claude = fresca ? parola?.testo : l?.consiglio
-        let apple = claude == nil ? Intelligenza.s.consiglio(pagina, giornata) : nil
-        VStack(alignment: .leading, spacing: 10) {
-            if let t = claude ?? apple ?? riserva {
-                Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).contentTransition(.opacity)
-            }
-            if !fresca, let nuovo = l?.cambiato {
-                Label { Text(nuovo).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.ambra) }
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            if aperta, let l { Approfondimento(lettura: l) }
-            HStack(spacing: 8) {
-                if claude != nil {
-                    Firma(quando: fresca ? parola?.quando : quando)
-                } else if apple != nil {
-                    Label("Apple Intelligence", systemImage: "apple.intelligence").font(.caption2).foregroundStyle(.secondary)
-                } else if pagina == .oggi, Calendar.current.isDateInToday(giornata.giorno) {
-                    StatoAnalisi()
-                }
-                Spacer(minLength: 0)
-                if l != nil {
-                    Button {
-                        tocco()
-                        withAnimation(.snappy) { aperta.toggle() }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(aperta ? "Chiudi" : "Approfondisci")
-                            Image(systemName: "chevron.down").rotationEffect(.degrees(aperta ? 180 : 0))
-                        }
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+        let t = Intelligenza.s.consiglio(pagina, giornata)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "apple.intelligence").font(.caption).foregroundStyle(.secondary)
+            TestoCorto(testo: t ?? "Sto leggendo i dati")
         }
-        .animation(.default, value: claude)
-        .task(id: "\(pagina.rawValue)\(giornata.giorno)\(giornata.recupero ?? -1)\(giornata.sonno ?? -1)\(claude == nil)") {
-            if claude == nil { await Intelligenza.s.prepara(pagina, giornata) }
-        }
+        .task(id: "\(pagina.rawValue)\(giornata.giorno)\(giornata.recupero ?? -1)\(giornata.sonno ?? -1)") { await Intelligenza.s.prepara(pagina, giornata) }
     }
 }
 
@@ -96,7 +121,7 @@ private struct Firma: View {
     var quando: Date?
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "sparkles").foregroundStyle(Color.corallo)
+            Image(systemName: "text.bubble.fill").foregroundStyle(Color.corallo)
             Text(quando.map { "Claude, \(Formati.ora($0))" } ?? "Claude")
         }
         .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
@@ -118,7 +143,7 @@ struct StatoAnalisi: View {
         } else if !Coach.s.collegato {
             Text(Coach.s.maiVisto ? "Claude non è ancora collegato." : "Il server di Claude è spento.").font(.caption).foregroundStyle(.secondary)
         } else {
-            Button(l.errore == nil ? "Fai analizzare a Claude" : "Riprova l'analisi", systemImage: "sparkles") {
+            Button(l.errore == nil ? "Fai analizzare a Claude" : "Riprova l'analisi", systemImage: "text.bubble") {
                 tocco()
                 Task { await l.rianalizza() }
             }
@@ -154,13 +179,7 @@ struct Approfondimento: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.corallo.opacity(0.12), in: .rect(cornerRadius: 18, style: .continuous))
             }
-            Button("Parlane con Claude", systemImage: "bubble.left.and.text.bubble.right") {
-                tocco()
-                Giro.s.chiedi = true
-            }
-            .font(.footnote.weight(.semibold)).buttonStyle(.glass)
         }
-        .padding(.top, 4)
     }
 
     private func riquadro(_ p: Letture.Punto) -> some View {
@@ -174,42 +193,37 @@ struct Approfondimento: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
-        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+        .scheda(20)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Una scheda intera per la pagina. Se Claude non ha ancora scritto niente non c'è, salvo una frase di riserva.
+/// La riga di Claude di una pagina. Se non ha ancora scritto niente non c'è.
 struct SchedaClaude: View {
     let pagina: Intelligenza.Pagina
     var giornata: Giornata? = Motore.s.oggi
-    var riserva: String?
 
     var body: some View {
         if let g = giornata {
             if let l = Letture.s.pagina(pagina, g.giorno) {
-                Vetro {
-                    Richiudibile(l.titolo.isEmpty ? "Analisi di Claude" : l.titolo) {
-                        Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                        Approfondimento(lettura: l)
-                        Firma(quando: Letture.s.quando(g.giorno))
-                    }
-                }
-            } else if riserva != nil || Intelligenza.s.attiva {
-                Vetro { TestoClaude(pagina: pagina, giornata: g, riserva: riserva) }
+                RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Analisi di Claude" : l.titolo, breve: l.breve, lettura: l, quando: Letture.s.quando(g.giorno)))
+                    .padding(.horizontal, 16).padding(.vertical, 13).scheda(viva: true)
+            } else if Intelligenza.s.attiva {
+                Vetro { TestoTelefono(pagina: pagina, giornata: g) }
             }
         }
     }
 }
 
-/// Un testo solo, per una misura.
+/// Una frase sola, per una misura.
 struct FraseClaude: View {
     let testo: String
     var body: some View {
-        Vetro(spazio: 8) {
-            Text(testo).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            Firma(quando: Letture.s.quando(Date()))
+        HStack(alignment: .top, spacing: 11) {
+            SegnoClaude(misura: 24)
+            TestoCorto(testo: testo).padding(.top, 2)
         }
+        .padding(16).scheda()
     }
 }
 
@@ -218,12 +232,8 @@ struct AnalisiAllenamento: View {
     let a: Allenamento
     var body: some View {
         if let l = Letture.s.allenamento(a) {
-            Vetro {
-                Richiudibile(l.titolo.isEmpty ? "Analisi di Claude" : l.titolo) {
-                    Text(l.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                    Approfondimento(lettura: l)
-                }
-            }
+            RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Com'è andata" : l.titolo, breve: l.breve, lettura: l))
+                .padding(.horizontal, 16).padding(.vertical, 13).scheda(viva: true)
         }
     }
 }
@@ -233,20 +243,44 @@ struct AnalisiAllenamento: View {
 /// Il consiglio per una seduta: perché conta, come farla, e che cosa fare se salta.
 struct ConsiglioSeduta: View {
     let id: String
+    @State private var aperto = false
 
     var body: some View {
         if let s = Letture.s.seduta(id) {
-            Richiudibile("Consiglio di Claude", piccolo: true) {
-                Text(s.breve).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                if !s.come.isEmpty { elenco("Come farla", s.come.split(separator: "\n").map(String.init)) }
-                if !s.salti.isEmpty { parte("Se la salti", s.salti) }
+            Button {
+                tocco()
+                aperto = true
+            } label: {
+                HStack(spacing: 9) {
+                    SegnoClaude(misura: 22)
+                    Text("Perché e come farla").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    Spacer(minLength: 6)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $aperto) { foglio(s) }
         }
+    }
+
+    private func foglio(_ s: Letture.PerSeduta) -> some View {
+        NavigationStack {
+            Pagina(colori: [.corallo]) {
+                Text(s.breve).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                if !s.come.isEmpty { Vetro { elenco("Come farla", s.come.split(separator: "\n").map(String.init)) } }
+                if !s.salti.isEmpty { Vetro { parte("Se la salti", s.salti) } }
+            }
+            .navigationTitle("Claude")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { aperto = false } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private func elenco(_ nome: String, _ righe: [String]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(nome).font(.footnote.weight(.semibold))
+            Text(nome).font(.subheadline.weight(.semibold))
             ForEach(righe, id: \.self) { r in
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     if righe.count > 1 { Circle().fill(Color.corallo).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 } }
@@ -311,7 +345,7 @@ struct SchedaRicalibra: View {
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
         .scheda(tinta: .ambra)
         .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(LinearGradient(colors: [.ambra.opacity(0.7), .corallo.opacity(0.15), .clear], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -373,7 +407,7 @@ struct VistaRicalibra: View {
         Vetro {
             HStack(spacing: 12) {
                 ProgressView()
-                Text("Guardo sedute saltate, recupero, carico e calendario. Può volerci un minuto: puoi anche uscire e tornare.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Text("Ci metto circa un minuto. Puoi anche uscire e tornare.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

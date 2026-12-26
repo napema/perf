@@ -2,7 +2,6 @@ import LifeModuli
 import SwiftUI
 
 struct VistaOggi: View {
-    @State private var calendario = false
     private var m: Motore { .s }
 
     private var colori: [Color] {
@@ -12,7 +11,6 @@ struct VistaOggi: View {
 
     var body: some View {
         Pagina(colori: colori) {
-            Settimana()
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
@@ -24,17 +22,14 @@ struct VistaOggi: View {
         }
         .refreshable { await m.aggiorna(subito: true) }
         .navigationTitle(Formati.giorno(m.giorno))
-        .navigationSubtitle(m.letto.map { "Dati delle \(Formati.ora($0))" } ?? "Leggo Salute")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { TitoloGiorno() }.sharedBackgroundVisibility(.hidden)
             if !Calendar.current.isDateInToday(m.giorno) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Oggi") { tocco(); withAnimation(.snappy) { m.giorno = Calendar.current.startOfDay(for: Date()) } }
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Scegli il giorno", systemImage: "calendar") { tocco(); calendario = true }
-                    .popover(isPresented: $calendario) { SceltaGiorno(aperta: $calendario) }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { VistaImpostazioni() } label: { Image(systemName: "person.crop.circle") }
@@ -48,118 +43,36 @@ struct VistaOggi: View {
     }
 }
 
-/// Un mese alla volta, per tornare a un giorno lontano.
-private struct SceltaGiorno: View {
-    @Binding var aperta: Bool
-
-    var body: some View {
-        let c = Calendar.current, oggi = c.startOfDay(for: Date())
-        let scelta = Binding<Date>(get: { Motore.s.giorno }, set: { d in
-            tocco()
-            withAnimation { Motore.s.giorno = c.startOfDay(for: d) }
-            aperta = false
-        })
-        DatePicker("Giorno", selection: scelta, in: (c.date(byAdding: .day, value: -89, to: oggi) ?? oggi)...oggi, displayedComponents: .date)
-            .datePickerStyle(.graphical).labelsHidden()
-            .frame(width: 320).padding(12)
-            .presentationCompactAdaptation(.popover)
-    }
-}
-
-/// I giorni in fila, con quello scelto sempre al centro: a sinistra com'è andata, a destra che cosa viene.
-private struct Settimana: View {
-    private var m: Motore { .s }
-
-    var body: some View {
-        let c = Calendar.current
-        let oggi = c.startOfDay(for: Date())
-        // Se dal calendario si torna più indietro, la fila arriva fin lì.
-        let indietro = c.dateComponents([.day], from: m.giorno, to: oggi).day ?? 0
-        let giorni = (-max(32, indietro + 4)...10).compactMap { c.date(byAdding: .day, value: $0, to: oggi) }
-        let recuperi = m.storico.serie(.recupero)
-        ScrollViewReader { lettore in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    ForEach(giorni, id: \.self) { d in
-                        cella(d, oggi: oggi, recupero: m.storico.indice(d).flatMap { recuperi.indices.contains($0) ? recuperi[$0] : nil }.map { Int($0) })
-                            // Sette per volta: tre prima, tre dopo.
-                            .containerRelativeFrame(.horizontal, count: 7, spacing: 0)
-                            .id(d)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .onAppear { lettore.scrollTo(m.giorno, anchor: .center) }
-            // Alla prima apertura le misure arrivano un attimo dopo.
-            .task { lettore.scrollTo(m.giorno, anchor: .center) }
-            .onChange(of: m.giorno) { _, d in withAnimation(.snappy) { lettore.scrollTo(d, anchor: .center) } }
-        }
-        .padding(.vertical, 6)
-        .clipShape(.rect(cornerRadius: 26, style: .continuous))
-        .scheda()
-    }
-
-    private func cella(_ d: Date, oggi: Date, recupero: Int?) -> some View {
-        let c = Calendar.current
-        let scelto = c.isDate(d, inSameDayAs: m.giorno), eOggi = d == oggi, futuro = d > oggi
-        let seduta = futuro ? LifeDati.s.seduta(d) : nil
-        let lontano = (c.dateComponents([.day], from: oggi, to: d).day ?? 0) > 7
-        return Button {
-            tocco()
-            withAnimation(.snappy) { m.giorno = d }
-        } label: {
-            VStack(spacing: 5) {
-                Text(eOggi ? "Oggi" : d.formatted(.dateTime.weekday(.narrow).locale(Formati.it)))
-                    .font(.caption2.weight(eOggi ? .bold : .medium)).foregroundStyle(eOggi ? Color.corallo : .secondary).lineLimit(1).fixedSize()
-                Anello(valore: recupero.map { Double($0) / 100 }, colore: recupero == nil ? .secondary : Livello(recupero).colore, misura: 34, spessore: 3.5) {
-                    Text(d.formatted(.dateTime.day())).font(.footnote.weight(scelto ? .bold : .medium)).monospacedDigit()
-                }
-                .opacity(futuro ? 0.6 : 1)
-                Circle().fill(seduta == nil ? Color.clear : .arancio).frame(width: 4, height: 4)
-            }
-            .padding(.top, 8).padding(.bottom, 5)
-            .frame(maxWidth: .infinity)
-            .background { if scelto { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.12)).padding(.horizontal, 2) } }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(lontano)
-        .accessibilityLabel(futuro ? "\(Formati.giorno(d)), \(seduta?.titolo ?? "niente in programma")" : "\(Formati.giorno(d)), recupero \(Formati.intero(recupero))")
-        .accessibilityAddTraits(scelto ? .isSelected : [])
-    }
-}
-
-/// Un giorno che deve ancora venire: gli impegni e che cosa dice Claude della seduta.
+/// Un giorno che deve ancora venire: gli impegni.
 private struct GiornoFuturo: View {
     let giorno: Date
 
     var body: some View {
         let voci = LifeDati.s.del(giorno)
         Sezione(titolo: "In programma", nota: Rete.s.connesso ? nil : "Life non è collegata") {
-            Vetro(spazio: 16) {
+            Elenco(rientro: 68) {
                 if voci.isEmpty { Text("Niente in programma.").font(.subheadline).foregroundStyle(.secondary) }
                 ForEach(voci) { v in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Text(v.tuttoIlGiorno ? "Giorno" : Formati.ora(v.inizio)).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(v.titolo).font(.subheadline.weight(.medium))
-                                if let d = v.dettaglio, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-                            }
-                            Spacer(minLength: 0)
-                            if v.tipo == .allenamento, Moduli.s.pronti {
-                                Button("Apri", systemImage: "chevron.right") { tocco(); Regia.s.dettaglio(id(v)) }.labelStyle(.iconOnly).font(.caption.weight(.semibold)).buttonStyle(.glass)
-                            }
-                        }
-                        if v.tipo == .allenamento { ConsiglioSeduta(id: id(v)) }
-                    }
+                    if v.tipo == .allenamento, Moduli.s.pronti {
+                        Button { tocco(); Regia.s.dettaglio(v.id.hasPrefix("seduta|") ? String(v.id.dropFirst(7)) : v.id) } label: { riga(v, freccia: true) }
+                    } else { riga(v, freccia: false) }
                 }
             }
         }
     }
 
-    private func id(_ v: Impegno) -> String { v.id.hasPrefix("seduta|") ? String(v.id.dropFirst(7)) : v.id }
+    private func riga(_ v: Impegno, freccia: Bool) -> some View {
+        HStack(spacing: 12) {
+            Text(v.tuttoIlGiorno ? "Giorno" : Formati.ora(v.inizio)).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(v.titolo).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
+                if let d = v.dettaglio, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            if freccia { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
+        }
+        .contentShape(Rectangle())
+    }
 }
 
 private struct Attesa: View {
@@ -171,7 +84,7 @@ private struct Attesa: View {
             case .legge:
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Leggo i dati di Salute. La prima volta può servire qualche secondo.").font(.subheadline)
+                    Text("Leggo i dati di Salute.").font(.subheadline)
                 }
             case .vuoto:
                 Intestazione(oggetto: .cuore, titolo: "Salute non mi dà dati")
@@ -192,7 +105,6 @@ private struct InvitoAvvisi: View {
     var body: some View {
         Vetro(spazio: 10) {
             Label("Vuoi gli avvisi?", systemImage: "bell.badge").font(.subheadline.weight(.semibold))
-            Text("Il recupero al mattino, l'ora di andare a letto, i consigli di Claude e quando l'orologio si ferma.").font(.footnote).foregroundStyle(.secondary)
             HStack {
                 Button("Attiva") { scegli(true) }.buttonStyle(.glassProminent)
                 Button("No, grazie") { scegli(false) }.buttonStyle(.glass)
@@ -220,12 +132,11 @@ private struct Corpo: View {
         Anelli(g: g)
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         ForEach(ordine.visibili) { pezzo($0) }
-        VStack(spacing: 12) {
-            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
-            NavigationLink { TutteLeMisure() } label: { porta("Tutte le categorie", "square.grid.2x2") }
-            Button { tocco(); modifica = true } label: { porta("Modifica Oggi", "slider.horizontal.3") }
+        Elenco(rientro: 62) {
+            Button { tocco(); Giro.s.diario = true } label: { RigaVoce(simbolo: "book.fill", tinta: .verde, titolo: "Diario") }
+            NavigationLink { TutteLeMisure() } label: { RigaVoce(simbolo: "square.grid.2x2.fill", tinta: .azzurro, titolo: "Tutte le categorie") }
+            Button { tocco(); modifica = true } label: { RigaVoce(simbolo: "slider.horizontal.3", tinta: .secondary, titolo: "Modifica Oggi") }
         }
-        .buttonStyle(.plain)
         .sheet(isPresented: $modifica) { ModificaOggi() }
     }
 
@@ -271,7 +182,7 @@ final class OrdineOggi {
             case .stasera: "Per dormire bene stanotte"
             case .monitor: "Monitor della salute"
             case .carico: "Carico"
-            case .sequenza: "Sequenza della giornata"
+            case .sequenza: "Giornata"
             case .movimento: "Movimento"
             }
         }
@@ -317,17 +228,6 @@ private struct ModificaOggi: View {
     }
 }
 
-private func porta(_ nome: String, _ simbolo: String) -> some View {
-    HStack {
-        Label(nome, systemImage: simbolo).font(.subheadline.weight(.semibold))
-        Spacer()
-        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-    }
-    .padding(16)
-    .contentShape(Rectangle())
-    .scheda(viva: true)
-}
-
 /// Il monitor della salute: ogni misura della notte contro la sua norma.
 private struct Monitor: View {
     let g: Giornata
@@ -339,7 +239,7 @@ private struct Monitor: View {
         let fine = s.indice(g.giorno) ?? s.dormite.count
         let fascia = Parametro.fascia(Array(s.dormite.prefix(fine).suffix(30)), margine: 0.5)
         let sonno = Parametro(metrica: .esercizio, valore: g.notte?.dormite, basso: fascia?.0, alto: fascia?.1)
-        Sezione(titolo: "Monitor della salute", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) nella norma") {
+        Sezione(titolo: "Monitor della salute", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) in norma") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 NavigationLink(value: Punteggio.sonno) {
                     SchedaMonitor(nome: "Sonno", oggetto: .sonno, valore: g.notte.map { Formati.durata($0.dormite) }, norma: Norma(sonno.valore, fascia), su: true, frazione: sonno.frazione)
@@ -371,16 +271,8 @@ private struct Anelli: View {
                 anello(.sonno)
             }
             Divider().opacity(0.5)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
-                    Circle().fill(g.livello.colore).frame(width: 9, height: 9)
-                    Text(g.livello.titolo).font(.headline)
-                }
-                TestoClaude(pagina: .oggi, giornata: g, riserva: "\(g.motivo) \(g.consiglioSforzo)")
-                if g.inTaratura {
-                    Text("Punteggi in taratura: \(g.notti) notti su \(Giornata.nottiPerTarare).").font(.caption).foregroundStyle(.secondary)
-                }
-            }
+            LineaClaude(giornata: g)
+            if g.inTaratura { Text("In taratura: \(g.notti) notti su \(Giornata.nottiPerTarare)").font(.caption).foregroundStyle(.secondary) }
         }
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { d in
@@ -495,9 +387,9 @@ private struct Linea: View {
         let lista = voci
         // Come in Bevel: gli ultimi due fatti e quello che viene.
         let fatte = lista.filter(\.fatto), prossime = lista.filter { !$0.fatto }
-        let mostrate = tutto ? lista : Array(fatte.suffix(2)) + Array(prossime.prefix(3))
-        Sezione(titolo: "Sequenza della giornata", nota: lista.count == 1 ? "1 evento" : lista.isEmpty ? nil : "\(lista.count) eventi") {
-            Vetro(spazio: 14) {
+        let mostrate = tutto ? lista : Array(fatte.suffix(2)) + Array(prossime.prefix(2))
+        Sezione(titolo: "Giornata", nota: lista.count == 1 ? "1 evento" : lista.isEmpty ? nil : "\(lista.count) eventi") {
+            Elenco(rientro: 110) {
                 if lista.isEmpty { Text(Rete.s.connesso ? "Niente in programma." : "Ancora niente per oggi.").font(.subheadline).foregroundStyle(.secondary) }
                 ForEach(mostrate) { v in
                     if let a = v.allenamento {
@@ -514,11 +406,11 @@ private struct Linea: View {
                     } else { riga(v) }
                 }
                 if lista.count > mostrate.count || tutto && lista.count > 5 {
-                    Button(tutto ? "Mostra meno" : "Mostra tutto (\(lista.count))") { withAnimation { tutto.toggle() } }.font(.footnote.weight(.medium))
+                    Button(tutto ? "Mostra meno" : "Mostra tutto (\(lista.count))") { withAnimation { tutto.toggle() } }.font(.footnote.weight(.semibold)).foregroundStyle(Color.corallo)
                 }
                 if !Rete.s.connesso {
                     NavigationLink { Accesso() } label: {
-                        Label("Collega Life per vedere impegni e allenamenti in programma", systemImage: "link").font(.footnote)
+                        Label("Collega Life per gli impegni", systemImage: "link").font(.footnote)
                     }
                 }
             }

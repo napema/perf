@@ -333,7 +333,7 @@ private struct FacciaClaude: View {
             Text(testo).font(.caption).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Testata(nome: foto?.consiglioDiClaude == true ? "Claude" : "Oggi", simbolo: "sparkles")
+                Testata(nome: foto?.consiglioDiClaude == true ? "Claude" : "Oggi", simbolo: "text.bubble.fill")
                 Text(testo).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineSpacing(2).lineLimit(5).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }

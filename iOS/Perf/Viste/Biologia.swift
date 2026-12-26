@@ -14,17 +14,13 @@ struct VistaBiologia: View {
                 RitmoEta(esito: e)
                 Sezione(titolo: "Che cosa la muove", nota: "anni, media di 6 mesi") {
                     Vetro(spazio: 16) { ForEach(e.pezzi) { RigaPezzo(p: $0) } }
-                    let mancano = EtaBiologica.Voce.allCases.filter { v in !e.pezzi.contains { $0.voce == v } }
-                    if !mancano.isEmpty {
-                        Text("Non misurate: \(mancano.map { $0 == .vo2 ? $0.nome : $0.nome.lowercased() }.joined(separator: ", ")).").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
-                    }
                 }
             }
             biomarcatori
             Sezione(titolo: "Esami del sangue", nota: esami.valori.isEmpty ? nil : Formati.breve(esami.data)) {
                 Vetro {
                     if esami.valori.isEmpty {
-                        Text("Con almeno sei di questi nove valori calcolo anche l'età che dice il sangue, a parte: \(Esame.allCases.map { $0.nome.lowercased() }.joined(separator: ", ")).").font(.subheadline)
+                        Text("Con sei valori su nove calcolo l'età dal sangue.").font(.subheadline).foregroundStyle(.secondary)
                     }
                     if let x = EtaBiologica.daiEsami(ArchivioEsami.valori, s) {
                         Dato(nome: "Età dal sangue", valore: Formati.numero(x, decimali: 1), unita: "anni", colore: x <= (s.eta ?? x) ? .verde : .arancio)
@@ -39,7 +35,6 @@ struct VistaBiologia: View {
                     Button(esami.valori.isEmpty ? "Scrivi i valori" : "Modifica", systemImage: "square.and.pencil") { scrivi = true }.buttonStyle(.glass)
                 }
             }
-            Domanda(testo: "Quale abitudine mi conviene cambiare per abbassare l'età biologica?")
         }
         .refreshable { await Motore.s.aggiorna(subito: true) }
         .navigationTitle("Biologia")
@@ -76,17 +71,12 @@ struct VistaBiologia: View {
         }
     }
 
-    /// Prima quelli che hanno dati; gli altri in una riga sola.
+    /// Solo quelli che hanno dati.
     @ViewBuilder private var biomarcatori: some View {
         let tutti: [Metrica] = [.peso, .hrv, .riposo, .vo2, .grasso, .respiro, .ossigeno, .polso, .temperatura, .sistolica, .diastolica]
         let pieni = tutti.filter { s.ultimo($0) != nil }
-        let vuoti = tutti.filter { s.ultimo($0) == nil }
         Sezione(titolo: "Biomarcatori") {
-            ForEach(pieni) { m in NavigationLink(value: m) { RigaBiomarcatore(m: m) }.buttonStyle(.plain) }
-            if !vuoti.isEmpty {
-                Text("In Salute non trovo: \(vuoti.map { $0 == .hrv || $0 == .vo2 ? $0.nome : $0.nome.lowercased() }.joined(separator: ", ")).")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
-            }
+            Elenco(rientro: 60) { ForEach(pieni) { m in NavigationLink(value: m) { RigaBiomarcatore(m: m) } } }
             NavigationLink { TutteLeMisure() } label: { Text("Mostra tutte le misure").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).frame(height: 30) }
                 .buttonStyle(.glass)
         }
@@ -256,27 +246,25 @@ private struct RigaBiomarcatore: View {
         let s = Motore.s.storico
         let punti = s.punti(s.serie(m), ultimi: 90)
         let (parola, simbolo, colore) = tendenza(punti)
-        Vetro {
-            HStack(spacing: 12) {
-                Icona3D(oggetto: m.oggetto, misura: 32)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(m.nome).font(.subheadline.weight(.semibold))
-                    HStack(spacing: 5) {
-                        Image(systemName: simbolo).foregroundStyle(colore)
-                        Text(parola).foregroundStyle(colore)
-                    }
-                    .font(.caption.weight(.medium))
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(m.testo(s.ultimo(m)?.valore)).font(.title3.weight(.bold)).fontDesign(.rounded).monospacedDigit()
-                        Text(m.unita).font(.caption2).foregroundStyle(.secondary)
-                    }
+        HStack(spacing: 12) {
+            Icona3D(oggetto: m.oggetto, misura: 32)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m.nome).font(.subheadline.weight(.semibold))
+                HStack(spacing: 5) {
+                    Image(systemName: simbolo).foregroundStyle(colore)
+                    Text(parola).foregroundStyle(colore)
                 }
-                Spacer(minLength: 6)
-                if punti.count > 2 {
-                    LineaFascia(punti: punti, colore: colore == .secondary ? .azzurro : colore, fascia: Storico.fascia(s.serie(m), margine: m.margine)).frame(width: 118)
+                .font(.caption.weight(.medium))
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(m.testo(s.ultimo(m)?.valore)).font(.title3.weight(.bold)).fontDesign(.rounded).monospacedDigit()
+                    Text(m.unita).font(.caption2).foregroundStyle(.secondary)
                 }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            Spacer(minLength: 6)
+            if punti.count > 2 {
+                LineaFascia(punti: punti, colore: colore == .secondary ? .azzurro : colore, fascia: Storico.fascia(s.serie(m), margine: m.margine)).frame(width: 104)
+            }
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
