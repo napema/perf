@@ -14,7 +14,7 @@ class Prove: XCTestCase {
 
     func apri(_ scenario: String, resta: Bool = false) {
         app.launchArguments = ["-prova", scenario, "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : [])
-        app.launchEnvironment["TZ"] = "Europe/Rome"
+        app.launchEnvironment["TZ"] = ProcessInfo.processInfo.environment["ORA"] ?? "Europe/Rome"
         app.launch()
         guard !resta else { return }
         let collega = app.buttons["Collega Salute"]

@@ -15,7 +15,10 @@ for f in iOS/Perf/Core/Config.swift iOS/Life/Life/Core/Config.swift; do
   perl -pi -e 's{(supabaseUrl\s*=\s*)"[^"]*"}{$1"http://127.0.0.1:'$PORTA'"}; s{(supabaseKey\s*=\s*)"[^"]*"}{$1"prova"}' "$f"
   grep -q "127.0.0.1:$PORTA" "$f"
 done
-python3 strumenti/life-finta.py $PORTA > life-finta.log 2>&1 &
+# Le prove delle pagine vivono sempre verso le tre del pomeriggio, a qualunque ora girino: di notte la giornata è vuota.
+N=$((15 - 10#$(date -u +%H))); [ $N -le 14 ] || N=14
+if [ $N -ge 0 ]; then ORA="Etc/GMT-$N"; else ORA="Etc/GMT+$((-N))"; fi
+TZ=$ORA python3 strumenti/life-finta.py $PORTA > life-finta.log 2>&1 &
 FINTA=$!
 trap 'kill $FINTA 2>/dev/null || true' EXIT
 
@@ -44,7 +47,7 @@ wait $ACCENDE || true
 
 mkdir -p foto-prova
 passo "Prove della logica"
-export TEST_RUNNER_FOTO="$PWD/foto-prova" TEST_RUNNER_TZ=Europe/Rome
+export TEST_RUNNER_ORA=$ORA TEST_RUNNER_FOTO="$PWD/foto-prova" TEST_RUNNER_TZ=Europe/Rome
 esito=0
 xcodebuild "${COMUNI[@]}" -only-testing:PerfTests -parallel-testing-enabled NO test-without-building > prova-logica.log 2>&1 || esito=1
 grep -E "✘|✔ Test |error:|Test run|crash" prova-logica.log | grep -v "✔ Test " | sort -u | head -60 || true
