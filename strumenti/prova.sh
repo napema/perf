@@ -2,6 +2,8 @@
 # Prova Perf su un iPhone simulato, con giorni inventati e una Life finta. Non tocca i dati veri e non crea nessuna app.
 set -eo pipefail
 cd "$(dirname "$0")/.."
+passo() { echo "[$(date +%H:%M:%S)] $1"; }
+export HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_AUTO_UPDATE=1
 command -v xcodegen >/dev/null 2>&1 || brew install -q xcodegen
 xcodebuild -version
 LIFE=$(sed -n 's/.*LIFE_COMMIT: \([0-9a-f]*\).*/\1/p' codemagic.yaml)
@@ -26,18 +28,25 @@ import json, sys
 d = json.load(sys.stdin)["devices"]
 v = sorted((tuple(int(x) for x in r.split("iOS-")[1].split("-")), x["name"], x["udid"]) for r in d if "iOS-" in r for x in d[r] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"])
 print(v[-1][2])')
-xcrun simctl boot "$UDID" || true
-xcrun simctl bootstatus "$UDID" -b | tail -1
+# Si accende mentre si compila.
+passo "iPhone simulato $UDID"
+xcrun simctl bootstatus "$UDID" -b > prova-accensione.log 2>&1 &
+ACCENDE=$!
+passo "Compilo"
 COMUNI=(-project iOS/Perf.xcodeproj -scheme Perf -configuration Debug -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-prova
   CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-)
 xcodebuild "${COMUNI[@]}" -IDEBuildingContinueBuildingAfterErrors=YES build-for-testing > prova-compila.log 2>&1 || { grep -E "error:" prova-compila.log | sort -u | head -60; exit 1; }
+passo "Compilata, aspetto l'iPhone"
+wait $ACCENDE || true
 
 mkdir -p foto-prova
+passo "Prove della logica"
 export TEST_RUNNER_FOTO="$PWD/foto-prova" TEST_RUNNER_TZ=Europe/Rome
 esito=0
 xcodebuild "${COMUNI[@]}" -only-testing:PerfTests -parallel-testing-enabled NO test-without-building > prova-logica.log 2>&1 || esito=1
 grep -E "✘|✔ Test |error:|Test run|crash" prova-logica.log | grep -v "✔ Test " | sort -u | head -60 || true
 echo "Riuscite: $(grep -c '✔ Test ' prova-logica.log || true)"
+passo "Prove delle pagine"
 xcodebuild "${COMUNI[@]}" -only-testing:PerfUITests -parallel-testing-enabled NO -resultBundlePath prova.xcresult test-without-building > prova-pagine.log 2>&1 || esito=1
 grep -E "error:|Test Case.*(passed|failed)|Executed|crash" prova-pagine.log | sed 's/^.*PerfUITests\///' | head -120 || true
 curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo

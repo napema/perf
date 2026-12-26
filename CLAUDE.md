@@ -72,6 +72,12 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   non scrive la strada in Salute: per le sue attività serve il file.
 - **Un dato nuovo si vede subito**: Salute sveglia Perf anche da chiusa (`Motore.arrivato`), si ricalcola e si manda a Life; accanto alla data Oggi dice a che ora
   sono i dati. Claude riscrive solo con i `fatti` (notte, allenamento, peso, pasti, un salto dello sforzo) e non scrive mai i numeri di oggi che si muovono da soli (`VIVI`).
+- **La lettura di Salute è a pezzi** (`Core/Base.swift`): si rileggono gli ultimi 14 giorni sopra quello che si sapeva, tutto una volta al giorno. Un pezzo nil vuol dire
+  che Salute non ha risposto (telefono bloccato) e il valore di prima resta; vuoto vuol dire che il dato non c'è più. Mai confondere i due.
+- **Da chiusa** prima partono i numeri e il widget, poi il resto. `Core/Registro.swift` tiene le ultime sveglie e si vede in Fonti dei dati. `Core/Azione.swift` dà a
+  Comandi rapidi l'azione Aggiorna Perf. Decide iOS quando svegliare l'app: mai promettere che sia immediato.
+- **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato.
+  L'app Google Health scrive in Salute sonno, battito, passi e allenamenti (si accende lì, di norma è spenta), non la HRV.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.
@@ -134,6 +140,9 @@ Sul PC (Windows) non c'è Swift: si compila su GitHub.
 
 - **Si compila su Codemagic** (`codemagic.yaml`): `Compila Perf` dà l'IPA dell'app nuova. `Foto e test`
   riguarda ancora la vecchia. Si avviano a mano dal sito. Gli artifact lì sono privati.
+- **Prima di una build si lanciano le prove**: Codemagic, `Prove di Perf` (`strumenti/prova.sh`). `iOS/PerfTests` è la logica, `iOS/PerfUITests` apre ogni pagina con
+  giorni inventati (`Core/Prova.swift`, solo in Debug) e una Life finta (`strumenti/life-finta.py`): mai il database vero. Le foto hanno le icone di Gaal, restano negli artifact privati.
+  Le formule dei punteggi si provano anche su GitHub (`prova.yml`, Linux). I Mac di GitHub non vengono mai assegnati.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
   `PUBBLICA_IPA` vale `si`: con le icone di Gaal resta spenta.

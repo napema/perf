@@ -12,10 +12,14 @@ struct ProveGiornata {
     @Test("Con la notte ci sono recupero, sonno ed energia", arguments: [8.0, 12, 18.5, 23.9])
     func piena(ora: Double) async throws {
         let adesso = Finti.giorno("2026-12-10", ora), g = try await calcola(Finti.base(adesso: adesso), adesso)
-        for v in [g.recupero, g.sonno, g.energia, g.sforzo] { #expect((0...100).contains(try #require(v))) }
+        for x in [g.recupero, g.sonno, g.energia, g.sforzo] {
+            let v = try #require(x)
+            #expect((0...100).contains(v))
+        }
         let n = try #require(g.notte)
         #expect(abs(n.aLetto - 7.91) < 0.2 && n.dormite <= n.aLetto && n.dormite > 6)
-        #expect((60...100).contains(try #require(n.efficienza)))
+        let efficienza = try #require(n.efficienza)
+        #expect((60...100).contains(efficienza))
         #expect(!g.motivo.isEmpty && !g.consiglioSforzo.isEmpty && !g.titolo.isEmpty)
         #expect(Finti.c.isDate(n.fine, inSameDayAs: adesso))
     }
@@ -45,8 +49,9 @@ struct ProveGiornata {
         let solo = try await calcola(b, adesso)
         for d in b.giorni.suffix(3) { b.sonno += Finti.notte(d, fonte: "com.fitbit.FitbitMobile", da: -0.6, a: 7.1) }
         let due = try await calcola(b, adesso)
-        #expect(abs(try #require(due.notte).dormite - (try #require(solo.notte)).dormite) < 0.4)
-        #expect(try #require(due.notte).dormite <= (try #require(due.notte)).aLetto)
+        let n = try #require(due.notte), uno = try #require(solo.notte)
+        #expect(abs(n.dormite - uno.dormite) < 0.4)
+        #expect(n.dormite <= n.aLetto)
     }
 
     @Test("Chi ha appena cominciato non fa cadere niente", arguments: [0, 1, 2, 5])
@@ -67,7 +72,8 @@ struct ProveGiornata {
     func oraLegale(giorno: String) async throws {
         let adesso = Finti.giorno(giorno, 13), b = Finti.base(adesso: adesso), g = try await calcola(b, adesso)
         #expect(b.giorni.allSatisfy { Finti.c.component(.hour, from: $0) == 0 })
-        #expect(g.recupero != nil && (5...10).contains(try #require(g.notte).dormite))
+        let n = try #require(g.notte)
+        #expect(g.recupero != nil && (5...10).contains(n.dormite))
     }
 
     @Test("Superato l'obiettivo non si legge più che si può spingere")
@@ -97,7 +103,8 @@ struct ProveGiornata {
         var b = Finti.base(adesso: Finti.giorno("2026-12-10", 12))
         b.stimaVO2()
         #expect(b.vo2Stimato)
-        #expect((30...75).contains(try #require(b.serie(.vo2).compactMap { $0 }.last)))
+        let v = try #require(b.serie(.vo2).compactMap { $0 }.last)
+        #expect((30...75).contains(v))
     }
 
     @Test("Il riepilogo per Claude è completo e senza numeri rotti")
