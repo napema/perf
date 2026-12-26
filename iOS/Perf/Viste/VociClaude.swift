@@ -53,7 +53,7 @@ private struct FoglioClaude: View {
                     }
                 }
                 if let l = parole.lettura { Approfondimento(lettura: l) }
-                Button("Parlane con Claude", systemImage: "text.bubble") {
+                Button("Parlane con Claude", systemImage: "sparkles") {
                     tocco()
                     chiudi()
                     Task {
@@ -121,7 +121,7 @@ private struct Firma: View {
     var quando: Date?
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "text.bubble.fill").foregroundStyle(Color.corallo)
+            Image(systemName: "sparkles").foregroundStyle(Color.corallo)
             Text(quando.map { "Claude, \(Formati.ora($0))" } ?? "Claude")
         }
         .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
@@ -143,7 +143,7 @@ struct StatoAnalisi: View {
         } else if !Coach.s.collegato {
             Text(Coach.s.maiVisto ? "Claude non è ancora collegato." : "Il server di Claude è spento.").font(.caption).foregroundStyle(.secondary)
         } else {
-            Button(l.errore == nil ? "Fai analizzare a Claude" : "Riprova l'analisi", systemImage: "text.bubble") {
+            Button(l.errore == nil ? "Fai analizzare a Claude" : "Riprova l'analisi", systemImage: "sparkles") {
                 tocco()
                 Task { await l.rianalizza() }
             }

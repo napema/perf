@@ -3,12 +3,12 @@ import SwiftUI
 // I pezzi che danno ordine alle pagine, uguali a quelli di Life: un elenco in una scheda sola,
 // righe con icona, testi che stanno chiusi finché non si toccano.
 
-/// Il segno di Claude: un fumetto, perché ci si parla.
+/// Il segno di Claude: le scintille, scelte dall'utente. Valgono solo per quello che scrive Claude.
 struct SegnoClaude: View {
     var misura: CGFloat = 28
 
     var body: some View {
-        Image(systemName: "text.bubble.fill")
+        Image(systemName: "sparkles")
             .font(.system(size: misura * 0.46, weight: .semibold)).foregroundStyle(.white)
             .frame(width: misura, height: misura)
             .background(LinearGradient(colors: [Color(esadecimale: 0xFF8A6B), .corallo], startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
