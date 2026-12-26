@@ -42,7 +42,10 @@ enum Finti {
         b.metriche[.energia] = onda(520, 160)
         // Passi e calorie di oggi crescono con le ore: a mezzanotte e venti non ce ne sono quasi.
         let fatto = min(1, adesso.timeIntervalSince(g[n - 1]) / 86_400)
-        for m in [Metrica.passi, .energia] { b.metriche[m]?[n - 1] = b.serie(m)[n - 1].map { $0 * fatto } }
+        for m in [Metrica.passi, .energia] {
+            let v = b.serie(m)[n - 1].map { $0 * fatto }
+            b.metriche[m]?[n - 1] = v
+        }
         b.metriche[.peso] = g.indices.map { $0 % 5 == 0 ? 71 + Double($0) * 0.01 : nil }
         for (i, d) in g.enumerated() where !(senzaUltimaNotte && i == g.count - 1) { b.sonno += notte(d).filter { $0.end <= adesso } }
         b.allenamenti = g.enumerated().filter { $0.offset % 3 == 1 }.map { corsa($0.element) }.filter { $0.fine <= adesso }
