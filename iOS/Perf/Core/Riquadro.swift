@@ -8,9 +8,9 @@ enum Riquadro {
         guard let g = Motore.s.oggi else { return }
         let parola = Coach.s.parola(g.giorno)
         let lettura = Letture.s.pagina(.oggi, g.giorno)
-        // La più fresca fra il consiglio del momento e l'analisi della giornata.
-        let fresca = (parola?.quando ?? .distantPast) > (Letture.s.quando(g.giorno) ?? .distantPast)
-        let claude = fresca ? parola?.testo : lettura?.breve ?? parola?.testo
+        // La stessa frase che si legge in Oggi: la linea del giorno, e la sera il consiglio per la notte.
+        let fresca = parola?.tipo == "sera" && (parola?.quando ?? .distantPast) > (Letture.s.quando(g.giorno) ?? .distantPast)
+        let claude = fresca ? parola?.testo : lettura?.consiglio ?? parola?.testo
         let seduta = LifeDati.s.seduta(g.giorno)
         let f = FotoWidget(
             giorno: g.giorno, quando: g.calcolata, recupero: g.recupero, sonno: g.sonno, sforzo: g.sforzo, energia: g.energia,

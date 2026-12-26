@@ -46,15 +46,19 @@ struct TestoClaude: View {
 
     var body: some View {
         let l = Letture.s.pagina(pagina, giornata.giorno)
-        // In Oggi vince la più fresca: il consiglio del momento o l'analisi della giornata.
-        let parola = pagina == .oggi ? Coach.s.parola(giornata.giorno) : nil
+        // In Oggi c'è una linea sola per tutto il giorno. La sera la sostituisce il consiglio per la notte.
+        let parola = pagina == .oggi ? Coach.s.parola(giornata.giorno).flatMap { $0.tipo == "sera" || l == nil ? $0 : nil } : nil
         let quando = Letture.s.quando(giornata.giorno)
         let fresca = parola.map { $0.quando > (quando ?? .distantPast) } ?? false
-        let claude = fresca ? parola?.testo : l?.breve
+        let claude = fresca ? parola?.testo : l?.consiglio
         let apple = claude == nil ? Intelligenza.s.consiglio(pagina, giornata) : nil
         VStack(alignment: .leading, spacing: 10) {
             if let t = claude ?? apple ?? riserva {
                 Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).contentTransition(.opacity)
+            }
+            if !fresca, let nuovo = l?.cambiato {
+                Label { Text(nuovo).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.ambra) }
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if aperta, let l { Approfondimento(lettura: l) }
             HStack(spacing: 8) {

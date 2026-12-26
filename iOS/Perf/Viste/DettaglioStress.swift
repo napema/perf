@@ -20,11 +20,6 @@ struct DettaglioStress: View {
             ripartizione
         }
         Sezione(titolo: "Calmati adesso") { Vetro { Respiro() } }
-        Sezione(titolo: "Di solito", nota: "ultimi 30 giorni") {
-            SchedaMisura(nome: "Punteggio di stress", oggetto: .mente, serie: s.serie(.stress), su: false, margine: 5, freccia: false)
-            SchedaMisura(nome: "Stress da fermo", oggetto: .cuore, serie: Motore.s.serie(\.stressVeglia), su: false, margine: 5, freccia: false)
-            SchedaMisura(nome: "Stress nel sonno", oggetto: .sonno, serie: Motore.s.serie(\.stressSonno), su: false, margine: 5, freccia: false)
-        }
     }
 
     private var frase: String {

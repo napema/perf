@@ -6,23 +6,26 @@ enum PaginaFitness: Hashable { case palestra, corsa, mobilita, piano }
 /// Una pagina sola: in cima cosa fare oggi, sotto le quattro porte, poi come sta andando.
 struct VistaFitness: View {
     @State private var ricalibra = false
+    @State private var giorno = Calendar.current.startOfDay(for: Date())
     private var m: Motore { .s }
 
     var body: some View {
         let s = m.storico
         Pagina(colori: [.arancio]) {
+            StrisciaGiorni(giorno: $giorno)
+            let eOggi = Calendar.current.isDateInToday(giorno)
+            if !eOggi { GiornoFitness(giorno: giorno) }
             if Rete.s.connesso, Moduli.s.pronti {
-                SchedaRicalibra(aperto: $ricalibra)
-                DaFareOggi()
-                SchedaClaude(pagina: .fitness)
+                if eOggi { oggi(s) }
                 Porte()
+                RoutineVicine()
             } else {
                 DaCollegare()
+                if eOggi { fatteOggi(s) }
             }
-            SettimanaAllenamenti()
-            Sezione(titolo: "Carico") { SchedaCarico() }
-            SchedaMuscoli()
-            Cardio()
+            QuadrantiCarico()
+            RiquadriCardio()
+            if Moduli.s.pronti { RiquadriForza() }
             Sezione(titolo: "Storico", nota: "\(s.allenamenti.count) in 7 mesi") {
                 Vetro(spazio: 14) {
                     if s.allenamenti.isEmpty { Text("Nessun allenamento in Salute. Le corse arrivano da Garmin Connect, la palestra da qui o da Life.").font(.subheadline).foregroundStyle(.secondary) }
@@ -35,10 +38,15 @@ struct VistaFitness: View {
             Domanda(testo: "Che allenamento mi conviene fare domani?")
         }
         .refreshable { await m.aggiorna(subito: true) }
+        // Passata la mezzanotte si torna su oggi.
+        .onChange(of: m.oggi?.giorno) { _, d in if let d, giorno < d, Calendar.current.isDateInYesterday(giorno) { giorno = d } }
         .sheet(isPresented: $ricalibra) { VistaRicalibra() }
         .navigationTitle("Fitness")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
+            if !Calendar.current.isDateInToday(giorno) {
+                ToolbarItem(placement: .topBarTrailing) { Button("Oggi") { tocco(); withAnimation(.snappy) { giorno = Calendar.current.startOfDay(for: Date()) } } }
+            }
             if Moduli.s.pronti {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Nuovo", systemImage: "plus") {
@@ -60,6 +68,24 @@ struct VistaFitness: View {
             case .corsa: PaginaCorsa()
             case .mobilita: PaginaMobilita()
             case .piano: PaginaPiano()
+            }
+        }
+    }
+}
+
+private extension VistaFitness {
+    @ViewBuilder func oggi(_ s: Storico) -> some View {
+        SchedaRicalibra(aperto: $ricalibra)
+        DaFareOggi()
+        SchedaClaude(pagina: .fitness)
+        fatteOggi(s)
+    }
+
+    @ViewBuilder func fatteOggi(_ s: Storico) -> some View {
+        let v = Array(s.allenamenti.filter { Calendar.current.isDateInToday($0.inizio) }.reversed())
+        if !v.isEmpty {
+            Sezione(titolo: "Fatto oggi", nota: Formati.durata(v.reduce(0) { $0 + $1.minuti } / 60)) {
+                ForEach(v) { a in NavigationLink(value: a) { Vetro { RigaAttivita(a: a) } }.buttonStyle(.plain) }
             }
         }
     }
@@ -352,49 +378,6 @@ private struct Porte: View {
     private var piano: String {
         guard let s = Moduli.s.settimana, s.previste > 0 else { return "Settimana libera" }
         return "\(s.fatte) di \(s.previste) sedute"
-    }
-}
-
-// MARK: La settimana
-
-private struct SettimanaAllenamenti: View {
-    var body: some View {
-        let c = Calendar.current
-        let inizio = c.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
-        let giorni = (0..<7).compactMap { c.date(byAdding: .day, value: $0, to: inizio) }
-        let fatti = Motore.s.storico.allenamenti.filter { $0.inizio >= inizio }
-        Sezione(titolo: "Questa settimana") {
-            Vetro {
-                HStack {
-                    ForEach(giorni, id: \.self) { d in
-                        let del = fatti.filter { c.isDate($0.inizio, inSameDayAs: d) }
-                        let piano = LifeDati.s.seduta(d)
-                        VStack(spacing: 6) {
-                            Text(d.formatted(.dateTime.weekday(.narrow).locale(Formati.it))).font(.caption2).foregroundStyle(.secondary)
-                            ZStack {
-                                Circle().fill(del.isEmpty ? Color.primary.opacity(0.06) : Color.arancio.opacity(0.25))
-                                if let primo = del.first {
-                                    Image(systemName: primo.simbolo).font(.footnote.weight(.semibold)).foregroundStyle(Color.arancio)
-                                } else if piano != nil {
-                                    Circle().strokeBorder(Color.arancio.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                                }
-                            }
-                            .frame(width: 34, height: 34)
-                            Circle().fill(c.isDateInToday(d) ? Color.corallo : .clear).frame(width: 5, height: 5)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(Formati.giorno(d)): \(del.first?.nome ?? piano.map { "in programma \($0.titolo)" } ?? "riposo")")
-                    }
-                }
-                HStack {
-                    Dato(nome: "Allenamenti", valore: "\(fatti.count)")
-                    Dato(nome: "Tempo", valore: Formati.durata(fatti.reduce(0) { $0 + $1.minuti } / 60))
-                    Dato(nome: "Distanza", valore: Formati.numero(fatti.reduce(0) { $0 + ($1.km ?? 0) }, decimali: 1), unita: "km")
-                    Dato(nome: "Carico", valore: Formati.numero(fatti.reduce(0) { $0 + $1.carico }))
-                }
-            }
-        }
     }
 }
 

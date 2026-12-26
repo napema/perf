@@ -42,8 +42,20 @@ final class Giro {
     var chiedi = false
     var diario = false
     var domanda: String?
+    /// Perché una traccia GPS non è entrata.
+    var erroreTraccia: String?
     /// Le pagine aperte sopra Oggi: ci arrivano i widget.
     var percorso = NavigationPath()
+
+    /// Una traccia condivisa con Perf apre il suo allenamento.
+    func traccia(_ file: URL) {
+        do {
+            let a = try Percorso.importa(file)
+            var p = NavigationPath()
+            p.append(a)
+            (scheda, percorso) = (.oggi, p)
+        } catch { erroreTraccia = error.localizedDescription }
+    }
 
     func apriChat(_ testo: String) {
         domanda = testo
@@ -78,7 +90,9 @@ struct Schede: View {
         .sheet(isPresented: $giro.registra) { VistaRegistra().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $giro.chiedi) { VistaChiedi() }
         .sheet(isPresented: $giro.diario) { NavigationStack { VistaDiario() } }
+        .alert("Traccia non aggiunta", isPresented: Binding(get: { giro.erroreTraccia != nil }, set: { if !$0 { giro.erroreTraccia = nil } })) {} message: { Text(giro.erroreTraccia ?? "") }
         .onOpenURL { u in
+            if u.isFileURL { return giro.traccia(u) }
             switch u.host() {
             case "chiedi": giro.chiedi = true
             case "registra": giro.registra = true

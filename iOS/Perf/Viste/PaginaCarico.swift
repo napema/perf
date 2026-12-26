@@ -91,11 +91,13 @@ struct SchedaCarico: View {
 
 struct PaginaCarico: View {
     private enum Vista { case cardio, muscoli }
-    @State private var vista = Vista.cardio
+    @State private var vista: Vista
     @State private var periodo = 30
 
+    init(muscoli: Bool = false) { _vista = State(initialValue: muscoli ? .muscoli : .cardio) }
+
     var body: some View {
-        let q = Carico.quadro(Motore.s.storico.carico)
+        let q = vista == .cardio ? Carico.quadro(Motore.s.storico.carico) : CaricoMuscoli.quadro
         Pagina(colori: [q.stato.colore, .arancio]) {
             Picker("Carico", selection: $vista) {
                 Text("Cardiaco").tag(Vista.cardio)
@@ -103,10 +105,25 @@ struct PaginaCarico: View {
             }
             .pickerStyle(.segmented)
             SchedaClaude(pagina: .carico)
-            if vista == .cardio { cardio(q) } else { SchedaMuscoli() }
+            if vista == .cardio { cardio(q) } else { muscolare(q) }
         }
         .navigationTitle("Carico")
         .toolbarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func muscolare(_ q: Carico.Quadro) -> some View {
+        Vetro {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Formati.numero(q.faticaOggi)).font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(q.stato.rawValue).font(.headline).foregroundStyle(q.stato.colore)
+                    if let r = q.ottimale { Text("Ottimale: \(Formati.numero(r.lowerBound)) a \(Formati.numero(r.upperBound))").font(.subheadline).foregroundStyle(.secondary) }
+                }
+            }
+            Text("Sono le serie alla settimana, con le più recenti che pesano di più. Contano solo quelle fatte in palestra.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            GraficoCarico(quadro: q, giorni: 60, assi: true, altezza: 180)
+        }
+        SchedaMuscoli()
     }
 
     @ViewBuilder private func cardio(_ q: Carico.Quadro) -> some View {

@@ -30,6 +30,11 @@ final class Letture {
         var fare: String
         var punti: [Punto]
         var sezioni: [Parte]?
+        /// Che cosa è successo di nuovo, solo quando il consiglio di oggi è diverso da quello di prima.
+        var cambiato: String?
+
+        /// La conclusione e che cosa fare, in fila.
+        var consiglio: String { fare.isEmpty || breve.contains(fare) ? breve : "\(breve) \(fare)" }
 
         /// Pezzi corti da leggere uno alla volta. Un testo vecchio si divide ogni due frasi.
         var parti: [Parte] {
@@ -192,7 +197,7 @@ final class Letture {
         guard let breve = j.breve.str, !breve.isEmpty else { return nil }
         return Lettura(titolo: j.titolo.t, breve: breve, analisi: j.analisi.t, fare: j.fare.t,
                        punti: j.punti.list.map { Punto(nome: $0.nome.t, valore: $0.valore.t, nota: $0.nota.t, segno: $0.segno.t) },
-                       sezioni: j.sezioni.list.map { Parte(titolo: $0.titolo.t, testo: $0.testo.t) })
+                       sezioni: j.sezioni.list.map { Parte(titolo: $0.titolo.t, testo: $0.testo.t) }, cambiato: j.cambiato.str.flatMap { $0.isEmpty ? nil : $0 })
     }
 
     private func letture(_ v: J) {

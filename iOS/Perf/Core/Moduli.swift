@@ -14,6 +14,8 @@ final class Moduli {
     /// Sedute, palestra, corsa e mobilità di Life, pronte da mostrare.
     private(set) var foto = PonteLife.Foto()
     private(set) var settimana: PonteLife.Settimana?
+    /// Le sedute di ogni giorno, dalla settimana scorsa alla prossima.
+    private(set) var piano: [String: [PonteLife.Seduta]] = [:]
     /// Le sedute perse negli ultimi sette giorni, dalla più recente.
     private(set) var saltate: [PonteLife.Seduta] = []
     /// Sale a ogni novità di Life: chi legge a richiesta si aggiorna.
@@ -34,6 +36,7 @@ final class Moduli {
         muscoli = []
         foto = PonteLife.Foto()
         settimana = nil
+        piano = [:]
         saltate = []
     }
 
@@ -56,7 +59,11 @@ final class Moduli {
         if let f = PonteLife.foto(corsoOggi: Motore.s.corsa(Date()) != nil), f != foto { foto = f }
         let s = PonteLife.settimana(0)
         if s != settimana { settimana = s }
-        let perse = Self.perse([PonteLife.settimana(-1), s])
+        let scorsa = PonteLife.settimana(-1)
+        var giorni: [String: [PonteLife.Seduta]] = [:]
+        for w in [scorsa, s, PonteLife.settimana(1)] { for g in w?.giorni ?? [] { giorni[g.data] = g.sedute } }
+        if giorni != piano { piano = giorni }
+        let perse = Self.perse([scorsa, s])
         if perse != saltate { saltate = perse }
         versione += 1
     }

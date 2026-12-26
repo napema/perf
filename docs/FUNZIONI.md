@@ -11,8 +11,13 @@ già stata provata sull'iPhone con i dati veri.
 | Stress: quadrante, durata, da fermo, nel sonno | Bevel | C'è |
 | Energia della giornata, con ultima carica, ricaricato e speso | Bevel | C'è, solo con la notte |
 | Carico cardio con zona ottimale e giorni per stato | Bevel | C'è, stessa formula di Life |
-| Carico muscolare | Bevel | C'è come muscoli pronti, da Life |
+| Carico muscolare | Bevel | C'è: tachimetro sulle serie di Life, e muscoli pronti |
+| Banca del sonno, durata, fasi, orari: ognuna con la sua pagina | Bevel | C'è, con norma mobile, ripartizione e andamento |
+| Giorni a capsule in Fitness, riquadri di cardio e forza, routine | Bevel | Ci sono |
+| Consumo di energia per sonno e attività | Bevel | C'è, solo con la notte |
+| Oggi da ordinare a piacere | Bevel | C'è |
 | Dettaglio allenamento: zone, recupero del battito, intertempi, grafici | Bevel | C'è, se l'orologio scrive quei dati in Salute |
+| Mappa del percorso colorata per battito, passo, cadenza e quota | Bevel | C'è. Garmin non manda la strada a Salute: serve il GPX dell'attività |
 | Allenamenti, palestra, corsa, mobilità, piano | Life | Ci sono, in Fitness: pagine di Perf, player e dati di Life |
 | Bisogno e debito di sonno, ora di andare a letto | Whoop | C'è |
 | Diario con effetti sul recupero | Whoop, Bevel | C'è |

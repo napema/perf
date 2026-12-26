@@ -85,6 +85,7 @@ enum Salute {
         var tipi = Set<HKObjectType>(Metrica.allCases.map { tipo($0) })
         tipi.insert(HKCategoryType(.sleepAnalysis))
         tipi.insert(HKObjectType.workoutType())
+        tipi.insert(HKSeriesType.workoutRoute())
         tipi.insert(HKQuantityType(.height))
         tipi.insert(HKQuantityType(.distanceCycling))
         tipi.insert(HKQuantityType(.runningPower))

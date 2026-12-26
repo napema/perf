@@ -3,8 +3,9 @@
 Un piccolo servizio che tiene Claude Code sempre pronto sul server di casa. Quando fai una domanda in Perf,
 o arrivano la notte o un allenamento, risponde Claude con il tuo abbonamento.
 
-Quando i dati cambiano scrive anche l'analisi di ogni pagina, il consiglio per ogni seduta dei prossimi giorni e,
-quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
+Quando succede qualcosa di nuovo decide prima **una linea sola per la giornata**, poi scrive l'analisi di ogni pagina e il consiglio
+per ogni seduta tenendosi a quella. A dati uguali, "aggiorna" non cambia una parola. Se cambia idea, dice quale fatto nuovo gliel'ha
+fatta cambiare. Quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
 
 - Non apre porte e non espone Claude come API: parla solo verso fuori, con Life e con Anthropic.
 - In chat può leggere i dati di Life e, se glielo chiedi, spostare o cambiare una seduta. Nient'altro.
@@ -29,8 +30,8 @@ quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia
 
 | Variabile | Che cosa fa | Se manca |
 | --- | --- | --- |
-| `MODELLO` | `haiku`, `sonnet` o `opus` | `sonnet` |
-| `IMPEGNO` | quanto ragiona: `low`, `medium`, `high` | `low` |
+| `MODELLO` | `haiku`, `sonnet` o `opus` | `opus`, e `sonnet` per un'ora se finisce il limite |
+| `IMPEGNO` | quanto ragiona: `low`, `medium`, `high` | `medium` |
 | `IMPEGNO_ANALISI` | quanto ragiona su analisi e Ricalibra | `medium` |
 | `NTFY_URL` | avviso immediato con l'app ntfy, senza dati nel testo | niente |
 
@@ -39,8 +40,8 @@ Per aggiornarlo: nello stack, Pull and redeploy. Conversazioni, impegni e ricord
 ## Quando qualcosa non va
 
 - **"L'accesso a Claude non vale più"**: rifai i passi 4, 5 e 6.
-- **"Hai raggiunto il limite del tuo piano"**: domande e consigli consumano lo stesso abbonamento della chat. Le analisi pesano di più: al massimo dodici
-  volte al giorno, mai di notte. Per consumare meno metti `IMPEGNO_ANALISI` a `low`.
+- **"Hai raggiunto il limite del tuo piano"**: domande e consigli consumano lo stesso abbonamento della chat. Le analisi pesano di più: al massimo dieci
+  volte al giorno, solo con fatti nuovi e mai di notte. Per consumare meno metti `IMPEGNO_ANALISI` a `low`.
 - **Server spento in Perf**: guarda i Logs del contenitore.
 
 ## Provarlo senza Umbrel

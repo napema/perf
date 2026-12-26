@@ -88,6 +88,30 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - perf.aggiorna
         ITSAppUsesNonExemptEncryption: false
+        # Le tracce esportate da Garmin Connect si aprono con Perf.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Traccia GPS
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.topografix.gpx
+              - com.garmin.tcx
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.topografix.gpx
+            UTTypeDescription: Traccia GPX
+            UTTypeConformsTo:
+              - public.xml
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - gpx
+          - UTTypeIdentifier: com.garmin.tcx
+            UTTypeDescription: Traccia TCX
+            UTTypeConformsTo:
+              - public.xml
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - tcx
+        LSSupportsOpeningDocumentsInPlace: false
         CFBundleURLTypes:
           - CFBundleURLName: it.life.app.perf
             CFBundleURLSchemes:

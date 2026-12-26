@@ -5,13 +5,14 @@ import { adesso } from './coach.mjs'; import { piu } from './letture.mjs';
 if (process.argv.includes('-p')) {
   // Fa Claude: risponde secondo quello che gli si chiede.
   const t = readFileSync(0, 'utf8'), di = (o) => console.log(JSON.stringify(o)), p = { titolo: 'T', breve: 'Breve.', sezioni: [{ titolo: 'Perché', testo: 'Corta.' }], fare: 'Fai.', punti: [] };
-  const testo = t.includes('controllo del piano') ? JSON.stringify({ titolo: 'Rimesso in riga', sintesi: 'Sposto una seduta.', oggi: { testo: 'Venti minuti facili.', ora: '18:00', minuti: 20 }, saltate: [{ id: 's1', scelta: 'recupera', testo: 'Conta.' }], modifiche: [{ azione: 'sposta', seduta: 's1', data: domani(), ora: '17:00', dopo: 'domani', perche: 'c’è tempo' }, { azione: 'togli', seduta: 's2', perche: 'troppo' }] })
-    : t.includes('soprattutto il suo allenatore') ? JSON.stringify({ pagine: { fitness: p, piano: p }, sedute: { s2: { breve: 'Falla piano.', salti: 'Lasciala.' } }, allenamenti: {} })
-    : t.includes('ogni pagina della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: p }, misure: { passi: 'Pochi.' }, domande: ['Che faccio?'] })
+  const testo = t.includes('Scrivi la linea di oggi') ? JSON.stringify({ ...p, scelta: 'riposo', breve: t.includes(`Ti ha detto: ${domani()} gita`) ? 'Domani gita.' : 'Riposa.', fare: 'Oggi niente.', sera: 'Domani si corre.', cambiato: '', domande: ['Che faccio?'] })
+    : t.includes('controllo del piano') ? JSON.stringify({ titolo: 'Rimesso in riga', sintesi: 'Sposto una seduta.', oggi: { testo: 'Venti minuti facili.', ora: '18:00', minuti: 20 }, saltate: [{ id: 's1', scelta: 'recupera', testo: 'Conta.' }], modifiche: [{ azione: 'sposta', seduta: 's1', data: domani(), ora: '17:00', dopo: 'domani', perche: 'c’è tempo' }, { azione: 'togli', seduta: 's2', perche: 'troppo' }] })
+    : t.includes('Scrivi le pagine di Fitness') ? JSON.stringify({ pagine: { fitness: p, piano: p }, sedute: { s2: { breve: 'Falla piano.', salti: 'Lasciala.' } }, allenamenti: {} })
+    : t.includes('Scrivi le pagine della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: t.includes('già decisa') ? p : {} }, misure: { passi: 'Pochi.' } })
     : t.includes('che faccio domani') ? (t.includes(`${domani()} gita alle 10`) && t.includes('LUI: gita domani') ? 'Domani hai la gita.' : 'Domani corri.')
     : t.includes('gita domani') ? `Ok, domani gita.\nIMPEGNO: ${domani()} gita alle 10\nBOTTONE: Sposta la corsa\nBOTTONE: Lascia così`
     : t.includes('La domanda') ? `Ciao. ${t.includes('corre la mattina') ? 'So che corri la mattina.' : ''}\nRICORDA: ha un test a gennaio` : 'Consiglio.';
-  if (t.includes('pagina della salute')) await new Promise((r) => setTimeout(r, 1500));
+  if (t.includes('pagine della salute')) await new Promise((r) => setTimeout(r, 1500));
   di({ type: 'stream_event', event: { type: 'message_start' } }); di({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: testo } } });
   di({ type: 'result', is_error: false, result: testo, session_id: 's' });
   process.exit();
@@ -47,6 +48,12 @@ try {
   await finche('analisi', () => meta.perf_letture?.giorni?.[oggi]?.pagine?.oggi && !meta.perf_letture.scrive);
   assert.deepEqual(Object.keys(meta.perf_letture.giorni[oggi].pagine).sort(), ['fitness', 'oggi', 'piano', 'sonno']);
   assert.equal(meta.perf_letture.sedute.s2.salti, 'Lasciala.');
+  assert.equal(meta.perf_letture.giorni[oggi].pagine.oggi.fare, 'Oggi niente.'); assert.equal(meta.perf_letture.giorni[oggi].pagine.sonno.fare, '');
+  // Un altro "aggiorna" a dati uguali: risponde, ma non cambia una parola.
+  const uguali = JSON.stringify([meta.perf_letture.giorni, meta.perf_letture.sedute]), q0 = meta.perf_letture.quando;
+  meta.perf_domande = { domande: [], analizza: Date.now() };
+  await finche('risposta senza novità', () => meta.perf_letture.quando > q0 && !meta.perf_letture.scrive);
+  assert.equal(JSON.stringify([meta.perf_letture.giorni, meta.perf_letture.sedute]), uguali);
   meta.perf_domande = { domande: [], check: { id: 'c1', quando: Date.now() } };
   await finche('piano', () => meta.perf_piano?.sintesi);
   assert.equal(fatti.length, 0, 'Niente cambia senza approvazione');
@@ -61,6 +68,7 @@ try {
   assert.equal(v.testo, 'Ok, domani gita.'); assert.deepEqual(v.scelte, ['Sposta la corsa', 'Lascia così']);
   assert.equal(meta.perf_piano.modifiche.length, 1); assert.ok(meta.perf_piano.superato);
   await finche('pagine riscritte', () => meta.perf_letture.quando > scritte && !meta.perf_letture.scrive);
+  assert.equal(meta.perf_letture.giorni[oggi].linea.breve, 'Domani gita.');
   p.kill(); await new Promise((r) => { setTimeout(r, 300); }); p = accendi();
   assert.equal((await chiedi('d3', 'che faccio domani')).testo, 'Domani hai la gita.');
   // Una proposta su una seduta che nel frattempo è cambiata non si applica.

@@ -45,6 +45,8 @@ struct VistaBiologia: View {
         .navigationTitle("Biologia")
         .toolbarTitleDisplayMode(.inlineLarge)
         .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0) }
+        .navigationDestination(for: Punteggio.self) { VistaPunteggio(punteggio: $0) }
+        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0) }
         .sheet(isPresented: $scrivi, onDismiss: { esami = ArchivioEsami.leggi() }) { FoglioEsami() }
     }
 

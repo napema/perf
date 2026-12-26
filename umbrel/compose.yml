@@ -10,8 +10,8 @@ services:
     environment:
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN}
       LIFE_MCP_URL: ${LIFE_MCP_URL}
-      MODELLO: ${MODELLO:-sonnet}
-      IMPEGNO: ${IMPEGNO:-low}
+      MODELLO: ${MODELLO:-opus}
+      IMPEGNO: ${IMPEGNO:-medium}
       IMPEGNO_ANALISI: ${IMPEGNO_ANALISI:-medium}
       NTFY_URL: ${NTFY_URL:-}
     volumes:

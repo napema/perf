@@ -2,6 +2,7 @@ import LifeModuli
 import SwiftUI
 
 struct VistaOggi: View {
+    @State private var calendario = false
     private var m: Motore { .s }
 
     private var colori: [Color] {
@@ -32,6 +33,10 @@ struct VistaOggi: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button("Scegli il giorno", systemImage: "calendar") { tocco(); calendario = true }
+                    .popover(isPresented: $calendario) { SceltaGiorno(aperta: $calendario) }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { VistaImpostazioni() } label: { Image(systemName: "person.crop.circle") }
                     .accessibilityLabel("Profilo e impostazioni")
             }
@@ -43,6 +48,24 @@ struct VistaOggi: View {
     }
 }
 
+/// Un mese alla volta, per tornare a un giorno lontano.
+private struct SceltaGiorno: View {
+    @Binding var aperta: Bool
+
+    var body: some View {
+        let c = Calendar.current, oggi = c.startOfDay(for: Date())
+        let scelta = Binding<Date>(get: { Motore.s.giorno }, set: { d in
+            tocco()
+            withAnimation { Motore.s.giorno = c.startOfDay(for: d) }
+            aperta = false
+        })
+        DatePicker("Giorno", selection: scelta, in: (c.date(byAdding: .day, value: -89, to: oggi) ?? oggi)...oggi, displayedComponents: .date)
+            .datePickerStyle(.graphical).labelsHidden()
+            .frame(width: 320).padding(12)
+            .presentationCompactAdaptation(.popover)
+    }
+}
+
 /// I giorni in fila, con quello scelto sempre al centro: a sinistra com'è andata, a destra che cosa viene.
 private struct Settimana: View {
     private var m: Motore { .s }
@@ -50,7 +73,9 @@ private struct Settimana: View {
     var body: some View {
         let c = Calendar.current
         let oggi = c.startOfDay(for: Date())
-        let giorni = (-32...10).compactMap { c.date(byAdding: .day, value: $0, to: oggi) }
+        // Se dal calendario si torna più indietro, la fila arriva fin lì.
+        let indietro = c.dateComponents([.day], from: m.giorno, to: oggi).day ?? 0
+        let giorni = (-max(32, indietro + 4)...10).compactMap { c.date(byAdding: .day, value: $0, to: oggi) }
         let recuperi = m.storico.serie(.recupero)
         ScrollViewReader { lettore in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -188,33 +213,107 @@ private struct InvitoAvvisi: View {
 private struct Corpo: View {
     let g: Giornata
     @State private var avvisiChiesti = Avvisi.chiesti
+    @State private var modifica = false
+    private var ordine: OrdineOggi { .s }
 
     var body: some View {
         Anelli(g: g)
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
-        HStack(spacing: 12) {
-            NavigationLink(value: Punteggio.energia) { Mezza(p: .energia, v: g.energia, punti: g.curvaEnergia) }
-            NavigationLink(value: Punteggio.stress) { Mezza(p: .stress, v: g.stress, punti: g.curvaStress) }
+        ForEach(ordine.visibili) { pezzo($0) }
+        VStack(spacing: 12) {
+            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
+            NavigationLink { TutteLeMisure() } label: { porta("Tutte le categorie", "square.grid.2x2") }
+            Button { tocco(); modifica = true } label: { porta("Modifica Oggi", "slider.horizontal.3") }
         }
         .buttonStyle(.plain)
-        if Calendar.current.isDateInToday(g.giorno), g.ritmo != nil { Stasera(g: g) }
-        Monitor(g: g)
-        if Calendar.current.isDateInToday(g.giorno) { Sezione(titolo: "Carico") { SchedaCarico() } }
-        Linea(g: g)
-        Sezione(titolo: "Movimento") {
-            Vetro {
-                HStack {
-                    ForEach([Metrica.passi, .energia, .distanza]) { x in
-                        NavigationLink(value: x) { Dato(nome: x.nome, valore: x.testo(g.valore(x)), unita: x == .passi ? "" : x.unita) }.buttonStyle(.plain)
+        .sheet(isPresented: $modifica) { ModificaOggi() }
+    }
+
+    @ViewBuilder private func pezzo(_ p: OrdineOggi.Pezzo) -> some View {
+        let oggi = Calendar.current.isDateInToday(g.giorno)
+        switch p {
+        case .energia:
+            HStack(spacing: 12) {
+                NavigationLink(value: Punteggio.energia) { Mezza(p: .energia, v: g.energia, punti: g.curvaEnergia) }
+                NavigationLink(value: Punteggio.stress) { Mezza(p: .stress, v: g.stress, punti: g.curvaStress) }
+            }
+            .buttonStyle(.plain)
+        case .stasera: if oggi, g.ritmo != nil { Stasera(g: g) }
+        case .monitor: Monitor(g: g)
+        case .carico: if oggi { Sezione(titolo: "Carico") { SchedaCarico() } }
+        case .sequenza: Linea(g: g)
+        case .movimento:
+            Sezione(titolo: "Movimento") {
+                Vetro {
+                    HStack {
+                        ForEach([Metrica.passi, .energia, .distanza]) { x in
+                            NavigationLink(value: x) { Dato(nome: x.nome, valore: x.testo(g.valore(x)), unita: x == .passi ? "" : x.unita) }.buttonStyle(.plain)
+                        }
                     }
                 }
             }
         }
-        VStack(spacing: 12) {
-            NavigationLink { TutteLeMisure() } label: { porta("Tutte le misure", "square.grid.2x2") }
-            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
+    }
+}
+
+/// Che cosa si vede in Oggi e in che ordine.
+@MainActor
+@Observable
+final class OrdineOggi {
+    static let s = OrdineOggi()
+
+    enum Pezzo: String, CaseIterable, Identifiable {
+        case energia, stasera, monitor, carico, sequenza, movimento
+        var id: String { rawValue }
+        var nome: String {
+            switch self {
+            case .energia: "Energia e stress"
+            case .stasera: "Per dormire bene stanotte"
+            case .monitor: "Monitor della salute"
+            case .carico: "Carico"
+            case .sequenza: "Sequenza della giornata"
+            case .movimento: "Movimento"
+            }
         }
-        .buttonStyle(.plain)
+    }
+
+    var ordine: [Pezzo] { didSet { salva() } }
+    var nascosti: Set<Pezzo> { didSet { salva() } }
+    var visibili: [Pezzo] { ordine.filter { !nascosti.contains($0) } }
+
+    private init() {
+        let d = UserDefaults.standard
+        let letti = (d.stringArray(forKey: "perf.oggi.ordine") ?? []).compactMap(Pezzo.init)
+        ordine = letti + Pezzo.allCases.filter { !letti.contains($0) }
+        nascosti = Set((d.stringArray(forKey: "perf.oggi.nascosti") ?? []).compactMap(Pezzo.init))
+    }
+
+    private func salva() {
+        UserDefaults.standard.set(ordine.map(\.rawValue), forKey: "perf.oggi.ordine")
+        UserDefaults.standard.set(nascosti.map(\.rawValue), forKey: "perf.oggi.nascosti")
+    }
+}
+
+private struct ModificaOggi: View {
+    @Bindable private var o = OrdineOggi.s
+    @Environment(\.dismiss) private var chiudi
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(o.ordine) { p in
+                        Toggle(p.nome, isOn: Binding(get: { !o.nascosti.contains(p) }, set: { si in if si { o.nascosti.remove(p) } else { o.nascosti.insert(p) } }))
+                    }
+                    .onMove { da, a in o.ordine.move(fromOffsets: da, toOffset: a) }
+                } footer: { Text("Trascina per cambiare l'ordine, spegni quello che non guardi mai.") }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Modifica Oggi")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fatto", systemImage: "checkmark") { chiudi() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -376,11 +475,11 @@ private struct Linea: View {
     private var voci: [Voce] {
         var v: [Voce] = []
         if let n = g.notte {
-            v.append(Voce(id: "notte", ora: n.fine, titolo: "Sveglia", sotto: "\(Formati.durata(n.dormite)) di sonno", simbolo: "moon.zzz.fill", colore: .lilla, fatto: true))
+            v.append(Voce(id: "notte", ora: n.fine, titolo: "Sonno", sotto: "\(Formati.durata(n.dormite))\(g.sonno.map { ", punteggio \($0)" } ?? "")", simbolo: "moon.zzz.fill", colore: .lilla, fatto: true))
         }
         v += g.allenamenti.map { a in
-            let pezzi = [Formati.durata(a.minuti / 60), a.km.map { "\(Formati.numero($0, decimali: 1)) km" }, a.fc.map { "\(Formati.numero($0)) bpm" }].compactMap { $0 }
-            return Voce(id: a.id, ora: a.inizio, titolo: a.nome, sotto: pezzi.joined(separator: ", "), simbolo: a.simbolo, colore: .arancio, fatto: true, allenamento: a)
+            let pezzi = ["sforzo \(a.sforzo)%", a.km.map { "\(Formati.numero($0, decimali: 1)) km" }, a.kcal.map { "\(Formati.numero($0)) kcal" }].compactMap { $0 }
+            return Voce(id: a.id, ora: a.inizio, titolo: a.nome, sotto: pezzi.joined(separator: ", "), simbolo: a.simbolo, colore: a.tinta, fatto: true, allenamento: a)
         }
         let adesso = Date()
         v += LifeDati.s.del(g.giorno).map { i in
@@ -397,12 +496,14 @@ private struct Linea: View {
         // Come in Bevel: gli ultimi due fatti e quello che viene.
         let fatte = lista.filter(\.fatto), prossime = lista.filter { !$0.fatto }
         let mostrate = tutto ? lista : Array(fatte.suffix(2)) + Array(prossime.prefix(3))
-        Sezione(titolo: "La giornata") {
+        Sezione(titolo: "Sequenza della giornata", nota: lista.count == 1 ? "1 evento" : lista.isEmpty ? nil : "\(lista.count) eventi") {
             Vetro(spazio: 14) {
                 if lista.isEmpty { Text(Rete.s.connesso ? "Niente in programma." : "Ancora niente per oggi.").font(.subheadline).foregroundStyle(.secondary) }
                 ForEach(mostrate) { v in
                     if let a = v.allenamento {
                         NavigationLink(value: a) { riga(v) }.buttonStyle(.plain)
+                    } else if v.id == "notte" {
+                        NavigationLink(value: Punteggio.sonno) { riga(v) }.buttonStyle(.plain)
                     } else if v.daFare, Calendar.current.isDateInToday(g.giorno) {
                         Button {
                             tocco()
@@ -434,7 +535,7 @@ private struct Linea: View {
                 if !v.sotto.isEmpty { Text(v.sotto).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            if v.allenamento != nil || v.daFare { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
+            if v.allenamento != nil || v.daFare || v.id == "notte" { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
         }
         .opacity(v.fatto && v.allenamento == nil && v.id != "notte" ? 0.55 : 1)
         .contentShape(Rectangle())

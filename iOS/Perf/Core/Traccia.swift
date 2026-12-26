@@ -34,6 +34,24 @@ struct Traccia: Sendable {
     var potenza: [Punto] = []
     var potenzaMedia: Double?
     var recupero: RecuperoFC?
+    var percorso: Percorso?
+
+    private static func recupero(_ a: Allenamento, _ fc: [ScoringTimedValue], dopo: [ScoringTimedValue]) -> RecuperoFC? {
+        let ultimi = fc.filter { $0.start >= a.fine.addingTimeInterval(-30) }.map(\.value)
+        let poi = dopo.filter { $0.start >= a.fine.addingTimeInterval(45) }.map(\.value)
+        guard let da = ultimi.max(), let media = Motore.media(poi) else { return nil }
+        return RecuperoFC(da: da, a: media)
+    }
+
+    /// Quanto è sceso il battito nel primo minuto dopo le ultime attività cardio, dalla più vecchia.
+    static func recuperi(_ v: [Allenamento]) async -> [(quando: Date, valore: RecuperoFC)] {
+        var esito: [(quando: Date, valore: RecuperoFC)] = []
+        for a in v.filter(\.cardio).prefix(12) {
+            let fc = await Salute.campioni(.battito, da: a.fine.addingTimeInterval(-40), a: a.fine.addingTimeInterval(80))
+            if let r = recupero(a, fc, dopo: fc) { esito.append((a.inizio, r)) }
+        }
+        return esito.reversed()
+    }
 
     static func leggi(_ a: Allenamento) async -> Traccia {
         async let cuore = Salute.campioni(.battito, da: a.inizio, a: a.fine)
@@ -48,9 +66,9 @@ struct Traccia: Sendable {
         t.minimo = fc.map(\.value).min()
         t.zone = Motore.zone(fc, fcMassima: Preferenze.fcMassima(eta: Preferenze.etaLetta))
 
-        let ultimi = fc.filter { $0.start >= a.fine.addingTimeInterval(-30) }.map(\.value)
-        let dopo = await dopoLetto.filter { $0.start >= a.fine.addingTimeInterval(45) }.map(\.value)
-        if let da = ultimi.max(), let dopoMedia = Motore.media(dopo) { t.recupero = RecuperoFC(da: da, a: dopoMedia) }
+        t.recupero = recupero(a, fc, dopo: await dopoLetto)
+
+        t.percorso = await Percorso.leggi(a, battito: fc)
 
         let tratti = await metri
         if a.corsa || a.simbolo.contains("walk") || a.simbolo.contains("hiking"), let km = a.km {
@@ -115,6 +133,12 @@ struct Traccia: Sendable {
         return esito
     }
 
-    /// Dove lavora una corsa. È una stima uguale per tutti, non una misura.
-    static let muscoliCorsa: [(String, Double)] = [("Quadricipiti", 30), ("Glutei", 25), ("Polpacci", 20), ("Femorali", 15), ("Flessori dell'anca", 10)]
+    /// Dove lavora una corsa o una camminata. È una stima uguale per tutti, non una misura.
+    static func muscoli(_ a: Allenamento) -> [(String, Double)] {
+        if a.corsa { return [("Quadricipiti", 30), ("Glutei", 25), ("Polpacci", 20), ("Femorali", 15), ("Flessori dell'anca", 10)] }
+        if a.simbolo.contains("hiking") { return [("Quadricipiti", 32), ("Glutei", 28), ("Polpacci", 22), ("Femorali", 12), ("Addome", 6)] }
+        if a.simbolo.contains("walk") { return [("Polpacci", 30), ("Quadricipiti", 25), ("Glutei", 25), ("Femorali", 20)] }
+        if a.simbolo.contains("cycle") { return [("Quadricipiti", 40), ("Glutei", 27), ("Femorali", 18), ("Polpacci", 15)] }
+        return []
+    }
 }

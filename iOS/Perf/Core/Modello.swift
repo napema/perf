@@ -414,6 +414,21 @@ struct Giornata: Codable, Hashable, Sendable {
         return FotoWidget.Carica(ultima: Int(ultima.rounded()), ricaricato: Int(su.rounded()), consumato: Int(giu.rounded()))
     }
 
+    /// Quanta energia c'era a quell'ora.
+    func energia(alle ora: Date) -> Double? {
+        guard let prima = curvaEnergia.first, let ultima = curvaEnergia.last else { return nil }
+        if ora <= prima.ora { return prima.valore }
+        if ora >= ultima.ora { return ultima.valore }
+        guard let i = curvaEnergia.firstIndex(where: { $0.ora >= ora }), i > 0 else { return nil }
+        let (a, b) = (curvaEnergia[i - 1], curvaEnergia[i]), tratto = b.ora.timeIntervalSince(a.ora)
+        return tratto > 0 ? a.valore + (b.valore - a.valore) * ora.timeIntervalSince(a.ora) / tratto : b.valore
+    }
+
+    /// L'ultima volta che la riserva è salita, e a quanto è arrivata.
+    var ultimaCarica: Punto? {
+        zip(curvaEnergia, curvaEnergia.dropFirst()).last { $1.valore - $0.valore > 0.5 }?.1
+    }
+
     /// L'ora a cui essere a letto: la sveglia abituale meno il sonno che
     /// serve, con un margine perché a letto non si dorme tutto il tempo.
     var aLettoEntro: Double? {

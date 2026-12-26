@@ -49,6 +49,15 @@ final class Motore {
         var stressSonno: Double?
         /// Secondi in ogni zona, dalla 0 alla 5. Vuoto se quel giorno l'orologio non c'era.
         var zone: [Double]
+        /// Di quanto è sceso il battito nel sonno, in percento.
+        var calo: Double?
+        /// Da quanto a quanto doveva stare lo sforzo.
+        var obiettivo: [Int]?
+    }
+
+    private static func extra(_ g: Giornata) -> Extra {
+        Extra(stressVeglia: g.stressVeglia.map(Double.init), stressSonno: g.stressSonno.map(Double.init), zone: g.zone, calo: g.notte?.calo,
+              obiettivo: g.obiettivoDa.flatMap { a in g.obiettivoA.map { [a, $0] } })
     }
 
     func serie(_ campo: KeyPath<Extra, Double?>) -> [Double?] { storico.giorni.map { extra[Formati.iso($0)]?[keyPath: campo] } }
@@ -133,7 +142,7 @@ final class Motore {
         storico = Self.storico(nuova, r, oggi: g)
         storico.lungo = nuova.lungo(adesso: adesso)
         giornate = [oggiInizio: g]
-        extra[Formati.iso(oggiInizio)] = Extra(stressVeglia: g.stressVeglia.map(Double.init), stressSonno: g.stressSonno.map(Double.init), zone: g.zone)
+        extra[Formati.iso(oggiInizio)] = Self.extra(g)
         calcolaEta()
         Moduli.s.leggi()
         letto = adesso
@@ -160,17 +169,18 @@ final class Motore {
     private func riempi() {
         let arrivato = orologio?.ultimo ?? Date()
         // Si rifà quando cambia giorno, o quando l'orologio ha scaricato parecchie ore tutte insieme.
-        let fino = UserDefaults.standard.double(forKey: "perf.riempito2")
+        // Alzando il numero si rifanno anche i giorni già pieni.
+        let fino = UserDefaults.standard.double(forKey: "perf.riempito3"), prima = fino == 0
         guard let base, arrivato.timeIntervalSince1970 - fino > 6 * 3600 else { return }
-        UserDefaults.standard.set(arrivato.timeIntervalSince1970, forKey: "perf.riempito2")
+        UserDefaults.standard.set(arrivato.timeIntervalSince1970, forKey: "perf.riempito3")
         Task(priority: .utility) {
             for d in base.giorni.suffix(30).reversed() {
                 let chiave = Formati.iso(d)
                 let vecchio = extra[chiave]
                 let recente = Date().timeIntervalSince(d) < 3 * 86_400
-                if !recente, vecchio?.stressVeglia != nil { continue }
+                if !prima, !recente, vecchio?.stressVeglia != nil { continue }
                 guard let (g, _) = await Self.calcola(base, giorno: d, adesso: Date()) else { continue }
-                extra[chiave] = Extra(stressVeglia: g.stressVeglia.map(Double.init), stressSonno: g.stressSonno.map(Double.init), zone: g.zone)
+                extra[chiave] = Self.extra(g)
             }
             // Più indietro servono solo le zone, per l'età: basta il battito, una volta per giorno.
             let massima = Preferenze.fcMassima(eta: base.eta)

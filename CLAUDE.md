@@ -25,6 +25,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Quello che dice in chat resta**: Claude chiude le risposte con righe nascoste (`BOTTONE`, `IMPEGNO`, `RICORDA`, `DIMENTICA`).
   I bottoni si toccano sotto l'ultima risposta; gli impegni con la data valgono più del piano, anche per analisi e Ricalibra.
   Dopo un cambio in chat le pagine si riscrivono e le proposte vecchie decadono. Le ultime conversazioni tornano anche dopo un riavvio.
+- **Una linea al giorno**: `letture.mjs` fa decidere prima che cosa fare oggi (`linea`), poi le pagine la rispettano. Si riscrive solo
+  con fatti nuovi (`fatti`), e se la scelta cambia si dice perché (`cambiato`). Solo Oggi dice che cosa fare; le altre pagine spiegano.
 - **Le analisi si leggono in dieci secondi**: riquadri con i numeri, due o tre pezzi corti con titolo, una cosa da fare. Mai un testo unico lungo.
 - **Widget e avvisi**: `iOS/PerfWidget` (uno per misura, più La giornata, Riserva di energia e Claude) legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
   `Core/Avvisi.swift` manda solo avvisi locali.
@@ -45,6 +47,10 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   grafite quasi nera, con due veli tenui solo in alto. Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
   colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
   I giorni di Oggi stanno in fila con quello scelto al centro.
+- **Ogni misura nel tempo passa da `Core/Tendenza.swift`**: valori, norma mobile, fasce e parole. `VistaTendenza` è la pagina,
+  `SchedaTrend` la scheda, `ElencoTrend` l'elenco. Una misura nuova si aggiunge lì e basta.
+- **Mappe**: `Core/Percorso.swift` legge la strada da Salute (`HKWorkoutRoute`) o da un GPX o TCX condiviso con Perf. Garmin Connect
+  non scrive la strada in Salute: per le sue attività serve il file.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.
