@@ -102,7 +102,7 @@ if [ $esito = 0 ]; then
         export TZ="Etc/GMT$([ $s -ge 0 ] && echo -$s || echo +$(( -s )))"
         finta
         swift test --skip-build --filter 'ProveVita|ProveTesti' > ora.log 2>&1 || esito=1
-        echo "== alle $h, $TZ"; grep -E "Test run|✘|↳|Fatal" ora.log | sort -u | head -40
+        echo "== alle $h, $TZ"; grep -E "Test run|✘|↳|Fatal|^ALLE" ora.log | sort -u | head -40
     done
 fi
 grep -E "error:|✘|Test run|Fatal|crash" prova.log | sort -u | head -80 || true
