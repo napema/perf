@@ -127,7 +127,7 @@ export function chiediSettimana({ dal, al }) {
 "scoperte" sono legami fra due cose diverse che si vedono nei suoi ultimi sessanta giorni e che lui da solo non noterebbe (per esempio l'ora in cui va a letto e il recupero del giorno dopo, le notti dopo una seduta serale, i passi e lo stress). Contale davvero sui giorni che hai: almeno sei giorni per parte, una differenza che si nota, e nella "prova" i numeri con quanti giorni sono. Se non ce n'è nessuna solida, elenco vuoto: meglio niente che una coincidenza. Di' che capitano insieme, non che una causa l'altra.
 Rispondi solo con questo JSON, senza testo prima o dopo:
 {"titolo": al massimo sette parole, com'è andata; "breve": due frasi intere; "voto": "bene" | "così così" | "male", rispetto al piano;
-"punti": da tre a quattro oggetti {"nome", "valore": un numero preso dai dati con la sua unità, "nota": il confronto con le settimane prima, "segno": "bene" | "attenzione" | "neutro"};
+"punti": da tre a quattro oggetti {"nome", "valore": un numero preso dai dati con la sua unità, "nota": il confronto con le settimane prima, al massimo otto parole, "segno": "bene" | "attenzione" | "neutro"};
 "sezioni": una o due oggetti {"titolo": due o tre parole, "testo": due frasi intere al massimo};
 "scoperte": al massimo tre oggetti {"titolo": al massimo otto parole, "testo": una o due frasi intere, "prova": i numeri in poche parole};
 "prossima": {"titolo": al massimo sei parole, "testo": due frasi intere, su che cosa puntare nella settimana che viene e perché}}`;
@@ -225,7 +225,7 @@ const oggetto = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}
 const lista = (x) => (Array.isArray(x) ? x : []);
 
 const punti = (x) => lista(x).map(oggetto).filter((q) => frase(q.nome) && frase(q.valore)).slice(0, 4)
-  .map((q) => ({ nome: frase(q.nome, 40), valore: frase(q.valore, 40), nota: frase(q.nota, 80), segno: ['bene', 'attenzione'].includes(q.segno) ? q.segno : 'neutro' }));
+  .map((q) => ({ nome: frase(q.nome, 40), valore: frase(q.valore, 40), nota: corta(q.nota, 160), segno: ['bene', 'attenzione'].includes(q.segno) ? q.segno : 'neutro' }));
 
 const intero = (x, max) => Math.min(max, Math.max(0, Math.round(Number(x) || 0)));
 const cibi = (x, n) => lista(x).map(oggetto).filter((v) => frase(v.nome)).slice(0, n)
