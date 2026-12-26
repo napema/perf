@@ -40,6 +40,7 @@ enum Intelligenza {
 }
 
 enum Fonti {
+    static func orologio() async -> Orologio? { Orologio(app: "Google Health", ultimo: Date().addingTimeInterval(-600)) }
 //OROLOGIO
 }
 
@@ -61,29 +62,38 @@ final class Moduli {
     var piano: [String: [PonteLife.Seduta]] = [:]
     var saltate: [PonteLife.Seduta] = []
     var muti = false
+    func leggi() {}
+    func attendi() async {}
 //SEDUTA
     func collega() {}
     func uscito() {}
 }
 
-/// Il battito e le calorie minuto per minuto, che sul telefono darebbe Salute.
+/// La Salute del telefono, inventata: risponde quello che dicono le prove, o niente se il telefono è bloccato.
 enum Salute {
     @TaskLocal static var minuti: @Sendable (Metrica, Date, Date) -> [ScoringTimedValue] = { _, _, _ in [] }
     static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { minuti(m, da, a) }
+
+    @MainActor static var risponde: ([Date], Date) -> Lettura = { g, _ in Lettura(giorni: g) }
+    /// Quanti giorni ha chiesto ogni lettura.
+    @MainActor static var chieste: [Int] = []
+    @MainActor static var ascolta: (@Sendable (String) async -> Void)?
+
+    static func giorni(_ adesso: Date) -> [Date] {
+        let c = Calendar.current, oggi = c.startOfDay(for: adesso)
+        return (0..<215).compactMap { c.date(byAdding: .day, value: $0 - 214, to: oggi) }
+    }
+    @MainActor static func leggi(_ giorni: [Date], adesso: Date) async -> Lettura {
+        chieste.append(giorni.count)
+        try? await Task.sleep(for: .seconds(0.2))
+        return risponde(giorni, adesso)
+    }
+    static func chiediPermesso() async throws {}
+    static func daRichiedere() async -> Bool { false }
+    @MainActor static func osserva(_ f: @escaping @Sendable (String) async -> Void) { ascolta = f }
 //SALUTE
 }
 
-@MainActor
-final class Motore {
-    static let s = Motore()
-    var storico = Storico()
-    var oggi: Giornata?
-    var orologio: Fonti.Orologio?
-    var eta: EtaBiologica.Esito?
-    func aggiorna(subito: Bool = false, tutto: Bool = false) async {}
-//CORSA
-//MOTORE
-}
 //FINITA
 //GIUDIZIO
 //BASE

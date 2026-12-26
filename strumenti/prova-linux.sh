@@ -3,7 +3,7 @@
 set -eo pipefail
 cd "$(dirname "$0")/.."
 P=${1:-/tmp/perf-linux}
-rm -rf "$P"; mkdir -p "$P"/Sources/{Perf,CryptoKit,SwiftUI,HealthKit,Apple,UIKit,UserNotifications,WidgetKit,LifeModuli} "$P/Tests/PerfTests"
+rm -rf "$P"; mkdir -p "$P"/Sources/{Perf,CryptoKit,SwiftUI,HealthKit,Apple,UIKit,UserNotifications,WidgetKit,BackgroundTasks,LifeModuli} "$P/Tests/PerfTests"
 cp -R Packages/WellnessKit/Sources/HealthScoring "$P/Sources/"
 cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro}.swift "$P/Sources/Perf/"
 cp iOS/PerfTests/{Finti,ProveGoogle}.swift strumenti/linux/{ProveCambio,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
@@ -13,10 +13,10 @@ import PackageDescription
 let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
 let package = Package(name: "p", targets: [
     .target(name: "HealthScoring", swiftSettings: [.swiftLanguageMode(.v6)]), .target(name: "CryptoKit"), .target(name: "SwiftUI"), .target(name: "HealthKit"),
-    .target(name: "Apple", swiftSettings: v5), .target(name: "UIKit", dependencies: ["Apple"]), .target(name: "UserNotifications", dependencies: ["Apple"]), .target(name: "WidgetKit", dependencies: ["Apple"]),
+    .target(name: "Apple", swiftSettings: v5), .target(name: "UIKit", dependencies: ["Apple"]), .target(name: "UserNotifications", dependencies: ["Apple"]), .target(name: "WidgetKit", dependencies: ["Apple"]), .target(name: "BackgroundTasks", dependencies: ["Apple"]),
     .target(name: "LifeModuli", swiftSettings: v5),
-    .target(name: "Perf", dependencies: ["HealthScoring", "CryptoKit", "SwiftUI", "HealthKit", "UIKit", "UserNotifications", "WidgetKit", "LifeModuli"], swiftSettings: v5),
-    .testTarget(name: "PerfTests", dependencies: ["Perf", "HealthScoring", "CryptoKit", "LifeModuli", "UserNotifications", "UIKit", "WidgetKit"], swiftSettings: v5),
+    .target(name: "Perf", dependencies: ["HealthScoring", "CryptoKit", "SwiftUI", "HealthKit", "UIKit", "UserNotifications", "WidgetKit", "BackgroundTasks", "LifeModuli"], swiftSettings: v5),
+    .testTarget(name: "PerfTests", dependencies: ["Perf", "HealthScoring", "CryptoKit", "LifeModuli", "UserNotifications", "UIKit", "WidgetKit", "BackgroundTasks"], swiftSettings: v5),
 ])
 S
 cat > "$P/Sources/CryptoKit/C.swift" <<'S'
@@ -28,7 +28,7 @@ cat > "$P/Sources/CryptoKit/C.swift" <<'S'
 public enum SHA256 { public static func hash(data: Data) -> [UInt8] { Array(data.reversed().prefix(32)).map { $0 ^ 0x5A } } }
 S
 cp strumenti/linux/Apple.swift "$P/Sources/Apple/"
-for m in UIKit UserNotifications WidgetKit; do echo '@_exported import Apple' > "$P/Sources/$m/A.swift"; done
+for m in UIKit UserNotifications WidgetKit BackgroundTasks; do echo '@_exported import Apple' > "$P/Sources/$m/A.swift"; done
 echo 'import Foundation' > "$P/Sources/HealthKit/H.swift"
 echo '@_exported import Foundation' > "$P/Sources/SwiftUI/S.swift"
 python3 - "$P" <<'S'
@@ -39,22 +39,24 @@ def leggi(f): return Path(f).read_text(encoding="utf-8")
 def pezzo(t, da, a):
     i = t.index(da); return t[i:t.index(a, i)]
 m, s = leggi("iOS/Perf/Core/Motore.swift"), leggi("iOS/Perf/Core/Salute.swift")
-conti = pezzo(m, "    nonisolated static func calcola(_ base: Base, giorno: Date", "    // MARK: In sottofondo")
-base = pezzo(m, "extension Base {", "/// Il permesso di finire un lavoro") + s[s.index("enum Carico {"):]
+base = s[s.index("enum Carico {"):]
+# Il motore è quello vero, intero. Le prove devono poterlo guardare dentro.
+(p / "Sources/Perf/Motore.swift").write_text(m[:m.index("/// File sul telefono, cifrati")].replace("private(set) ", "").replace("private ", ""), encoding="utf-8")
 doppi = pezzo(s, "    static func senzaDoppioni(", "    static func descrizione(")
 f = leggi("strumenti/linux/Finta.swift")
 def da(file, inizio, fine): return pezzo(leggi("iOS/Perf/" + file), inizio, fine)
-pezzi = {"SALUTE": doppi, "MOTORE": conti.replace("nonisolated private static func storico", "nonisolated static func storico"), "BASE": base,
+pezzi = {"SALUTE": doppi, "BASE": base,
          "PAGINA": da("Core/Intelligenza.swift", "    enum Pagina: String", "\n"),
          "OROLOGIO": da("Core/Fonti.swift", "    struct Orologio:", "    private static let tipi"),
          "SEDUTA": da("Core/Moduli.swift", "    var sedutaDiOggi:", "    /// A ogni cambio"),
-         "CORSA": da("Core/Motore.swift", "    func corsa(", "    private func calcolaEta"),
          "GIUDIZIO": "extension Punteggio {\n" + da("Viste/Stile.swift", "    func giudizio(", "extension Livello {"),
          "FINITA": da("Viste/Fitness.swift", "extension PonteLife.Seduta {", "/// Una scheda grande")}
 for a, b in pezzi.items():
     assert "//" + a in f, a
     f = f.replace("//" + a, b)
 (p / "Sources/Perf/Finta.swift").write_text(f, encoding="utf-8")
+for n in ("Google",):
+    x = p / f"Sources/Perf/{n}.swift"; x.write_text(x.read_text(encoding="utf-8").replace("private(set) ", ""), encoding="utf-8")
 # Su Linux un vero o falso letto da JSON ha già il suo tipo.
 j = leggi("iOS/Perf/Core/J.swift")
 assert "CFGetTypeID(n) == CFBooleanGetTypeID()" in j
@@ -94,14 +96,14 @@ esito=0
 cd "$P"
 export TZ=Europe/Rome
 finta
-swift test > prova.log 2>&1 || esito=1
+swift test --no-parallel > prova.log 2>&1 || esito=1
 # Gli avvisi, i consigli e il widget cambiano con l'ora: si rifanno come se fossero le 2, le 7, le 10, le 13, le 17, le 20 e le 23.
 if [ $esito = 0 ]; then
     for h in 2 7 10 13 17 20 23; do
         s=$(( (h - 10#$(date -u +%H) + 36) % 24 - 12 ))
         export TZ="Etc/GMT$([ $s -ge 0 ] && echo -$s || echo +$(( -s )))"
         finta
-        swift test --skip-build --filter 'ProveVita|ProveTesti' > ora.log 2>&1 || esito=1
+        swift test --no-parallel --skip-build --filter 'ProveVita|ProveTesti' > ora.log 2>&1 || esito=1
         echo "== alle $h, $TZ"; grep -E "Test run|✘|↳|Fatal|^ALLE" ora.log | sort -u | head -40
     done
 fi

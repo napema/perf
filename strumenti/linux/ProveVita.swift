@@ -2,6 +2,7 @@ import Foundation
 import HealthScoring
 import LifeModuli
 import Testing
+import UIKit
 import UserNotifications
 import WidgetKit
 @testable import Perf
@@ -18,7 +19,8 @@ struct ProveVita {
         let adesso = Date()
         let b = Finti.base(adesso: adesso, senzaUltimaNotte: ora < 7)
         let (g, r) = try #require(await Motore.calcola(b, giorno: Finti.c.startOfDay(for: adesso), adesso: adesso))
-        Motore.s.oggi = g
+        let m = Motore.s
+        (m.giornate, m.grezza, m.pieno, m.letturaBase, m.stato) = ([Finti.c.startOfDay(for: adesso): g], nil, nil, nil, .pronto)
         Motore.s.storico = Motore.storico(b, r, oggi: g)
         Motore.s.storico.lungo = b.lungo(adesso: adesso)
         Motore.s.orologio = .init(app: "Google Health", ultimo: adesso.addingTimeInterval(-900))
@@ -191,7 +193,7 @@ struct ProveVita {
         for h in 0..<24 { #expect(f.adesso(Finti.c.startOfDay(for: Date()).addingTimeInterval(Double(h) * 3600)) != nil) }
         Riquadro.aggiorna()
         #expect(WidgetCenter.shared.volte == volte)
-        Motore.s.oggi?.sforzo = 99
+        Motore.s.giornate[Finti.c.startOfDay(for: Date())]?.sforzo = 99
         Riquadro.aggiorna()
         #expect(WidgetCenter.shared.volte == volte + 1)
     }
@@ -239,5 +241,98 @@ struct ProveVita {
     func rotti() {
         #expect(J.num(.nan).int == nil && J.num(1e300).int == nil && J.str("inf").int == nil && J.num(3.9).int == 3 && J.num(-3.9).int == -3)
         #expect(J.obj(["a": .num(.infinity)]).testoJSON == "{\"a\":null}")
+    }
+}
+
+/// Il motore vero con una Salute finta: quello che succede quando il telefono è in tasca.
+extension ProveVita {
+    /// Salute con questi giorni dentro. Con `muta` non risponde, come a telefono bloccato.
+    func salute(_ b: Base, muta: Bool = false, senzaSonno: Bool = false) {
+        Salute.risponde = { giorni, _ in
+            guard !muta else { return Lettura(giorni: giorni) }
+            var l = Finti.lettura(b, ultimi: min(giorni.count, b.giorni.count))
+            if senzaSonno { l.sonno = nil }
+            return l
+        }
+        Salute.chieste = []
+        Preferenze.saluteChiesta = true
+        UIApplication.shared.applicationState = .background
+    }
+
+    @Test("Una sincronizzazione a pezzi, da chiusa: due letture al massimo, e i numeri arrivano a Life e al widget")
+    func aPezzi() async throws {
+        let m = Motore.s, adesso = Date()
+        var b = Finti.base(215, adesso: adesso, senzaUltimaNotte: ora < 7)
+        salute(b)
+        let (chiesti, resi) = (UIApplication.shared.chiesti, UIApplication.shared.resi), widget = WidgetCenter.shared.volte
+        m.avvia()
+        let suona = try #require(Salute.ascolta)
+        // Come fa Garmin: sette tipi di dato in due secondi, e l'allenamento per ultimo.
+        await withTaskGroup(of: Void.self) { g in
+            for (i, t) in ["sonno", "battito", "battito a riposo", "passi", "peso", "hrv", "allenamenti"].enumerated() {
+                if i == 6 {
+                    let corsa = Finti.corsa(adesso, ore: -1, minuti: 30, km: 6, id: "nuova")
+                    b.allenamenti.append(corsa)
+                    let nuova = b
+                    Salute.risponde = { giorni, _ in Finti.lettura(nuova, ultimi: min(giorni.count, nuova.giorni.count)) }
+                }
+                g.addTask { await suona(t) }
+                try? await Task.sleep(for: .seconds(0.3))
+            }
+        }
+        #expect(Salute.chieste.count == 2, "\(Salute.chieste)")
+        #expect(Salute.chieste.first == 215 && (Salute.chieste.last ?? 215) < 30, "la seconda è solo il pezzo nuovo")
+        #expect(UIApplication.shared.chiesti - chiesti == 7 && UIApplication.shared.resi - resi == 7, "il tempo chiesto a iOS si restituisce sempre")
+        #expect(m.storico.allenamenti.contains { $0.id == "nuova" } && !m.ricalcola && m.inCorso == nil && !m.inAttesa)
+        if Finti.c.isDate(adesso.addingTimeInterval(-3600), inSameDayAs: adesso) { #expect(m.oggi?.allenamenti.contains { $0.id == "nuova" } == true) }
+        #expect(WidgetCenter.shared.volte > widget)
+        #expect(Registro.s.voci.first?.daChiusa == true && Registro.s.voci.first?.riuscita == true)
+        let r = try await Rete.s.righe("riepiloghi", "select=dati&modulo=eq.perf", da: 0, a: 0)
+        #expect(r.first?.dati.allenamenti.list.contains { $0.km.d == 6 && $0.minuti.d == 30 } == true)
+    }
+
+    @Test("A telefono bloccato non si perde niente, e appena si sblocca si riparte")
+    func bloccato() async throws {
+        let m = Motore.s, b = Finti.base(215, adesso: Date(), senzaUltimaNotte: ora < 7)
+        salute(b)
+        await m.aggiorna(subito: true)
+        let prima = try #require(m.oggi)
+        salute(b, muta: true)
+        await m.aggiorna(subito: true, perche: "sonno")
+        #expect(m.oggi == prima && m.stato == .pronto && Registro.s.voci.first?.riuscita == false)
+        salute(b, senzaSonno: true)
+        await m.aggiorna(subito: true)
+        #expect(m.oggi?.notte?.dormite == prima.notte?.dormite && m.oggi?.recupero == prima.recupero)
+        salute(b)
+        await m.aggiorna(perche: "sonno")
+        #expect(m.oggi != nil && m.stato == .pronto)
+    }
+
+    @Test("Svegliata da spenta riparte dalla copia e legge solo gli ultimi giorni")
+    func daSpenta() async throws {
+        let b = Finti.base(215, adesso: Date(), senzaUltimaNotte: ora < 7)
+        salute(b)
+        await Motore.s.aggiorna(subito: true)
+        let prima = try #require(Motore.s.oggi)
+        let nuova = Motore()
+        #expect(nuova.stato == .pronto && nuova.oggi?.recupero == prima.recupero && nuova.storico.giorni.count == Motore.s.storico.giorni.count)
+        salute(b)
+        await nuova.aggiorna(perche: "battito")
+        #expect(Salute.chieste.count == 1 && (Salute.chieste.first ?? 215) < 30, "\(Salute.chieste)")
+        #expect(nuova.oggi?.recupero == prima.recupero && nuova.oggi?.sonno == prima.sonno)
+        #expect(nuova.storico.serie(.passi) == Motore.s.storico.serie(.passi))
+    }
+
+    @Test("Chi apre Perf senza niente in Salute vede una pagina vuota, non un errore")
+    func vuoto() async throws {
+        let m = Motore.s
+        m.giornate = [:]
+        Archivio.scrivi(Int?.none, "base")
+        salute(Base(giorni: Salute.giorni(Date()), metriche: [:], sonno: [], allenamenti: []))
+        let (accesso, dati) = (Google.s.accesso, Google.s.dati)
+        (Google.s.accesso, Google.s.dati) = (nil, .init())
+        defer { (Google.s.accesso, Google.s.dati) = (accesso, dati) }
+        await m.aggiorna(subito: true)
+        #expect(m.stato == .vuoto && m.oggi == nil && !m.ricalcola)
     }
 }

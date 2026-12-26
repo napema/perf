@@ -6,6 +6,20 @@ public final class UIApplication {
     public enum State { case active, background }
     nonisolated(unsafe) public static let shared = UIApplication()
     public var applicationState = State.background
+    /// Quante volte si è chiesto a iOS di restare accesi, e quante si è restituito.
+    public var chiesti = 0, resi = 0
+    public func beginBackgroundTask(withName: String, expirationHandler: (() -> Void)?) -> UIBackgroundTaskIdentifier { chiesti += 1; return .init(rawValue: chiesti) }
+    public func endBackgroundTask(_ id: UIBackgroundTaskIdentifier) { resi += 1 }
+}
+public struct UIBackgroundTaskIdentifier: Hashable, Sendable { public var rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let invalid = Self(rawValue: 0) }
+
+public class BGTask: @unchecked Sendable { public var expirationHandler: (() -> Void)?; public func setTaskCompleted(success: Bool) {} }
+public final class BGAppRefreshTaskRequest { public var earliestBeginDate: Date?; public init(identifier: String) {} }
+public final class BGTaskScheduler: @unchecked Sendable {
+    public static let shared = BGTaskScheduler()
+    public var chieste = 0
+    public func register(forTaskWithIdentifier: String, using: DispatchQueue?, launchHandler: @escaping @Sendable (BGTask) -> Void) {}
+    public func submit(_ r: BGAppRefreshTaskRequest) throws { chieste += 1 }
 }
 
 public final class WidgetCenter {
