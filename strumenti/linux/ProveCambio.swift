@@ -50,8 +50,9 @@ struct ProveCambio {
         for n in 1...21 {
             let g = try await calcola(conFitbit(n, adesso), adesso)
             let r = try #require(g.recupero), p = try #require(prima.recupero), s = try #require(g.sonno), q = try #require(prima.sonno)
-            #expect(abs(r - p) <= 20, "giorno \(n): recupero \(r), prima \(p)")
-            #expect(abs(s - q) <= 10, "giorno \(n): sonno \(s), prima \(q)")
+            let dr = r - p, ds = s - q
+            #expect(abs(dr) <= 20, "giorno \(n): recupero \(r), prima \(p)")
+            #expect(abs(ds) <= 10, "giorno \(n): sonno \(s), prima \(q)")
             #expect(g.energia != nil && !g.inTaratura)
         }
     }
@@ -63,7 +64,8 @@ struct ProveCambio {
         let denso = try await Salute.$minuti.withValue(Self.minuti(ogni: passo)) { try await calcola(b, adesso) }
         for p in Punteggio.allCases {
             let a = try #require(rado.punteggio(p)), d = try #require(denso.punteggio(p))
-            #expect(abs(a - d) <= 3, "\(p.nome): \(a) e \(d)")
+            let scarto = a - d
+            #expect(abs(scarto) <= 3, "\(p.nome): \(a) e \(d)")
         }
         #expect(abs(rado.zone.reduce(0, +) - denso.zone.reduce(0, +)) < 600)
         #expect(denso.curvaEnergia.count > 10 && denso.battito.count < 200)
@@ -119,7 +121,8 @@ struct ProveCambio {
         #expect(Set(g.dati.sonno.map { Finti.c.startOfDay(for: $0.b.addingTimeInterval(6 * 3600)) }).count >= 88)
         let quanti = g.dati.sonno.count
         await g.aggiorna(subito: true)
-        #expect(abs(g.dati.sonno.count - quanti) < 30, "rileggere non raddoppia")
+        let inPiu = g.dati.sonno.count - quanti
+        #expect(abs(inPiu) < 30, "rileggere non raddoppia")
         // Senza niente in Salute, Google da solo basta per la notte e il recupero.
         let adesso = Date()
         var b = Finti.base(adesso: adesso)
