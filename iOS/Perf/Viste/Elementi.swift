@@ -23,7 +23,8 @@ struct Elenco<Contenuto: View>: View {
     @ViewBuilder var contenuto: () -> Contenuto
 
     var body: some View {
-        Group(subviews: contenuto()) { righe in
+        // Lo stile va dato qui: messo fuori non arriva alle righe, e i testi dei tasti escono del colore dell'app.
+        Group(subviews: contenuto().buttonStyle(.plain)) { righe in
             if !righe.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(righe) { r in
@@ -32,7 +33,6 @@ struct Elenco<Contenuto: View>: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .buttonStyle(.plain)
                 .scheda()
             }
         }

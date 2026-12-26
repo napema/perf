@@ -29,7 +29,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   con fatti nuovi (`fatti`), e se la scelta cambia si dice perché (`cambiato`). Solo Oggi dice che cosa fare; le altre pagine spiegano.
 - **Le analisi si leggono in dieci secondi**: riquadri con i numeri, due o tre pezzi corti con titolo, una cosa da fare. Mai un testo unico lungo.
 - **Claude cambia con l'ora**: `perf_letture.momenti` ha una voce per mattina, mezzogiorno, pomeriggio, sera e notte (`ParteGiorno` in `Core/Momenti.swift`,
-  stesse ore del server). Oggi la mostra in "Adesso" (`Viste/AdessoClaude.swift`), il widget la segue, Life la legge da `perf_momenti`. Se Claude non ha scritto c'è
+  stesse ore del server). **Si vede solo il momento attuale**, deciso dall'utente: niente icone per rileggere gli altri. Oggi la mostra in "Adesso" (`Viste/AdessoClaude.swift`), il widget la segue, Life la legge da `perf_momenti`. Se Claude non ha scritto c'è
   la riserva fatta dai dati.
 - **Claude dentro i programmi**: propone un cambio alla seduta di oggi (Applica o Lascia così), prepara una seduta, scrive il menu, stima un pasto, dà idee, e la domenica
   sera fa il punto della settimana. Le richieste passano da `Core/Lavori.swift` (`perf_domande.richieste`, risposta in `perf_lavori`). Niente cambia senza un tocco.
@@ -51,6 +51,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   `Lettura.swift` legge, `Regia.swift` apre player e fogli, `StratoLife` li presenta e sta una volta sola
   alla radice. Per aggiornare si alza il commit. Dal 26 dicembre 2026 l'app Life non mostra più allenamenti, mobilità e pasti: rimanda a Perf.
 - **I pasti stanno in Perf**: regole e database di Life, `iOS/Ponte/Pasti.swift` li legge e scrive, le pagine sono `Viste/Pasti.swift` e `Viste/PaginePasti.swift`.
+  La settimana dice che cosa si mangia, pasto per pasto: niente elenco di giorni e calorie. L'obiettivo della dieta è in `profilo.coach.obiettivo` (massa, mantenimento, deficit);
+  Life conosce solo le fasi deficit e mantenimento, quindi la massa per lui è un mantenimento con più calorie.
   Quello che c'è nel menu conta come mangiato: si segna solo quello che cambia. Una lettura JS il cui nome comincia come una scrittura (`imposta...`, `importa.`) fa
   ridisegnare tutto: mai chiamarla dentro una vista.
 - **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro fumé (`.scheda()`) su

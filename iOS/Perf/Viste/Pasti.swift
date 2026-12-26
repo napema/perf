@@ -94,7 +94,7 @@ struct VistaPasti: View {
     private func resto(_ f: PonteLife.FotoPasti) -> some View {
         Sezione(titolo: "Il quadro") {
             Elenco(rientro: 62) {
-                NavigationLink { PaginaSettimanaPasti() } label: { RigaPorta(simbolo: "calendar", tinta: .corallo, titolo: "La settimana", sotto: "Menu di ogni giorno e media") }
+                NavigationLink { PaginaSettimanaPasti() } label: { RigaPorta(simbolo: "calendar", tinta: .corallo, titolo: "La settimana", sotto: "Che cosa mangi ogni giorno") }
                 NavigationLink { PaginaPeso() } label: { RigaPorta(simbolo: "scalemass.fill", tinta: .lilla, titolo: "Peso", sotto: f.peso.correzione == nil ? "Media della settimana" : "C'è una correzione da guardare", coda: f.peso.media.map { "\(Formati.numero($0, decimali: 1)) kg" }) }
                 NavigationLink { PaginaCibi() } label: { RigaPorta(simbolo: "refrigerator.fill", tinta: .verde, titolo: "I tuoi cibi", sotto: "Quelli da cui nasce il menu") }
                 NavigationLink { PaginaProfiloPasti() } label: { RigaPorta(simbolo: "target", tinta: .ambra, titolo: "Obiettivi e settimana tipo", coda: "\(f.oggi.bersaglio.kcalTesto) kcal") }
@@ -193,15 +193,15 @@ struct MenuGiorno: View {
     private func riga(_ f: PonteLife.Fascia, adesso: Bool) -> some View {
         let vuota = f.stato == .daScegliere || f.stato == .saltato
         return HStack(spacing: 12) {
-            Image(systemName: simboloFascia(f.id)).font(.subheadline.weight(.semibold)).foregroundStyle(vuota ? Color.secondary : .corallo)
-                .frame(width: 34, height: 34).background((vuota ? Color.primary.opacity(0.08) : Color.corallo.opacity(0.17)), in: .circle)
+            Image(systemName: simboloFascia(f.id)).font(.subheadline.weight(.semibold)).foregroundStyle(adesso ? Color.corallo : .secondary)
+                .frame(width: 34, height: 34).background(adesso ? Color.corallo.opacity(0.17) : Color.primary.opacity(0.08), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text("\(f.nome), \(f.ora)").monospacedDigit().foregroundStyle(.secondary)
                     if adesso { Text("Prossimo").foregroundStyle(Color.corallo) } else if f.stato == .cambiato { Text("Cambiato").foregroundStyle(Color.ambra) }
                 }
                 .font(.caption.weight(.medium))
-                Text(f.cosa).font(.subheadline.weight(.semibold)).foregroundStyle(vuota ? .secondary : .primary).lineLimit(2).multilineTextAlignment(.leading)
+                Text(f.cosa).font(.subheadline.weight(.semibold)).foregroundStyle(vuota ? Color.secondary : .primary).lineLimit(2).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 6)
             if f.macro.kcal > 0 { Text(f.macro.kcalTesto).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary) }

@@ -2,23 +2,21 @@ import LifeModuli
 import SwiftUI
 
 /// Che cosa conta a quest'ora, sotto gli anelli. Una cosa sola e un tasto che porta dove serve.
-/// I punti in fondo sono le parti del giorno: si toccano per rileggere le altre.
+/// Si vede solo il momento in cui si è: quello di prima è passato e non torna.
 struct Adesso: View {
     let g: Giornata
-    @State private var scelta: ParteGiorno?
     @State private var linea = false
 
     var body: some View {
         // Le parole cambiano da sole quando passa l'ora, anche con la pagina aperta.
         TimelineView(.everyMinute) { t in
-            let ora = ParteGiorno.di(t.date), parte = scelta ?? ora
+            let parte = ParteGiorno.di(t.date)
             let m = Momenti.momento(parte, g)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
                     if m.diClaude { SegnoClaude(misura: 20) } else { Image(systemName: parte.simbolo).font(.caption.weight(.semibold)).foregroundStyle(Color.corallo).frame(width: 20, height: 20) }
-                    Text(parte == ora ? "Adesso" : parte.nome).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                    Spacer(minLength: 6)
-                    parti(parte, ora)
+                    Text("Adesso").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(m.titolo).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
@@ -35,26 +33,10 @@ struct Adesso: View {
                 }
                 .font(.subheadline.weight(.semibold))
             }
-            .onChange(of: ora) { scelta = nil }
         }
         .sheet(isPresented: $linea) {
             if let l = Letture.s.pagina(.oggi, g.giorno) {
                 FoglioClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? l.breve : l.titolo, breve: l.titolo.isEmpty ? "" : l.breve, cambiato: l.cambiato, lettura: l, quando: Letture.s.quando(g.giorno)))
-            }
-        }
-    }
-
-    private func parti(_ scelta: ParteGiorno, _ ora: ParteGiorno) -> some View {
-        HStack(spacing: 0) {
-            ForEach(ParteGiorno.allCases, id: \.self) { p in
-                Button { tocco(); withAnimation(.snappy) { self.scelta = p == ora ? nil : p } } label: {
-                    Image(systemName: p.simbolo).font(.caption2.weight(.semibold))
-                        .foregroundStyle(p == scelta ? Color.corallo : .secondary.opacity(p == ora ? 0.9 : 0.45))
-                        .frame(width: 28, height: 28).background(Color.corallo.opacity(p == scelta ? 0.16 : 0), in: .circle)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(p.nome)
-                .accessibilityAddTraits(p == scelta ? .isSelected : [])
             }
         }
     }

@@ -17,16 +17,6 @@ enum ParteGiorno: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    var nome: String {
-        switch self {
-        case .mattina: "Stamattina"
-        case .mezzogiorno: "A mezzogiorno"
-        case .pomeriggio: "Oggi pomeriggio"
-        case .sera: "Stasera"
-        case .notte: "Prima di dormire"
-        }
-    }
-
     var simbolo: String {
         switch self {
         case .mattina: "sunrise.fill"

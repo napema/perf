@@ -132,6 +132,18 @@ public extension PonteLife {
         public init() {}
     }
 
+    enum Scopo: String, CaseIterable, Identifiable, Sendable {
+        case massa, mantenimento, deficit
+        public var id: String { rawValue }
+        public var nome: String {
+            switch self {
+            case .massa: "Massa"
+            case .mantenimento: "Mantenimento"
+            case .deficit: "Dimagrire"
+            }
+        }
+    }
+
     struct ProfiloPasti: Equatable, Sendable {
         public struct Scelta: Identifiable, Equatable, Hashable, Sendable {
             public var id: String
@@ -147,6 +159,8 @@ public extension PonteLife {
         public var grassiKg = 0.0
         /// I bersagli seguono il programma di corsa: fase e seduta del giorno.
         public var programma = true
+        /// Massa, mantenimento o deficit: decide le calorie medie della settimana.
+        public var scopo = Scopo.mantenimento
         public var kcalDeficit = 0.0
         public var kcalMantenimento = 0.0
         public var proteine = 0.0
@@ -237,6 +251,8 @@ public extension PonteLife {
     private static func giorno(_ iso: String, _ coach: J, _ sedute: J) -> GiornoPasti {
         let g = pas("calcolo.giornata", .str(iso)), b = pas("calcolo.bersagli", ["iso": .str(iso)])
         let tipo = b.tipo.vero ? pas("coach.TIPI")[b.tipo.t] : .null
+        // Life conosce solo deficit e mantenimento: in massa le sue parole sarebbero sbagliate.
+        let massa = coach.fase.id.t == "mantenimento" && scopo == .massa
         let scostamenti = g.scostamenti.list
         let ore = Dictionary(pas("dati.FASCE").list.map { ($0.id.t, $0.ora.t) }, uniquingKeysWith: { a, _ in a })
         let fasce = g.fasce.list.map { f -> Fascia in
@@ -256,7 +272,8 @@ public extension PonteLife {
                           macro: cambi.isEmpty ? Macro(f.contato) : cambi.reduce(Macro()) { $0 + Macro($1) }, aCasa: regime == "casa")
         }
         return GiornoPasti(
-            data: iso, tipo: tipo.corto.t, colore: tipo.colore.str ?? "#8E8E93", perche: tipo.perche.t, fase: coach.fase.nome.t,
+            data: iso, tipo: tipo.corto.t, colore: tipo.colore.str ?? "#8E8E93", perche: massa && b.tipo.t == "riposo" ? "Oggi non ti alleni: un po' meno carboidrati, le proteine restano uguali." : tipo.perche.t,
+            fase: massa ? Scopo.massa.nome : coach.fase.nome.t,
             bersaglio: Macro(b), totale: Macro(g.totale), fasce: fasce,
             extra: scostamenti.filter { $0.tipo.t == "aggiunta" }.map { Extra(id: $0.id.t, nome: $0.nome.t, ora: $0.ora.t, macro: Macro($0)) },
             sedute: sedute.list.map { SedutaPasti(titolo: $0.titolo.t, ora: $0.ora.t, colore: $0.colore.str ?? "#8E8E93") },
@@ -276,8 +293,32 @@ public extension PonteLife {
         let tutte = pas("coach.pesi").list
         p.pesatoOggi = tutte.last?.data.t == iso
         p.punti = tutte.suffix(40).map { PesoPasti.Punto(data: $0.data.t, kg: $0.kg.d) }
-        if !proposta.isNull { p.correzione = .init(delta: proposta.delta.d, perche: proposta.perche.t) }
+        if scopo == .deficit {
+            if !proposta.isNull { p.correzione = .init(delta: proposta.delta.d, perche: proposta.perche.t) }
+        } else {
+            // La traiettoria di Life arriva a un peso da raggiungere: qui non ce n'è uno.
+            (p.scarto, p.previsto, p.proiezione, p.obiettivo) = (nil, nil, nil, 0)
+            if scopo == .massa { p.correzione = correzioneMassa(iso, a.delta.list.suffix(2).map(\.kgSett.d)) }
+            else if !proposta.isNull { p.correzione = .init(delta: proposta.delta.d, perche: proposta.perche.t) }
+        }
         return p
+    }
+
+    /// In massa il peso deve salire piano: fermo per due settimane non basta, oltre quattro etti è soprattutto grasso.
+    private static func correzioneMassa(_ iso: String, _ kg: [Double]) -> PesoPasti.Correzione? {
+        let ultima = pas("dati.profilo").coach.correzioni.list.last?.data.str
+        if let ultima, Tempo.piuGiorni(ultima, 14) > iso { return nil }
+        guard kg.count == 2, pas("coach.fase", .str(iso)).id == "mantenimento" else { return nil }
+        if kg.allSatisfy({ $0 < 0.1 }) { return .init(delta: 150, perche: "Il peso non sale da due settimane: per costruire muscolo serve qualcosa in più.") }
+        if kg.allSatisfy({ $0 > 0.4 }) { return .init(delta: -150, perche: "Sali di più di quattro etti a settimana da due settimane: sarebbe soprattutto grasso.") }
+        return nil
+    }
+
+    /// Se non l'ha mai scelto lo dice la data in cui finisce il deficit.
+    private static var scopo: Scopo {
+        let c = pas("dati.profilo").coach
+        if let s = Scopo(rawValue: c.obiettivo.t) { return s }
+        return Tempo.oggi() <= (c.fineDeficit.str ?? pas("coach.COACH_DEFAULT").fineDeficit.t) ? .deficit : .mantenimento
     }
 
     /// I cibi per una fascia, divisi come si compone un piatto. `tutti` aggiunge anche quelli delle altre.
@@ -345,6 +386,7 @@ public extension PonteLife {
         (x.obiettivo, x.attivita) = (p.obiettivo.t, p.attivita.t)
         (x.surplus, x.proteineKg, x.grassiKg) = (p.surplusKcal.d, p.proteineGkg.d, p.grassiGkg.d)
         x.programma = c.attivo != false
+        x.scopo = scopo
         (x.kcalDeficit, x.kcalMantenimento, x.proteine, x.correzione) = (c.kcalDeficit.d, c.kcalMantenimento.d, c.proteine.d, c.correzione.d)
         (x.pesoObiettivo, x.fineDeficit) = (c.pesoObiettivo.d, c.fineDeficit.t)
         x.basale = pas("calcolo.metabolismoBasale").d
@@ -443,7 +485,7 @@ public extension PonteLife {
     @MainActor
     static func elimina(_ cibo: String) { if pronto { pas("dati.eliminaPasto", .str(cibo)) } }
 
-    enum VoceProfilo: String, Sendable { case altezzaCm, eta, obiettivo, attivita, surplusKcal, proteineGkg, grassiGkg, attivo, kcalDeficit, kcalMantenimento, proteine, pesoObiettivo, fineDeficit }
+    enum VoceProfilo: String, Sendable { case altezzaCm, eta, obiettivo, attivita, surplusKcal, proteineGkg, grassiGkg, attivo, kcalDeficit, kcalMantenimento, proteine, pesoObiettivo, fineDeficit, kcalMedia }
 
     @MainActor
     static func scrivi(_ voce: VoceProfilo, numero: Double) { scrivi(voce, .num(numero)) }
@@ -457,8 +499,33 @@ public extension PonteLife {
         switch voce {
         case .eta: pas("dati.scriviProfilo", ["etaDichiarata": v, "etaDichiarataIl": .str(Tempo.oggi()), "nascita": ""])
         case .attivo, .kcalDeficit, .kcalMantenimento, .proteine, .pesoObiettivo, .fineDeficit: pas("coach.scriviCoach", .obj([voce.rawValue: v]))
+        // Fuori dal deficit le calorie sono una sola: si scrivono in tutti e due i posti, perché altrove se ne legge uno.
+        case .kcalMedia: pas("coach.scriviCoach", ["kcalDeficit": v, "kcalMantenimento": v])
         default: pas("dati.scriviProfilo", .obj([voce.rawValue: v]))
         }
+    }
+
+    /// Cambia obiettivo e riparte da calorie sensate per lui. Poi si ritoccano a mano.
+    @MainActor
+    static func scegli(_ s: Scopo) {
+        guard pronto else { return }
+        let oggi = Tempo.oggi(), ieri = Tempo.piuGiorni(oggi, -1), pari = (pas("calcolo.mantenimento").d / 50).rounded() * 50
+        guard pari > 0 else { return }
+        var v: J = ["obiettivo": .str(s.rawValue), "inizio": .str(oggi), "correzione": .num(0), "correzioni": .arr([])]
+        switch s {
+        case .massa, .mantenimento:
+            let kcal = J.num(s == .massa ? pari + 350 : pari)
+            v["kcalDeficit"] = kcal
+            v["kcalMantenimento"] = kcal
+            v["fineDeficit"] = .str(ieri)
+            v["pesoObiettivo"] = .null
+        case .deficit:
+            v["kcalDeficit"] = .num(pari - 300)
+            v["kcalMantenimento"] = .num(pari)
+            v["fineDeficit"] = .str(Tempo.piuGiorni(oggi, 56))
+            v["pesoObiettivo"] = .num((pas("dati.pesoAttuale").d - 2).rounded())
+        }
+        pas("coach.scriviCoach", v)
     }
 
     /// Casa, fuori, saltato, e da capo.

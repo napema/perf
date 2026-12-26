@@ -16,6 +16,8 @@ struct PaginaSettimanaPasti: View {
     @State private var pianifica: GiorniMenu?
     @State private var rifare = false
     @State private var errore: String?
+    @State private var scelto: PastoScelto?
+    @State private var passati = false
 
     var body: some View {
         let _ = Moduli.s.versione
@@ -23,30 +25,23 @@ struct PaginaSettimanaPasti: View {
         Pagina(colori: [.corallo]) {
             frecce(s)
             if let s {
-                Vetro(spazio: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("In media al giorno").font(.caption).foregroundStyle(.secondary)
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(s.media.kcalTesto).font(.title2.weight(.bold)).fontDesign(.rounded)
-                                Text("di \(s.bersaglio.kcalTesto) kcal").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .monospacedDigit()
-                        }
-                        Spacer()
-                        if s.confermata { Label("Confermata", systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Color.verde) }
-                    }
-                    BarreMacro(macro: s.media, bersaglio: s.bersaglio)
-                }
-                Sezione(titolo: "I giorni") {
-                    Elenco { ForEach(s.giorni) { g in NavigationLink { PaginaGiornoPasti(giorno: g.data) } label: { riga(g) } } }
-                }
+                let oggi = Formati.iso(Date()), indietro = s.giorni.filter { $0.data < oggi }
                 if let errore { Label(errore, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.ambra) }
-                if spostamento >= 0 { azioni(s) }
+                if !s.esiste, spostamento >= 0 { azioni(s) }
+                // Si parte da oggi: quello che si è già mangiato sta in fondo, chiuso.
+                ForEach(spostamento == 0 ? s.giorni.filter { $0.data >= oggi } : s.giorni) { giorno($0) }
+                if spostamento == 0, !indietro.isEmpty {
+                    Button(passati ? "Nascondi i giorni passati" : "Mostra i giorni passati") { tocco(); withAnimation(.snappy) { passati.toggle() } }
+                        .font(.footnote.weight(.semibold)).frame(maxWidth: .infinity)
+                    if passati { ForEach(indietro) { giorno($0) } }
+                }
+                if s.esiste, spostamento >= 0 { azioni(s) }
+                media(s)
             }
         }
         .navigationTitle("La settimana")
         .toolbarTitleDisplayMode(.inline)
+        .sheet(item: $scelto) { FoglioPasto(scelto: $0) }
         .fullScreenCover(item: $pianifica) { Pianifica(giorni: $0.giorni) }
         .confirmationDialog("Hai toccato questo menu a mano", isPresented: $rifare, titleVisibility: .visible) {
             Button("Rifallo da capo", role: .destructive) { genera(s) }
@@ -68,23 +63,53 @@ struct PaginaSettimanaPasti: View {
         }
     }
 
-    private func riga(_ g: PonteLife.GiornoPasti) -> some View {
-        let quota = g.bersaglio.kcal > 0 ? g.totale.kcal / g.bersaglio.kcal : 0
-        return HStack(spacing: 12) {
-            Circle().fill(Color.esa(g.colore)).frame(width: 9, height: 9)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(nomeGiorno(g.data)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(g.incerte > 0 ? "\(g.tipo), \(g.incerte) da scegliere" : g.tipo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    /// Un giorno: che cosa si mangia, pasto per pasto. I conti stanno nella pagina del giorno.
+    private func giorno(_ g: PonteLife.GiornoPasti) -> some View {
+        let fasce = g.fasce.filter { $0.stato != .nonPrevisto }
+        return Vetro(spazio: 11) {
+            NavigationLink { PaginaGiornoPasti(giorno: g.data) } label: {
+                HStack(spacing: 8) {
+                    Text(nomeGiorno(g.data)).font(.headline)
+                    Spacer(minLength: 8)
+                    Text(g.tipo).font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 5) {
-                Text(g.totale.kcalTesto).font(.subheadline.weight(.semibold)).monospacedDigit()
-                Barra(quota: quota, colore: abs(quota - 1) <= 0.08 ? .verde : .ambra, altezza: 4).frame(width: 60)
+            .buttonStyle(.plain)
+            if fasce.allSatisfy({ $0.stato == .daScegliere }), g.extra.isEmpty {
+                Text("Menu da scrivere").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ForEach(fasce) { f in
+                    Button { tocco(); scelto = PastoScelto(giorno: g.data, fascia: f) } label: { pasto(f.nome, f.cosa, vuoto: f.stato == .daScegliere || f.stato == .saltato) }.buttonStyle(.plain)
+                }
+                ForEach(g.extra) { pasto("In più", $0.nome, vuoto: false) }
             }
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    private func pasto(_ nome: String, _ cosa: String, vuoto: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(nome).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8).frame(width: 76, alignment: .leading)
+            Text(cosa).font(.subheadline).foregroundStyle(vuoto ? Color.secondary : .primary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func media(_ s: PonteLife.SettimanaPasti) -> some View {
+        Vetro(spazio: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("In media al giorno").font(.caption).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(s.media.kcalTesto).font(.title2.weight(.bold)).fontDesign(.rounded)
+                    Text("di \(s.bersaglio.kcalTesto) kcal").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+            }
+            BarreMacro(macro: s.media, bersaglio: s.bersaglio)
+        }
     }
 
     private func azioni(_ s: PonteLife.SettimanaPasti) -> some View {
@@ -220,7 +245,7 @@ struct Pianifica: View {
             Elenco(rientro: 62) {
                 ForEach(g?.fasce.filter(\.aCasa) ?? []) { f in
                     Button { tocco(); scelto = PastoScelto(giorno: d, fascia: f) } label: {
-                        RigaPorta(simbolo: simboloFascia(f.id), tinta: f.stato == .daScegliere ? .ambra : .corallo, titolo: f.cosa, sotto: f.nome, coda: f.macro.kcal > 0 ? f.macro.kcalTesto : nil)
+                        RigaPorta(simbolo: simboloFascia(f.id), tinta: f.stato == .daScegliere ? .ambra : .secondary, titolo: f.cosa, sotto: f.nome, coda: f.macro.kcal > 0 ? f.macro.kcalTesto : nil)
                     }
                 }
             }
@@ -361,7 +386,7 @@ struct PaginaPeso: View {
                 HStack {
                     Dato(nome: "Media di 7 giorni", valore: p.media.map { Formati.numero($0, decimali: 1) } ?? "-", unita: "kg")
                     Dato(nome: "Alla settimana", valore: p.velocita.map { segno($0, 2) } ?? "-", unita: "kg")
-                    Dato(nome: "Obiettivo", valore: p.obiettivo > 0 ? Formati.numero(p.obiettivo, decimali: 1) : "-", unita: "kg")
+                    if p.obiettivo > 0 { Dato(nome: "Obiettivo", valore: Formati.numero(p.obiettivo, decimali: 1), unita: "kg") }
                 }
                 GraficoLinea(punti: p.punti.compactMap { x in Formati.daISO(x.data).map { Punto(ora: $0, valore: x.kg) } }, colore: .lilla, decimali: 1, unita: "kg")
             }
@@ -381,15 +406,15 @@ struct PaginaPeso: View {
                 PulsantePieno(testo: p.pesatoOggi ? "Correggi il peso di oggi" : "Segna il peso di oggi", simbolo: "scalemass.fill") { withAnimation { scrive = true } }
             }
             if let errore { Label(errore, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.ambra) }
-            Sezione(titolo: "Rispetto al piano") {
+            if p.obiettivo > 0 { Sezione(titolo: "Rispetto al piano") {
                 Elenco {
                     riga("Oggi dovresti stare a", p.previsto.map { "\(Formati.numero($0, decimali: 1)) kg" })
                     riga("Quanto ti scosti", p.scarto.map { "\(segno($0, 1)) kg" })
                     riga("Dove arrivi a questo ritmo", p.proiezione.map { "\(Formati.numero($0, decimali: 1)) kg" })
                     riga("Pesate nella media", "\(p.pesate)")
                 }
-            }
-            Spiega(titolo: "Come si legge", testo: "Il peso di un giorno sale e scende di un chilo per acqua, sale e cene tardi. Conta la media dei sette giorni. Se per due settimane resta lontana dal piano, qui compare una correzione alle calorie: si applica solo se la tocchi.")
+            } }
+            Spiega(titolo: "Come si legge", testo: "Il peso di un giorno sale e scende di un chilo per acqua, sale e cene tardi. Conta la media dei sette giorni. Se per due settimane non va dove vuoi, qui compare una correzione alle calorie: si applica solo se la tocchi.")
         }
         .navigationTitle("Peso")
         .toolbarTitleDisplayMode(.inline)
@@ -584,11 +609,21 @@ struct PaginaProfiloPasti: View {
 
     @ViewBuilder
     private func conProgramma(_ p: PonteLife.ProfiloPasti) -> some View {
-        passo("In deficit", p.kcalDeficit, 50, 1200...5000, "kcal") { PonteLife.scrivi(.kcalDeficit, numero: $0) }
-        passo("In mantenimento", p.kcalMantenimento, 50, 1200...6000, "kcal") { PonteLife.scrivi(.kcalMantenimento, numero: $0) }
-        passo("Proteine", p.proteine, 5, 40...300, "g") { PonteLife.scrivi(.proteine, numero: $0) }
-        passo("Peso da raggiungere", p.pesoObiettivo, 0.5, 40...150, "kg", 1) { PonteLife.scrivi(.pesoObiettivo, numero: $0) }
-        DatePicker("Entro il", selection: Binding(get: { Formati.daISO(p.fineDeficit) ?? Date() }, set: { PonteLife.scrivi(.fineDeficit, testo: Formati.iso($0)) }), displayedComponents: .date).font(.subheadline)
+        HStack {
+            Text("Che cosa vuoi").font(.subheadline)
+            Spacer(minLength: 8)
+            Picker("Che cosa vuoi", selection: Binding(get: { p.scopo }, set: { PonteLife.scegli($0) })) { ForEach(PonteLife.Scopo.allCases) { Text($0.nome).tag($0) } }.labelsHidden()
+        }
+        if p.scopo == .deficit {
+            passo("Calorie medie", p.kcalDeficit, 25, 1200...5000, "kcal") { PonteLife.scrivi(.kcalDeficit, numero: $0) }
+        } else {
+            passo("Calorie medie", p.kcalMantenimento, 25, 1200...6000, "kcal") { PonteLife.scrivi(.kcalMedia, numero: $0) }
+        }
+        passo("Proteine", p.proteine, 2, 40...300, "g") { PonteLife.scrivi(.proteine, numero: $0) }
+        if p.scopo == .deficit {
+            passo("Peso da raggiungere", p.pesoObiettivo, 0.5, 40...150, "kg", 1) { PonteLife.scrivi(.pesoObiettivo, numero: $0) }
+            DatePicker("Entro il", selection: Binding(get: { Formati.daISO(p.fineDeficit) ?? Date() }, set: { PonteLife.scrivi(.fineDeficit, testo: Formati.iso($0)) }), displayedComponents: .date).font(.subheadline)
+        }
         if p.correzione != 0 { riga("Correzioni applicate", "\(Formati.numero(p.correzione)) kcal") }
     }
 
