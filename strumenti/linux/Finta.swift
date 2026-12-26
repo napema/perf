@@ -43,6 +43,15 @@ enum Fonti {
 //OROLOGIO
 }
 
+/// Dove porterebbe un tocco su un avviso.
+@MainActor
+final class Giro {
+    static let s = Giro()
+    var ultimo = ""
+    func vai(_ pagina: String, _ id: String = "") { ultimo = "\(pagina)/\(id)" }
+    func apri(_ u: URL) { ultimo = u.absoluteString }
+}
+
 @MainActor
 final class Moduli {
     static let s = Moduli()
