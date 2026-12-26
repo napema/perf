@@ -1,0 +1,23 @@
+# Le prove di Perf: scenari con dati inventati, su un iPhone simulato. Non crea nessuna app da installare.
+# Le foto delle pagine non escono da qui: con le icone di Gaal non possono stare in un artifact pubblico.
+name: Prove di Perf
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: prova-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  punteggi:
+    name: Formule dei punteggi
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | head -20
+          cd Packages/WellnessKit && swift test --filter HealthScoringTests 2>&1 | tail -40
