@@ -324,9 +324,11 @@ enum Salute {
         for t in tipi {
             let q = HKObserverQuery(sampleType: t, predicate: nil) { @Sendable _, finito, errore in
                 guard errore == nil else { finito(); return }
-                // Si conferma subito: dopo tre conferme mancate iOS smette di svegliare l'app.
+                // Si conferma senza aspettare la fine: dopo tre conferme mancate iOS smette di svegliare l'app.
                 Task {
                     async let lavoro: Void = alCambio()
+                    // Mezzo secondo, perché il lavoro faccia in tempo a chiedere di restare acceso.
+                    try? await Task.sleep(for: .seconds(0.5))
                     finito()
                     await lavoro
                 }
