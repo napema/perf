@@ -7,6 +7,13 @@ Quando succede qualcosa di nuovo decide prima **una linea sola per la giornata**
 per ogni seduta tenendosi a quella. A dati uguali, "aggiorna" non cambia una parola. Se cambia idea, dice quale fatto nuovo gliel'ha
 fatta cambiare. Quando premi Ricalibra, propone come rimettere in riga il piano. Il piano cambia solo se premi Applica.
 
+Scrive anche:
+
+- **i momenti**: una cosa diversa per mattina, mezzogiorno, pomeriggio, sera e notte, con corpo e impegni insieme. Vanno in Oggi, nel widget e nella Home di Life
+  (`perf_momenti`, in parole generali e senza numeri di allenamento);
+- **la settimana**: la domenica sera, com'è andata e che cosa cambiare;
+- **i lavori che chiedi con un tasto**: stima di un pasto, idee, menu, una seduta nuova (`perf_domande.richieste`, risposta in `perf_lavori`).
+
 - Non apre porte e non espone Claude come API: parla solo verso fuori, con Life e con Anthropic.
 - In chat può leggere i dati di Life e, se glielo chiedi, spostare o cambiare una seduta. Nient'altro.
 - Ricorda quello che gli scrivi in "Cosa sa di te" e quello che impara parlando. Lo leggi e lo cancelli da Perf.
