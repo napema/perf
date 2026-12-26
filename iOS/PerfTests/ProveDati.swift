@@ -109,6 +109,20 @@ struct ProveDati {
         #expect(Polso.unaSerie(["a": garmin], giorni: 40) == garmin)
     }
 
+    @Test("Anche senza giorni insieme il passato si allinea, ma non prima di tre giorni")
+    func cambioSecco() {
+        func serie(_ nuovi: Int) -> [Double?] {
+            let garmin: [Double?] = (0..<40).map { $0 < 40 - nuovi ? 52 + Double($0 % 3) : nil }
+            let fitbit: [Double?] = (0..<40).map { $0 >= 40 - nuovi ? 57 + Double($0 % 3) : nil }
+            return Polso.unaSerie(["com.garmin.connect.mobile": garmin, "com.fitbit.FitbitMobile": fitbit], giorni: 40)
+        }
+        #expect(serie(2)[10] == 53)
+        for n in [3, 6, 12] { #expect(abs((serie(n)[10] ?? 0) - 58) <= 1, "\(n) giorni") }
+        // Un numero assurdo non trascina con sé il passato.
+        let a = Polso.unaSerie(["com.garmin.x": Array(repeating: 52, count: 20) + Array(repeating: nil, count: 5), "com.fitbit.x": Array(repeating: nil, count: 20) + Array(repeating: 90, count: 5)], giorni: 25)
+        #expect(a[3] == 52)
+    }
+
     @Test("La stessa corsa da due app conta una volta")
     func doppioni() {
         let g = Finti.giorno("2026-12-10")

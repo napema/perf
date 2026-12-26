@@ -282,7 +282,8 @@ extension ProveVita {
         }
         #expect(Salute.chieste.count == 2, "\(Salute.chieste)")
         #expect(Salute.chieste.first == 215 && (Salute.chieste.last ?? 215) < 30, "la seconda è solo il pezzo nuovo")
-        #expect(UIApplication.shared.chiesti - chiesti == 7 && UIApplication.shared.resi - resi == 7, "il tempo chiesto a iOS si restituisce sempre")
+        let (presi, dati) = (UIApplication.shared.chiesti - chiesti, UIApplication.shared.resi - resi)
+        #expect(presi == 7 && dati == 7, "il tempo chiesto a iOS si restituisce sempre")
         #expect(m.storico.allenamenti.contains { $0.id == "nuova" } && !m.ricalcola && m.inCorso == nil && !m.inAttesa)
         if Finti.c.isDate(adesso.addingTimeInterval(-3600), inSameDayAs: adesso) { #expect(m.oggi?.allenamenti.contains { $0.id == "nuova" } == true) }
         #expect(WidgetCenter.shared.volte > widget)

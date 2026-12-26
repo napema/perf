@@ -108,11 +108,21 @@ enum Polso: Int, Sendable, Comparable {
         guard var esito = ordine.first?.value else { return Array(repeating: nil, count: giorni) }
         for (_, serie) in ordine.dropFirst() {
             let scarti = zip(esito, serie).compactMap { a, b in a.flatMap { a in b.map { a - $0 } } }.sorted()
-            // Meno di tre giorni insieme non dicono di quanto sono diversi.
-            let sfasamento = scarti.count >= 3 ? scarti[scarti.count / 2] : 0
+            // Meno di tre giorni insieme non dicono di quanto sono diversi: si confrontano le due settimane attorno al cambio.
+            let sfasamento = scarti.count >= 3 ? scarti[scarti.count / 2] : Self.salto(da: serie, a: esito)
             for i in esito.indices where esito[i] == nil && serie.indices.contains(i) { esito[i] = serie[i].map { $0 + sfasamento } }
         }
         return esito
+    }
+
+    /// Chi cambia orologio da un giorno all'altro non ha giorni insieme. In due settimane un cuore a riposo si sposta poco:
+    /// se il numero cambia di colpo è l'orologio. Oltre un quinto non ci si crede.
+    private static func salto(da vecchia: [Double?], a nuova: [Double?]) -> Double {
+        guard let inizio = nuova.firstIndex(where: { $0 != nil }) else { return 0 }
+        let prima = vecchia.prefix(inizio).suffix(14).compactMap { $0 }.sorted(), dopo = nuova[inizio...].prefix(14).compactMap { $0 }.sorted()
+        guard prima.count >= 5, dopo.count >= 3 else { return 0 }
+        let centro = prima[prima.count / 2], scarto = dopo[dopo.count / 2] - centro
+        return abs(scarto) <= centro / 5 ? scarto : 0
     }
 }
 

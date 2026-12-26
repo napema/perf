@@ -28,6 +28,7 @@ enum AppOrologio: String, CaseIterable, Identifiable {
             "Apri Google Health e aspetta che il bracciale finisca di sincronizzare.",
             "In Google Health tocca l'icona dei dispositivi in alto a sinistra, poi le app partner, poi Apple Salute, e accendila: di norma è spenta.",
             "In Impostazioni di iPhone, App, Salute, Accesso dati e dispositivi, Google Health: attiva tutto quello che può scrivere.",
+            "Vieni dal Garmin? Per tre notti portali tutti e due: Perf allinea il passato e il recupero non fa salti.",
         ]
         }
     }
