@@ -84,12 +84,18 @@ enum Momenti {
         case .sera:
             if let a = aperta {
                 let corta = a.haMinima ? "C'è la versione corta\(a.minutiMinima.map { " da \($0) minuti" } ?? ""), oppure la sposti." : "Se è tardi conviene spostarla."
-                return Momento(titolo: "La seduta è ancora lì", testo: "\(a.titolo). \(corta)", fare: "Decidi", porta: "seduta")
+                return Momento(titolo: "La seduta è ancora lì", testo: "\(a.titolo). \(forseFatta(a))\(corta)", fare: "Decidi", porta: "seduta")
             }
             if let c = mangiare(p) { return c }
             return sonno(g)
         case .notte: return sonno(g)
         }
+    }
+
+    /// Una corsa ancora aperta spesso è solo rimasta sull'orologio: Garmin la passa quando si apre la sua app.
+    static func forseFatta(_ s: PonteLife.Seduta) -> String {
+        guard s.haCorsa, Motore.s.storico.allenamenti.contains(where: { $0.corsa && $0.fonte.lowercased().contains("connect") && $0.inizio > Date().addingTimeInterval(-21 * 86_400) }) else { return "" }
+        return "Se l'hai corsa, apri Garmin Connect. "
     }
 
     private static func ora(_ s: PonteLife.Seduta) -> String { s.ora.map { " alle \($0)" } ?? "" }

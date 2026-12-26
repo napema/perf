@@ -32,7 +32,8 @@ struct ProveVita {
     /// Un testo che si può leggere: niente pezzi vuoti, doppi punti o parole del codice.
     func leggibile(_ t: String, _ dove: String) {
         #expect(!t.isEmpty, "\(dove): vuoto")
-        for x in ["nil", "Optional", "nan", "..", "  ", " .", " ,", ",.", "null"] { #expect(!t.contains(x), "\(dove): \(t)") }
+        for x in ["Optional", "..", "  ", " .", " ,", ",."] { #expect(!t.contains(x), "\(dove): \(t)") }
+        for x in t.lowercased().split(whereSeparator: { !$0.isLetter }) { #expect(!["nil", "nan", "null", "inf"].contains(String(x)), "\(dove): \(t)") }
     }
 
     @Test("Da Life arrivano impegni, sedute e cose da fare, ognuno nel suo giorno")
@@ -128,6 +129,14 @@ struct ProveVita {
                 }
             }
         }
+    }
+
+    @Test("Una corsa ancora aperta ricorda Garmin Connect solo a chi il Garmin lo usa")
+    func ancoraAperta() async throws {
+        let corsa = FintaLife.seduta("a", oggi), pesi = FintaLife.seduta("b", oggi, corsa: false, palestra: true)
+        #expect(Momenti.forseFatta(corsa).contains("Garmin") && Momenti.forseFatta(pesi).isEmpty)
+        Motore.s.storico.allenamenti = Motore.s.storico.allenamenti.map { var a = $0; a.fonte = "Google Health"; return a }
+        #expect(Momenti.forseFatta(corsa).isEmpty)
     }
 
     @Test("Il consiglio di Claude lascia il posto quando la seduta è fatta")

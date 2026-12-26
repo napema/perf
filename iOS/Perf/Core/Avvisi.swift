@@ -242,7 +242,7 @@ enum Avvisi {
         let altro = Motore.s.storico.allenamenti.contains { $0.minuti >= 15 && $0.inizio > giorno.addingTimeInterval((inizio - 240) * 60) && c.isDate($0.inizio, inSameDayAs: giorno) }
         if oltre > quando.addingTimeInterval(7200), !altro {
             let corta = s.haMinima ? "C'è la versione corta\(s.minutiMinima.map { ", \($0) minuti" } ?? ""), oppure la sposti." : "Se oggi non va, spostala: il piano si sistema."
-            voci.append(Voce(tipo: .aperta, chi: s.id, quando: oltre, titolo: "\(s.titolo) è ancora aperta", testo: corta, apri: "perf://seduta/\(s.id)", gruppo: s.haMinima ? "aperta" : "apertaSenzaCorta"))
+            voci.append(Voce(tipo: .aperta, chi: s.id, quando: oltre, titolo: "\(s.titolo) è ancora aperta", testo: Momenti.forseFatta(s) + corta, apri: "perf://seduta/\(s.id)", gruppo: s.haMinima ? "aperta" : "apertaSenzaCorta"))
         }
         return voci
     }
