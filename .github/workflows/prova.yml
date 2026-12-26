@@ -34,6 +34,13 @@ jobs:
           let package = Package(name: "p", targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
           E
           cd /tmp/p && swift test 2>&1 | tee prova.log | grep -E "error:|✘|Test run|issue" | tail -60; test "${PIPESTATUS[0]}" = 0
+  conti:
+    name: I conti e il Fitbit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash strumenti/prova-linux.sh
   app:
     name: Perf su un iPhone simulato
     if: inputs.mac != 'no'
