@@ -132,11 +132,12 @@ private struct Corpo: View {
         Anelli(g: g)
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         ForEach(ordine.visibili) { pezzo($0) }
-        Elenco(rientro: 62) {
-            Button { tocco(); Giro.s.diario = true } label: { RigaPorta(simbolo: "book.fill", tinta: .verde, titolo: "Diario") }
-            NavigationLink { TutteLeMisure() } label: { RigaPorta(simbolo: "square.grid.2x2.fill", tinta: .azzurro, titolo: "Tutte le categorie") }
-            Button { tocco(); modifica = true } label: { RigaPorta(simbolo: "slider.horizontal.3", tinta: .secondary, titolo: "Modifica Oggi") }
+        VStack(spacing: 12) {
+            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
+            NavigationLink { TutteLeMisure() } label: { porta("Tutte le categorie", "square.grid.2x2") }
+            Button { tocco(); modifica = true } label: { porta("Modifica Oggi", "slider.horizontal.3") }
         }
+        .buttonStyle(.plain)
         .sheet(isPresented: $modifica) { ModificaOggi() }
     }
 
@@ -226,6 +227,17 @@ private struct ModificaOggi: View {
         }
         .presentationDetents([.medium, .large])
     }
+}
+
+private func porta(_ nome: String, _ simbolo: String) -> some View {
+    HStack {
+        Label(nome, systemImage: simbolo).font(.subheadline.weight(.semibold))
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+    }
+    .padding(16)
+    .contentShape(Rectangle())
+    .scheda(viva: true)
 }
 
 /// Il monitor della salute: ogni misura della notte contro la sua norma.

@@ -24,6 +24,7 @@ struct VistaChiedi: View {
     @Environment(\.dismiss) private var chiudi
     @State private var testo = ""
     @FocusState private var attivo: Bool
+    private static let fondo = "fondo"
     @AppStorage("perf.chi") private var scelta = ""
     private var ai: Intelligenza { .s }
     private var coach: Coach { .s }
@@ -87,12 +88,25 @@ struct VistaChiedi: View {
                         }
                         if righe.isEmpty { inizio }
                         ForEach(righe) { m in bolla(m).id(m.id) }
+                        Color.clear.frame(height: 1).id(Self.fondo)
                     }
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Si apre sull'ultimo messaggio, non sul primo.
+                .defaultScrollAnchor(righe.isEmpty ? .top : .bottom, for: .initialOffset)
+                .task(id: chi) {
+                    guard !righe.isEmpty else { return }
+                    lettore.scrollTo(Self.fondo, anchor: .bottom)
+                    // Il foglio finisce di salire e la barra in basso prende posto un attimo dopo.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if !Task.isCancelled { lettore.scrollTo(Self.fondo, anchor: .bottom) }
+                }
                 .onChange(of: righe.last) { _, _ in
-                    if let id = righe.last?.id { withAnimation { lettore.scrollTo(id, anchor: .bottom) } }
+                    if !righe.isEmpty { withAnimation { lettore.scrollTo(Self.fondo, anchor: .bottom) } }
+                }
+                .onChange(of: attivo) { _, scrivo in
+                    if scrivo, !righe.isEmpty { withAnimation { lettore.scrollTo(Self.fondo, anchor: .bottom) } }
                 }
             }
             .background { SfondoVivo(colori: [.corallo]) }
