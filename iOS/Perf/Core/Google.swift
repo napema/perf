@@ -38,7 +38,6 @@ final class Google {
     private nonisolated static let rete: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12
-        c.waitsForConnectivity = false
         return URLSession(configuration: c)
     }()
 
