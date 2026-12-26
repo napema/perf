@@ -35,7 +35,7 @@ public final class Regia: ObservableObject {
 
     @Published var piena: Piena? { didSet { if piena != nil { aperta = true } } }
     @Published var carta: Carta?
-    @Published var pronta = false
+    @Published public internal(set) var pronta = false
     private var avviata: String?
     private var dopo: String?
     /// Vero finché il player non è davvero sparito dallo schermo.

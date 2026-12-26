@@ -128,6 +128,8 @@ public extension PonteLife {
         public var pesatoOggi = false
         public var punti: [Punto] = []
         public var correzione: Correzione?
+
+        public init() {}
     }
 
     struct ProfiloPasti: Equatable, Sendable {
