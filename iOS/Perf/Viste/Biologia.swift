@@ -29,7 +29,7 @@ struct VistaBiologia: View {
                         HStack {
                             Text(x.nome).font(.subheadline)
                             Spacer()
-                            Text("\(Formati.numero(esami.valori[x.rawValue] ?? 0, decimali: 1)) \(x.unita)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            Text("\(Formati.esatto(esami.valori[x.rawValue] ?? 0)) \(x.unita)").font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
                     }
                     Button(esami.valori.isEmpty ? "Scrivi i valori" : "Modifica", systemImage: "square.and.pencil") { scrivi = true }.buttonStyle(.glass)
@@ -274,7 +274,7 @@ private struct RigaBiomarcatore: View {
 private struct FoglioEsami: View {
     @Environment(\.dismiss) private var chiudi
     @State private var data = ArchivioEsami.leggi().data
-    @State private var testi: [String: String] = ArchivioEsami.leggi().valori.mapValues { Formati.numero($0, decimali: 1) }
+    @State private var testi: [String: String] = ArchivioEsami.leggi().valori.mapValues(Formati.esatto)
 
     private func numero(_ e: Esame) -> Double? {
         guard let t = testi[e.rawValue]?.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: "."), !t.isEmpty else { return nil }

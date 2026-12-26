@@ -453,10 +453,23 @@ public extension PonteLife {
     }
 
     /// Riempie la settimana da sola. Torna il motivo, se non ci riesce.
+    /// Life riscrive tutti e sette i giorni, ma il menu passato conta come mangiato: quello, e i giorni non chiesti, si rimettono com'erano.
     @MainActor
-    static func genera(_ lunedi: String) -> String? {
+    static func genera(_ lunedi: String, solo giorni: [String]? = nil) -> String? {
         guard pronto else { return "Life non è pronta." }
+        let oggi = Tempo.oggi(), c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let ora = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        let fasce = pas("dati.FASCE").list.map { ($0.id.t, $0.ora.t) }
+        var prima: [(giorno: String, fascia: String, voci: [String])] = []
+        for d in (0..<7).map({ Tempo.piuGiorni(lunedi, $0) }) where d <= oggi || giorni?.contains(d) == false {
+            for (id, quando) in fasce {
+                let voci = menu(d, id)
+                // Di oggi restano i pasti già passati, se c'erano.
+                if d != oggi || giorni?.contains(d) == false || quando <= ora && !voci.isEmpty { prima.append((d, id, voci)) }
+            }
+        }
         let e = pas("piano.assicuraPiano", .str(lunedi), ["forza": true])
+        if e.creato.vero { for p in prima { scegli(p.giorno, p.fascia, p.voci) } }
         return e.creato.vero ? nil : e.motivo.str ?? "Servono più cibi salvati."
     }
 

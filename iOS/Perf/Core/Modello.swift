@@ -540,6 +540,12 @@ enum Formati {
         return valore.formatted(.number.precision(.fractionLength(decimali)).locale(it))
     }
 
+    /// Il numero com'è stato scritto, senza arrotondarlo: una creatinina di 0,87 non è 0,9.
+    static func esatto(_ valore: Double) -> String {
+        guard valore.isFinite else { return "-" }
+        return valore.formatted(.number.precision(.fractionLength(0...3)).grouping(.never).locale(it))
+    }
+
     static func intero(_ valore: Int?) -> String { valore.map(String.init) ?? "-" }
 
     static func dentro24(_ ore: Double) -> Double {

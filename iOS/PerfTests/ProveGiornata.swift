@@ -141,6 +141,7 @@ struct ProveTesti {
         #expect(Formati.ora(Optional<Double>.none) == "-" && Formati.ora(.nan) == "-")
         #expect(Formati.durata(7.999) == "8 h 00" && Formati.durata(0.5) == "30 min")
         #expect(Formati.numero(.infinity) == "-")
+        #expect(Formati.esatto(0.87) == "0,87" && Formati.esatto(88) == "88" && Formati.esatto(13.25) == "13,25")
         for d in ["2026-01-01", "2028-02-29", "2026-12-31"] { #expect(Formati.daISO(d).map(Formati.iso) == d) }
         #expect(Formati.daISO("ieri") == nil)
     }

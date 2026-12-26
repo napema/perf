@@ -45,7 +45,7 @@ struct PaginaSettimanaPasti: View {
         .fullScreenCover(item: $pianifica) { Pianifica(giorni: $0.giorni) }
         .confirmationDialog("Hai toccato questo menu a mano", isPresented: $rifare, titleVisibility: .visible) {
             Button("Rifallo da capo", role: .destructive) { genera(s) }
-        } message: { Text("Le tue scelte di questa settimana si perdono.") }
+        } message: { Text("Le scelte fatte da oggi in poi si perdono. I giorni passati restano come sono.") }
     }
 
     private func frecce(_ s: PonteLife.SettimanaPasti?) -> some View {
@@ -307,7 +307,7 @@ struct Pianifica: View {
         tocco()
         errore = nil
         let settimane = Set(giorni.map { PonteLife.lunedi($0) })
-        for l in settimane.sorted() { if let e = PonteLife.genera(l) { errore = e } }
+        for l in settimane.sorted() { if let e = PonteLife.genera(l, solo: giorni) { errore = e } }
         if errore == nil { toccoRiuscito() }
     }
 
