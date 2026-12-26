@@ -165,12 +165,14 @@ struct ProveACaso {
             let t = adesso.addingTimeInterval(Double.random(in: -400_000...90_000, using: &r))
             b.sonno.append(ScoringSleepSample(stage: ["core", "deep", "rem", "awake", "boh"].randomElement(using: &r) ?? "", start: t, end: t.addingTimeInterval(Double.random(in: -3600...40_000, using: &r)), source: ["a", "com.fitbit.x", "com.garmin.y"].randomElement(using: &r) ?? ""))
         }
-        b.eta = [nil, 22, 0, 130].randomElement(using: &r) ?? nil
+        let eta: [Double?] = [nil, 22, 0, 130]
+        b.eta = eta[Int.random(in: 0..<4, using: &r)]
         b.togliRiposiImpossibili(adesso: adesso)
         b.stimaVO2()
         _ = b.lungo(adesso: adesso)
-        let passo = [5.0, 60, 600].randomElement(using: &r) ?? 60, c = b
-        try await Salute.$minuti.withValue(seme % 3 == 0 ? { _, _, _ in [] } : ProveCambio.minuti(ogni: passo)) {
+        let passo: Double = [5.0, 60, 600].randomElement(using: &r) ?? 60, c = b
+        let niente: @Sendable (Metrica, Date, Date) -> [ScoringTimedValue] = { _, _, _ in [] }
+        try await Salute.$minuti.withValue(seme % 3 == 0 ? niente : ProveCambio.minuti(ogni: passo)) {
             for giorno in c.giorni.suffix(2) {
                 let g = try #require(await Motore.calcola(c, giorno: giorno, adesso: adesso)).0
                 for p in Punteggio.allCases { if let v = g.punteggio(p) { #expect((0...100).contains(v), "\(p.nome) \(v)") } }
