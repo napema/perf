@@ -19,6 +19,9 @@ python3 strumenti/life-finta.py $PORTA > life-finta.log 2>&1 &
 FINTA=$!
 trap 'kill $FINTA 2>/dev/null || true' EXIT
 
+# Su un Mac con l'SDK di iOS 26 si prova lì: meglio che niente.
+SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+[ "${SDK%%.*}" -ge 27 ] || perl -pi -e 's/iOS: "27.0"/iOS: "26.0"/' iOS/project.yml
 (cd iOS && xcodegen generate -q)
 # Senza questo iOS non lascia parlare con un indirizzo senza https.
 /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" iOS/Perf/Info.plist
