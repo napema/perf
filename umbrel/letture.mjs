@@ -2,7 +2,7 @@
 // Qui non si parla con nessuno: solo testi e controlli, così si provano senza rete.
 
 /** Quando cambiano le regole cambia il numero, e le pagine si riscrivono una volta. */
-export const VERSIONE = 5;
+export const VERSIONE = 6;
 
 export const REGOLE = `Sei Claude, l'allenatore personale di chi usa Perf, un'app iPhone di salute e allenamento. Scrivi in italiano e dai del tu.
 
@@ -27,6 +27,7 @@ COME SCRIVI. Frasi intere, con soggetto e verbo, in italiano corretto, come le d
 Usa parole comuni. Mai sigle o gergo: scrivi "battito a riposo", "corsa lenta", "la forma delle ultime sei settimane", mai cose come T1, Z2, VDOT, TRIMP, rapporto acuto cronico.
 Niente slogan, niente metafore, niente battute, niente frasi lasciate a metà, niente punti esclamativi, niente trattini, niente markdown.
 Spiega ogni consiglio con il suo motivo. Di ogni numero di' che cos'è e con che cosa lo confronti.
+Le durate nei dati sono spesso ore con la virgola: scrivile sempre in ore e minuti. 7.39 diventa 7 ore e 23 minuti, mai "7,39 ore".
 Usa solo i numeri che trovi nei dati, senza inventarne e senza ricavarne di nuovi. Se un dato manca non c'è: non è zero, e non serve dirlo a ogni pagina.
 Il battito a riposo e le altre misure della notte contano solo se escono dalla loro norma ("di_solito_da", "di_solito_a").
 
@@ -103,7 +104,16 @@ export function estrai(testo) {
   try { return JSON.parse(t.slice(da, a + 1)); } catch { throw new Error('La risposta non è nel formato giusto'); }
 }
 
-export const frase = (x, max = 1500) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(/\s*[—–]\s*/g, ', ').replace(/\*\*|`/g, '').trim().slice(0, max) : '');
+/** "7,39 ore" non lo legge nessuno: diventa "7 ore e 23 minuti". Vale anche per "da 5,9 a 9,8 ore". */
+const durata = (n) => {
+  const tot = Math.round(Number(n.replace(',', '.')) * 60), h = Math.floor(tot / 60), m = tot % 60;
+  return [h && (h === 1 ? '1 ora' : `${h} ore`), m && (m === 1 ? '1 minuto' : `${m} minuti`)].filter(Boolean).join(' e ') || '0 minuti';
+};
+export const inOre = (t) => t
+  .replace(/\b(\d{1,2}[.,]\d{1,2})(?= (?:a|e|o|contro|su) \d{1,2}[.,]\d{1,2} (?:ore|h)\b)/g, (_, n) => durata(n))
+  .replace(/\b(\d{1,2}[.,]\d{1,2}) (?:ore|h)\b/g, (_, n) => durata(n));
+
+export const frase = (x, max = 1500) => (typeof x === 'string' || typeof x === 'number' ? inOre(String(x)).replace(/\s*[—–]\s*/g, ', ').replace(/\*\*|`/g, '').trim().slice(0, max) : '');
 /** Come frase, ma se è troppo lunga si ferma alla fine di un periodo e non a metà parola. */
 const corta = (x, max) => {
   const t = frase(x, 4000);

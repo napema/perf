@@ -44,4 +44,6 @@ assert.equal(q({},[]),false); assert.equal(q({quando:0},[],{chiesta:true}),false
 assert.deepEqual(L.memoria('Va bene.\nRICORDA: corre al mattino\nDIMENTICA: r1'),{testo:'Va bene.',ricorda:['corre al mattino'],dimentica:['r1'],impegni:[],bottoni:[]}); assert.equal(L.memoria('Ti ricorda: niente').ricorda.length,0);
 const mm=L.memoria('Quale?\nBOTTONE: Sposta a lunedì\nBOTTONE: Lascia così\nBOTTONE: Lascia così\nIMPEGNO: 2026-01-11 gita alle 10\nIMPEGNO: domani gita');
 assert.equal(mm.testo,'Quale?'); assert.deepEqual(mm.bottoni,['Sposta a lunedì','Lascia così']); assert.deepEqual(mm.impegni,[{data:'2026-01-11',testo:'gita alle 10'}]); assert.equal(L.memoria('Quale?\nBOTTO').testo,'Quale?'); assert.equal(L.memoria('Va bene.\nOK').testo,'Va bene.\nOK');
+// Le durate si leggono in ore e minuti.
+assert.equal(L.inOre('Hai dormito 7,89 ore, da 5.9 a 9,8 ore, debito di 2,3 ore e 6,5 km alle 07.40.'),'Hai dormito 7 ore e 53 minuti, da 5 ore e 54 minuti a 9 ore e 48 minuti, debito di 2 ore e 18 minuti e 6,5 km alle 07.40.'); assert.equal(L.inOre('1,03 ore, 8,0 h, 7 ore, 0,5 ore'),'1 ora e 2 minuti, 8 ore, 7 ore, 30 minuti');
 console.log('ok letture, piano e memoria');
