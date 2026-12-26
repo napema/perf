@@ -49,6 +49,7 @@ pezzi = {"SALUTE": doppi, "MOTORE": conti, "BASE": base,
          "OROLOGIO": da("Core/Fonti.swift", "    struct Orologio:", "    private static let tipi"),
          "SEDUTA": da("Core/Moduli.swift", "    var sedutaDiOggi:", "    /// A ogni cambio"),
          "CORSA": da("Core/Motore.swift", "    func corsa(", "    private func calcolaEta"),
+         "GIUDIZIO": "extension Punteggio {\n" + da("Viste/Stile.swift", "    func giudizio(", "extension Livello {"),
          "FINITA": da("Viste/Fitness.swift", "extension PonteLife.Seduta {", "/// Una scheda grande")}
 for a, b in pezzi.items():
     assert "//" + a in f, a
@@ -67,7 +68,7 @@ tipi += pas[pas.index("public extension PonteLife {"):pas.index("    // MARK: Le
 (p / "Sources/LifeModuli/Tipi.swift").write_text(tipi, encoding="utf-8")
 (p / "Sources/LifeModuli/J.swift").write_text(j2, encoding="utf-8")
 r = leggi("iOS/Perf/Core/Rete.swift")
-(p / "Sources/Perf/Rete.swift").write_text(r[:r.index("/// Gli accessi stanno solo qui")].replace("import Security", "import CryptoKit\nimport FoundationNetworking"), encoding="utf-8")
+(p / "Sources/Perf/Rete.swift").write_text(r[:r.index("/// Gli accessi stanno solo qui")].replace("        c.waitsForConnectivity = false\n", "").replace("import Security", "import CryptoKit\nimport FoundationNetworking"), encoding="utf-8")
 w = leggi("iOS/Comune/FotoWidget.swift").replace(", .completeFileProtectionUntilFirstUserAuthentication", "")
 i = w.index("        return FileManager.default.containerURL"); w = w[:i] + '        return FileManager.default.temporaryDirectory.appending(path: "\\(app).widget.json")' + w[w.index("\n", i):]
 (p / "Sources/Perf/FotoWidget.swift").write_text(w, encoding="utf-8")

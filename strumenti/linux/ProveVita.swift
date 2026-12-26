@@ -17,9 +17,10 @@ struct ProveVita {
         Prova.sessione = Prova.buona
         let adesso = Date()
         let b = Finti.base(adesso: adesso, senzaUltimaNotte: ora < 7)
-        let g = try #require(await Motore.calcola(b, giorno: Finti.c.startOfDay(for: adesso), adesso: adesso)).0
+        let (g, r) = try #require(await Motore.calcola(b, giorno: Finti.c.startOfDay(for: adesso), adesso: adesso))
         Motore.s.oggi = g
-        Motore.s.storico = await b.lungo(adesso: adesso)
+        Motore.s.storico = Motore.storico(b, r, oggi: g)
+        Motore.s.storico.lungo = b.lungo(adesso: adesso)
         Motore.s.orologio = .init(app: "Google Health", ultimo: adesso.addingTimeInterval(-900))
         Moduli.s.piano = [oggi: [FintaLife.seduta("s1", oggi)]]
         Moduli.s.pasti = FintaLife.pasti(oggi, proteine: 140)
