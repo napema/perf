@@ -1,5 +1,5 @@
 # Le prove di Perf, con dati inventati. Le formule girano su Linux, l'app su un iPhone simulato.
-# La repo è pubblica: le foto hanno le icone di Gaal, quindi escono solo cifrate con strumenti/foto.pem.
+# La repo è pubblica: le foto hanno le icone di Gaal, quindi escono solo cifrate con strumenti/foto.crt.
 name: Prove di Perf
 
 on:
@@ -48,7 +48,7 @@ jobs:
         if: always()
         run: |
           test -s foto-prova.zip || exit 0
-          openssl smime -encrypt -binary -aes256 -outform DER -in foto-prova.zip -out foto-prova.cifrate strumenti/foto.pem
+          openssl smime -encrypt -binary -aes256 -outform DER -in foto-prova.zip -out foto-prova.cifrate strumenti/foto.crt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

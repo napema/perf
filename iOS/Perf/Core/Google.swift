@@ -35,7 +35,7 @@ final class Google {
 
     @ObservationIgnored private var inCorso: Task<Void, Never>?
     private nonisolated static let servizio = "perf.google"
-    private static let rete: URLSession = {
+    private nonisolated static let rete: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12
         c.waitsForConnectivity = false
@@ -187,7 +187,7 @@ final class Google {
 
     private func leggi() async {
         do {
-            let token = try await token(), c = Calendar.current, oggi = c.startOfDay(for: Date())
+            let token = try await self.token(), c = Calendar.current, oggi = c.startOfDay(for: Date())
             let da = c.date(byAdding: .day, value: dati.giorni.isEmpty ? -90 : -14, to: oggi) ?? oggi
             let a = c.date(byAdding: .day, value: 1, to: oggi) ?? oggi
             var nuovi = dati, riusciti = 0, guasto: Error?
@@ -254,7 +254,9 @@ final class Google {
         // Un tetto alle pagine: una risposta sbagliata non deve girare all'infinito.
         for _ in 0..<20 {
             var c = URLComponents(string: "\(api)/v4/users/me/dataTypes/\(t.rawValue)/dataPoints")
-            c?.queryItems = [.init(name: "filter", value: t.filtro(da: da, a: a)), .init(name: "pageSize", value: t == .sonno ? "25" : "100")] + (pagina.map { [.init(name: "pageToken", value: $0)] } ?? [])
+            var voci = [URLQueryItem(name: "filter", value: t.filtro(da: da, a: a)), URLQueryItem(name: "pageSize", value: t == .sonno ? "25" : "100")]
+            if let pagina { voci.append(URLQueryItem(name: "pageToken", value: pagina)) }
+            c?.queryItems = voci
             guard let u = c?.url else { throw ErroreRete(messaggio: "Indirizzo non valido") }
             var q = URLRequest(url: u)
             q.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -291,7 +293,7 @@ extension Google.Dati {
     private static func fasi(_ s: J) -> [Base.Copia.Sonno] {
         func data(_ j: J) -> Date? {
             guard let t = j.str else { return nil }
-            return (try? Date(t, strategy: .iso8601)) ?? (try? Date(t, strategy: .iso8601.time(includingFractionalSeconds: true)))
+            return (try? Date(t, strategy: .iso8601)) ?? (try? Date(t, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
         }
         return s.stages.list.compactMap { f in
             guard let a = data(f.startTime), let b = data(f.endTime), b > a else { return nil }

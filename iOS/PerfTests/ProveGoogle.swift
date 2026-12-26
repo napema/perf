@@ -74,7 +74,8 @@ struct ProveGoogle {
         #expect(r.rimando == "com.googleusercontent.apps.123-abc:/oauth2redirect")
         let u = try #require(r.indirizzo?.absoluteString)
         #expect(!u.contains(r.segreto) && u.contains("code_challenge_method=S256") && (43...128).contains(r.segreto.count))
-        #expect(try r.codice(#require(URL(string: "\(r.rimando)?state=\(r.stato)&code=4%2Fx"))) == "4/x")
+        let buono = try r.codice(try #require(URL(string: "\(r.rimando)?state=\(r.stato)&code=4%2Fx")))
+        #expect(buono == "4/x")
         for x in ["state=altro&code=1", "state=\(r.stato)&error=access_denied", "code=1"] {
             let u = try #require(URL(string: "\(r.rimando)?\(x)"))
             #expect(throws: (any Error).self) { try r.codice(u) }
