@@ -111,8 +111,8 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 2. **Ogni dato ha un solo proprietario**; l'altra app lo legge, niente copie.
    - Life: calendario, task, esami, finanze, abitudini, Rank. La Home di Life è un colpo d'occhio su tutto, anche su come sto.
    - Perf: recupero, sonno, strain, età, peso, allenamenti, mobilità e pasti.
-3. **Fonti.** Per ora tutto dal Garmin Instinct 2, via Apple Salute. Il Fitbit Air (Google Health API) per
-   notte e giornata quando l'utente lo avrà. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
+3. **Fonti.** Il Garmin Instinct 2 via Apple Salute; dal 28 dicembre 2026 il Fitbit Air per notte e giornata, via Apple
+   Salute più la Google Health API per la HRV. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
    il valore sta in `CLAUDE.local.md`, non si stima.
 4. **I punteggi li calcola il server**, così li leggono anche Claude e Alexa. Le formule partono da
    `Packages/WellnessKit/Sources/HealthScoring` e si verificano con i suoi test
@@ -146,7 +146,11 @@ Sul PC (Windows) non c'è Swift: si compila su GitHub.
   riguarda ancora la vecchia. Si avviano a mano dal sito. Gli artifact lì sono privati.
 - **Prima di una build si lanciano le prove**: Codemagic, `Prove di Perf` (`strumenti/prova.sh`). `iOS/PerfTests` è la logica, `iOS/PerfUITests` apre ogni pagina con
   giorni inventati (`Core/Prova.swift`, solo in Debug) e una Life finta (`strumenti/life-finta.py`): mai il database vero. Le foto hanno le icone di Gaal, restano negli artifact privati.
-  Le formule dei punteggi si provano anche su GitHub (`prova.yml`, Linux). I Mac di GitHub non vengono mai assegnati.
+- **Gratis e subito, su Linux**: `gh workflow run prova.yml --ref <ramo> -f mac=no` prova le formule e i conti dell'app (`strumenti/prova-linux.sh`: i file veri di
+  `Core`, con le poche parti di iOS imitate in `strumenti/linux`), compreso il Fitbit contro un Google finto e giorni a caso. Si lancia a ogni modifica dei conti.
+- Lo stesso workflow con `mac=xcode-27` chiede un Mac gratuito di GitHub per le pagine: può restare in fila per ore. Le foto escono cifrate con `strumenti/foto.crt`,
+  la chiave privata non sta nella repo.
+- **Codemagic ha 250 minuti gratis al mese**: una build ne costa circa 4, le prove delle pagine più di 15. Prima di lanciarle si guarda quanti ne restano. Mai il pagamento a consumo.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
   `PUBBLICA_IPA` vale `si`: con le icone di Gaal resta spenta.

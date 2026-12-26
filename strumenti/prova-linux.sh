@@ -36,7 +36,7 @@ def pezzo(t, da, a):
     i = t.index(da); return t[i:t.index(a, i)]
 m, s = leggi("iOS/Perf/Core/Motore.swift"), leggi("iOS/Perf/Core/Salute.swift")
 conti = pezzo(m, "    nonisolated static func calcola(_ base: Base, giorno: Date", "    // MARK: In sottofondo")
-base = pezzo(m, "extension Base {", "/// Il permesso di finire un lavoro")
+base = pezzo(m, "extension Base {", "/// Il permesso di finire un lavoro") + s[s.index("enum Carico {"):]
 doppi = pezzo(s, "    static func senzaDoppioni(", "    static func descrizione(")
 f = leggi("strumenti/linux/Finta.swift")
 for a, b in (("//SALUTE", doppi), ("//MOTORE", conti), ("//BASE", base)): f = f.replace(a, b)

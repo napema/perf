@@ -58,6 +58,8 @@ for q in ${QUALI:-}; do SOLO+=("-only-testing:PerfUITests/$q"); done
 [ ${#SOLO[@]} -gt 0 ] || SOLO=(-only-testing:PerfUITests)
 if [ "${QUALI:-}" = logica ]; then exit $esito; fi
 passo "Prove delle pagine"
+# MINUTI: dopo quanto smettere, tenendo le foto fatte fin lì. Dove i minuti si contano.
+if [ -n "${MINUTI:-}" ]; then (sleep $((MINUTI * 60)); echo "Tempo finito"; pkill -INT xcodebuild) & fi
 xcodebuild "${COMUNI[@]}" "${SOLO[@]}" -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath prova.xcresult test-without-building 2>&1 \
   | tee prova-pagine.log | grep --line-buffered -E "error:|Test Case.*(passed|failed)|Executed|crash" | sed -l 's/^.*PerfUITests\///' || esito=1
 curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo
