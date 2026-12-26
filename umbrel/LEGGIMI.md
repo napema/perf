@@ -15,7 +15,7 @@ Scrive anche:
 - **i lavori che chiedi con un tasto**: stima di un pasto, idee, menu, una seduta nuova (`perf_domande.richieste`, risposta in `perf_lavori`).
 
 - Non apre porte e non espone Claude come API: parla solo verso fuori, con Life e con Anthropic.
-- In chat può leggere i dati di Life e, se glielo chiedi, spostare o cambiare una seduta. Nient'altro.
+- In chat può leggere i dati di Life e, se glielo chiedi, cambiare una seduta, il menu, quello che hai mangiato e l'obiettivo della dieta. Nient'altro.
 - Ricorda quello che gli scrivi in "Cosa sa di te" e quello che impara parlando. Lo leggi e lo cancelli da Perf.
 - I due segreti stanno solo in Portainer. Mai nella repo.
 

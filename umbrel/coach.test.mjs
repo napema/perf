@@ -27,7 +27,7 @@ const vi=(x=[],e=[])=>({training:{piano:x},eventi:e}), sd={id:'1',data:'2026-01-
 const foto=(o,x,i=[])=>L.fotografia({oggi:{data:g,...o}},x??vi([sd]),i,a(9)), base=foto({notte:{},recupero:50});
 assert.deepEqual(L.fatti(base,base),[]); assert.equal(L.fatti(null,base).length,1); assert.equal(L.fatti({...base,giorno:'2026-01-09'},base).length,1);
 assert.deepEqual(L.fatti(base,foto({notte:{},recupero:54,sforzo:80})),[]); assert.match(L.fatti(base,foto({notte:{},recupero:70}))[0],/da 50 a 70/);
-assert.deepEqual(L.fatti(foto({}),base),['È arrivata la notte.']);
+assert.deepEqual(L.fatti(foto({}),base),['È arrivata la notte.']); assert.match(L.fatti({...base,dieta:'massa, 3000'},{...base,dieta:'deficit, 2200'})[0],/dieta adesso è: deficit/); assert.deepEqual(L.fatti(base,{...base,dieta:'massa'}),[]);
 const corso=foto({notte:{},recupero:50,allenamenti:[{ora:'08:00',tipo:'Corsa',minuti:30.2,km:5}]});
 assert.match(L.fatti(base,corso)[0],/Corsa, 30 minuti, 5 km/); assert.deepEqual(L.fatti(corso,foto({notte:{},recupero:50,allenamenti:[{ora:'08:00',tipo:'Corsa',minuti:31,km:5.1}]})),[]);
 assert.deepEqual(L.fatti(base,foto({notte:{},recupero:50},vi([{...sd,data:'2026-01-12'}]))),['Nel piano adesso c\'è: 2026-01-12 10:00 Lunga 50 min.']); assert.match(L.fatti(base,foto({notte:{},recupero:50},vi()))[0],/non c'è più: 2026-01-11/);
@@ -39,6 +39,12 @@ assert.equal(q({},[]),false); assert.equal(q({quando:0},[],{chiesta:true}),false
 assert.deepEqual(L.memoria('Va bene.\nRICORDA: corre al mattino\nDIMENTICA: r1'),{testo:'Va bene.',ricorda:['corre al mattino'],dimentica:['r1'],impegni:[],bottoni:[]}); assert.equal(L.memoria('Ti ricorda: niente').ricorda.length,0);
 const mm=L.memoria('Quale?\nBOTTONE: Sposta a lunedì\nBOTTONE: Lascia così\nBOTTONE: Lascia così\nIMPEGNO: 2026-01-11 gita alle 10\nIMPEGNO: domani gita');
 assert.equal(mm.testo,'Quale?'); assert.deepEqual(mm.bottoni,['Sposta a lunedì','Lascia così']); assert.deepEqual(mm.impegni,[{data:'2026-01-11',testo:'gita alle 10'}]); assert.equal(L.memoria('Quale?\nBOTTO').testo,'Quale?'); assert.equal(L.memoria('Va bene.\nOK').testo,'Va bene.\nOK');
+// L'obiettivo della dieta: solo se i numeri tornano, e senza perdere il resto.
+const ob=(o,p={nota:'n',proteine:120})=>L.obiettivo(JSON.stringify(o),p,'2026-01-10'), ma=ob({obiettivo:'massa',kcal:3000});
+assert.equal(L.memoria('Fatto.\nOBIETTIVO: {"obiettivo":"massa","kcal":3000}').obiettivo,'{"obiettivo":"massa","kcal":3000}'); assert.equal(L.memoria('Fatto.\nOBIETTIVO: {"obi').testo,'Fatto.');
+assert.deepEqual([ma.obiettivo,ma.kcalDeficit,ma.kcalMantenimento,ma.fineDeficit,ma.pesoObiettivo,ma.proteine,ma.nota],['massa',3000,3000,'2026-01-09',null,120,'n']);
+assert.deepEqual([ob({obiettivo:'deficit',kcal:2200,peso:70,entro:'2026-03-01'})].map((x)=>[x.kcalDeficit,x.kcalMantenimento,x.fineDeficit,x.pesoObiettivo])[0],[2200,2500,'2026-03-01',70]);
+for (const x of [{obiettivo:'massa',kcal:900},{obiettivo:'boh',kcal:2500},{obiettivo:'deficit',kcal:2200},{obiettivo:'deficit',kcal:2200,peso:70,entro:'2025-01-01'}]) assert.equal(ob(x),null); assert.equal(L.obiettivo('{rotto',{},'2026-01-10'),null);
 // Le durate si leggono in ore e minuti.
 assert.equal(L.inOre('Hai dormito 7,89 ore, da 5.9 a 9,8 ore, debito di 2,3 ore e 6,5 km alle 07.40.'),'Hai dormito 7 ore e 53 minuti, da 5 ore e 54 minuti a 9 ore e 48 minuti, debito di 2 ore e 18 minuti e 6,5 km alle 07.40.'); assert.equal(L.inOre('1,03 ore, 8,0 h, 7 ore, 0,5 ore'),'1 ora e 2 minuti, 8 ore, 7 ore, 30 minuti');
 // I momenti: solo quelli chiesti, con una versione per Life, e una sola ora per andare a letto.

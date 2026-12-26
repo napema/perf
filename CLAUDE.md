@@ -21,8 +21,9 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Claude dentro l'app**: `umbrel/coach.mjs` gira sul server di casa dell'utente (Umbrel) con Claude Code originale
   e il suo abbonamento. Perf scrive la domanda in `atlas_meta`, modulo `allenamenti`, chiave `perf_domande`; il server
   risponde in `perf_claude` attraverso il connettore di Life. `Core/Coach.swift` legge e scrive. Mai un proxy che
-  espone l'abbonamento come API, mai porte aperte. In chat Claude può cambiare solo le sedute.
-- **Quello che dice in chat resta**: Claude chiude le risposte con righe nascoste (`BOTTONE`, `IMPEGNO`, `RICORDA`, `DIMENTICA`).
+  espone l'abbonamento come API, mai porte aperte. In chat Claude può cambiare solo le sedute, il menu,
+  quello che si è mangiato e l'obiettivo della dieta (riga nascosta `OBIETTIVO`, controllata da `obiettivo` in `letture.mjs`).
+- **Quello che dice in chat resta**: Claude chiude le risposte con righe nascoste (`BOTTONE`, `IMPEGNO`, `OBIETTIVO`, `RICORDA`, `DIMENTICA`).
   I bottoni si toccano sotto l'ultima risposta; gli impegni con la data valgono più del piano, anche per analisi e Ricalibra.
   Dopo un cambio in chat le pagine si riscrivono e le proposte vecchie decadono. Le ultime conversazioni tornano anche dopo un riavvio.
 - **Una linea al giorno**: `letture.mjs` fa decidere prima che cosa fare oggi (`linea`), poi le pagine la rispettano. Si riscrive solo

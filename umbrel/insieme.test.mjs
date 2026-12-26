@@ -14,6 +14,7 @@ if (process.argv.includes('-p')) {
     : t.includes('Scrivi le pagine di Fitness') ? JSON.stringify({ pagine: { fitness: p, piano: p }, sedute: { s2: { breve: 'Falla piano.', salti: 'Lasciala.' } }, allenamenti: {} })
     : t.includes('Scrivi le pagine della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: t.includes('già decisa') ? p : {} }, misure: { passi: 'Pochi.' } })
     : t.includes('che faccio domani') ? (t.includes(`${domani()} gita alle 10`) && t.includes('LUI: gita domani') ? 'Domani hai la gita.' : 'Domani corri.')
+    : t.includes('voglio mettere massa') ? 'Fatto.\nOBIETTIVO: {"obiettivo": "massa", "kcal": 3000, "proteine": 130}'
     : t.includes('gita domani') ? `Ok, domani gita.\nIMPEGNO: ${domani()} gita alle 10\nBOTTONE: Sposta la corsa\nBOTTONE: Lascia così`
     : t.includes('La domanda') ? `Ciao. ${t.includes('corre la mattina') ? 'So che corri la mattina.' : ''}\nRICORDA: ha un test a gennaio` : 'Consiglio.';
   if (t.includes('pagine della salute')) await new Promise((r) => setTimeout(r, 1500));
@@ -30,7 +31,7 @@ const T = {
   elenca_eventi: () => ({ eventi: [] }), elenca_task: () => ({ task: [] }), spazi_liberi: () => ({ giorni: [] }),
   sposta_seduta: (x) => { fatti.push(['sposta', x.id, x.data]); return { fatto: 'ok' }; }, elimina_seduta: (x) => { fatti.push(['togli', x.id]); return { fatto: 'ok' }; },
   pasti_coach: () => ({}), carica_piano: (x) => { fatti.push(['nuova', x.sedute[0].uid]); return { salvate: 1 }; },
-  scrivi_config_modulo: (x) => { if (x.valore === undefined) return { valore: meta[x.chiave] ?? null }; meta[x.chiave] = x.valore; return { ok: true }; },
+  scrivi_config_modulo: (x) => { if (x.patch) { meta[x.chiave] = { ...meta[x.chiave], ...x.patch }; return { ok: true }; } if (x.valore === undefined) return { valore: meta[x.chiave] ?? null }; meta[x.chiave] = x.valore; return { ok: true }; },
 };
 const server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { const m = JSON.parse(b); r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ id: m.id, result: { structuredContent: T[m.params.name](m.params.arguments ?? {}) } })); }); });
 await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
@@ -78,6 +79,9 @@ try {
   assert.equal(meta.perf_letture.giorni[oggi].linea.breve, 'Domani gita.');
   p.kill(); await new Promise((r) => { setTimeout(r, 300); }); p = accendi();
   assert.equal((await chiedi('d3', 'che faccio domani')).testo, 'Domani hai la gita.');
+  meta.profilo = { altezzaCm: 180, coach: { nota: 'resta' } };
+  assert.equal((await chiedi('d4', 'voglio mettere massa')).testo, 'Fatto.');
+  assert.deepEqual([meta.profilo.altezzaCm, meta.profilo.coach.obiettivo, meta.profilo.coach.kcalMantenimento, meta.profilo.coach.nota], [180, 'massa', 3000, 'resta']);
   // Una proposta su una seduta che nel frattempo è cambiata non si applica.
   meta.perf_domande = { domande: [], check: { id: 'c2', quando: Date.now() } };
   await finche('secondo piano', () => meta.perf_piano?.id === 'c2' && meta.perf_piano.sintesi);

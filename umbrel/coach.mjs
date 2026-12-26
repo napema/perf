@@ -16,12 +16,13 @@ const CHIAVI = { domande: 'perf_domande', risposte: 'perf_claude', letture: 'per
 
 // Quello che Claude può leggere sempre, e quello che può cambiare solo se glielo chiedi in chat.
 const LETTURA = ['moduli', 'training_stato', 'corse', 'elenca_eventi', 'spazi_liberi', 'riepilogo_settimana', 'pasti_coach', 'elenca_task', 'rank_stato'];
-const SCRITTURA = ['modifica_seduta', 'sposta_seduta'];
+const SCRITTURA = ['modifica_seduta', 'sposta_seduta', 'pianifica_pasti', 'registra_pasto'];
 const strumenti = (nomi) => nomi.map((n) => `mcp__life__${n}`).join(',');
 
 const RICORDARE = `In fondo alla risposta puoi aggiungere righe che lui non vede come testo, una per riga, solo quando servono:
 BOTTONE: una risposta pronta da toccare, scritta come la direbbe lui, chiara anche da sola e al massimo otto parole (per esempio: Sposta la lunga a lunedì). Mettine da due a quattro ogni volta che proponi di cambiare qualcosa, che gli fai una domanda o che lo fai scegliere fra più strade, compresa quella di lasciare tutto com'è. Se tocca un bottone che chiede un cambio, è una richiesta chiara: fallo. Nessun bottone se non c'è niente da decidere.
 IMPEGNO: AAAA-MM-GG e poche parole, ogni volta che dice che cosa farà o non farà in un giorno preciso dei prossimi (una gita, una gara, un viaggio, un giorno senza tempo), con l'ora se la dice. Se cambia idea, DIMENTICA quello vecchio e scrivi quello nuovo.
+OBIETTIVO: {"obiettivo": "massa" | "mantenimento" | "deficit", "kcal": media al giorno, "proteine": grammi, "peso": chili da raggiungere, "entro": "AAAA-MM-GG", "pari": calorie per restare in pari}, su una riga sola e solo quando ha deciso l'obiettivo della dieta e i numeri: cambia subito quello vero. peso, entro e pari servono solo per il deficit. Nella risposta di' i numeri nuovi. Se manca un numero proponilo e aspetta il suo sì.
 Se in quello che scrive c'è qualcosa che varrà ancora fra un mese e che non sai già (obiettivo, infortunio, orari, preferenza, che cosa funziona con lui), aggiungi RICORDA: e una frase breve. Se ti chiede di dimenticare una cosa, aggiungi DIMENTICA: e l'id.`;
 
 const dice = (...a) => console.log(new Date().toISOString(), ...a);
@@ -175,7 +176,7 @@ async function rispondi(d) {
   const mostra = (t) => L.memoria(t).testo;
   const fai = async (riprendi) => claude({
     strumentiOk: strumenti([...LETTURA, ...SCRITTURA]), riprendi,
-    testo: riprendi ? `Sono le ${adesso().testo} del ${adesso().giorno}. ${programmi()}${nuovi}(Valgono ancora le righe BOTTONE, IMPEGNO, RICORDA e DIMENTICA.)\n${d.testo}` : `${await contesto(21, d.id)}\n\n${inPagina()}${diAdesso(0)}\n${L.IN_CHAT}\n${RICORDARE}\n\nLa domanda, scritta adesso in Perf:\n${d.testo}`,
+    testo: riprendi ? `Sono le ${adesso().testo} del ${adesso().giorno}. ${programmi()}${nuovi}(Valgono ancora le righe BOTTONE, IMPEGNO, OBIETTIVO, RICORDA e DIMENTICA.)\n${d.testo}` : `${await contesto(21, d.id)}\n\n${inPagina()}${diAdesso(0)}\n${L.IN_CHAT}\n${RICORDARE}\n\nLa domanda, scritta adesso in Perf:\n${d.testo}`,
     pezzo: (t) => {
       voce.testo = mostra(t);
       if (Date.now() - ultimo < 2500) return;
@@ -192,7 +193,9 @@ async function rispondi(d) {
     if (m.bottoni.length) voce.scelte = m.bottoni;
     stato.impegni = stato.impegni.filter((x) => !m.dimentica.includes(x.id) && !m.impegni.some((y) => y.data === x.data && y.testo === x.testo));
     stato.impegni.push(...m.impegni.map((x, i) => ({ id: `i${Date.now().toString(36)}${i}`, ...x, quando: Date.now() })));
-    if (m.impegni.length || SCRITTURA.some((x) => r.usati.has(x))) {
+    const dieta = m.obiettivo ? await cambiaDieta(m.obiettivo) : null;
+    if (dieta === false) voce.testo += '\n\nL\'obiettivo della dieta però non è cambiato: Life non ha accettato i numeri. Riprova.';
+    if (dieta || m.impegni.length || SCRITTURA.some((x) => r.usati.has(x))) {
       cambiato = Date.now();
       await superaProposte().catch((e) => dice('Proposte non tolte:', pulisci(e.message)));
     }
@@ -205,6 +208,22 @@ async function rispondi(d) {
   voce.fatto = true;
   voce.quando = Date.now();
   await pubblica();
+}
+
+/** Scrive l'obiettivo della dieta nel profilo dei pasti, e solo quello. */
+async function cambiaDieta(riga) {
+  try {
+    const profilo = { modulo: 'pasti', chiave: 'profilo' };
+    const prima = (await life('scrivi_config_modulo', profilo)).valore?.coach ?? {};
+    const coach = L.obiettivo(riga, prima, adesso().giorno);
+    if (!coach) return false;
+    await life('scrivi_config_modulo', { ...profilo, patch: { coach } });
+    dice('Dieta:', coach.obiettivo);
+    return true;
+  } catch (e) {
+    dice('Dieta non cambiata:', pulisci(e.message));
+    return false;
+  }
 }
 
 async function datiPerf() { return (await life('moduli', { modulo: 'perf' })).perf ?? {}; }
@@ -362,7 +381,7 @@ async function analizza(richiesta) {
   letture.errore = guasti.length ? spiega(guasti[0]) : null;
   // La linea c'è: le pagine mancate si rifanno al prossimo fatto nuovo, non ogni tre minuti.
   const vecchia = f.letta ? {} : { piano: prima?.piano ?? [], eventi: prima?.eventi ?? [], detti: prima?.detti ?? [] };
-  letture.prima = { ...f, ...vecchia, quando: Date.now(), oggi: (conta.oggi ?? 0) + 1 };
+  letture.prima = { ...f, ...vecchia, dieta: f.dieta ?? prima?.dieta ?? null, quando: Date.now(), oggi: (conta.oggi ?? 0) + 1 };
   await scrivi(CHIAVI.letture, letture);
 }
 
