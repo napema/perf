@@ -65,11 +65,11 @@ struct VistaFitness: View {
         let s = m.storico, muscoli = Moduli.s.muscoli
         return Sezione(titolo: "Andamento") {
             Elenco(rientro: 62) {
-                NavigationLink { PaginaCardio() } label: { RigaVoce(oggetto: .cuore, titolo: "Cardio e zone", coda: s.ultimo(.vo2).map { "VO2 \(Metrica.vo2.testo($0.valore))" }) }
+                NavigationLink { PaginaCardio() } label: { RigaPorta(oggetto: .cuore, titolo: "Cardio e zone", coda: s.ultimo(.vo2).map { "VO2 \(Metrica.vo2.testo($0.valore))" }) }
                 if !muscoli.isEmpty {
-                    NavigationLink { PaginaCarico(muscoli: true) } label: { RigaVoce(oggetto: .corpo, titolo: "Muscoli", coda: "\(muscoli.count(where: { $0.pronto >= 80 })) su \(muscoli.count) pronti") }
+                    NavigationLink { PaginaCarico(muscoli: true) } label: { RigaPorta(oggetto: .corpo, titolo: "Muscoli", coda: "\(muscoli.count(where: { $0.pronto >= 80 })) su \(muscoli.count) pronti") }
                 }
-                NavigationLink { TuttiAllenamenti() } label: { RigaVoce(oggetto: .attivita, titolo: "Attività fatte", coda: "\(s.allenamenti.count)") }
+                NavigationLink { TuttiAllenamenti() } label: { RigaPorta(oggetto: .attivita, titolo: "Attività fatte", coda: "\(s.allenamenti.count)") }
             }
         }
     }
@@ -138,9 +138,9 @@ private struct OggiFitness: View {
                 ForEach(aperte.dropFirst()) { RigaSeduta(s: $0) }
                 ForEach(fatti) { a in NavigationLink(value: a) { RigaAttivita(a: a) } }
                 if fatti.isEmpty { ForEach(chiuse) { RigaSeduta(s: $0) } }
-                if o.haPiano, o.sedute.isEmpty, fatti.isEmpty { RigaVoce(oggetto: .sonno, titolo: "Riposo", freccia: false) }
+                if o.haPiano, o.sedute.isEmpty, fatti.isEmpty { RigaPorta(oggetto: .sonno, titolo: "Riposo", freccia: false) }
                 if let p = o.prossima { RigaSeduta(s: p, sopra: quando(p)) }
-                if o.checkin { Button { Regia.s.apri(.checkin) } label: { RigaVoce(oggetto: .cuore, titolo: "Check-in della settimana", coda: "1 min") } }
+                if o.checkin { Button { Regia.s.apri(.checkin) } label: { RigaPorta(oggetto: .cuore, titolo: "Check-in della settimana", coda: "1 min") } }
             }
             SchedaClaude(pagina: .fitness)
         }
@@ -332,10 +332,10 @@ private struct Porte: View {
         let f = Moduli.s.foto
         Sezione(titolo: "Allenati") {
             Elenco(rientro: 62) {
-                NavigationLink(value: PaginaFitness.piano) { RigaVoce(oggetto: .energia, titolo: "Piano", sotto: "Questa settimana", coda: piano) }
-                NavigationLink(value: PaginaFitness.corsa) { RigaVoce(oggetto: .attivita, titolo: "Corsa", sotto: "Questa settimana", coda: corsa) }
-                NavigationLink(value: PaginaFitness.palestra) { RigaVoce(oggetto: .corpo, titolo: "Palestra", sotto: palestra(f), coda: "\(f.palestra.routine.count) routine") }
-                NavigationLink(value: PaginaFitness.mobilita) { RigaVoce(oggetto: .mente, titolo: "Mobilità", sotto: f.mobilita.fattaOggi ? "Fatta oggi" : f.mobilita.nome, coda: "\(f.mobilita.minuti) min") }
+                NavigationLink(value: PaginaFitness.piano) { RigaPorta(oggetto: .energia, titolo: "Piano", sotto: "Questa settimana", coda: piano) }
+                NavigationLink(value: PaginaFitness.corsa) { RigaPorta(oggetto: .attivita, titolo: "Corsa", sotto: "Questa settimana", coda: corsa) }
+                NavigationLink(value: PaginaFitness.palestra) { RigaPorta(oggetto: .corpo, titolo: "Palestra", sotto: palestra(f), coda: "\(f.palestra.routine.count) routine") }
+                NavigationLink(value: PaginaFitness.mobilita) { RigaPorta(oggetto: .mente, titolo: "Mobilità", sotto: f.mobilita.fattaOggi ? "Fatta oggi" : f.mobilita.nome, coda: "\(f.mobilita.minuti) min") }
             }
         }
     }

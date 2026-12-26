@@ -44,7 +44,7 @@ struct PaginaPalestra: View {
                     Elenco {
                         ForEach(p.fatte.prefix(3)) { RigaPalestra(s: $0) }
                         if p.fatte.count > 3 {
-                            NavigationLink { TuttePalestre() } label: { RigaVoce(titolo: "Tutte", coda: "\(p.fatte.count)") }
+                            NavigationLink { TuttePalestre() } label: { RigaPorta(titolo: "Tutte", coda: "\(p.fatte.count)") }
                         }
                     }
                 }
@@ -159,14 +159,14 @@ struct PaginaCorsa: View {
                 Elenco(rientro: 66) {
                     if corse.isEmpty { Text("Nessuna corsa in Salute.").font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(corse.prefix(3)) { a in NavigationLink(value: a) { RigaAllenamento(a: a, conData: true) } }
-                    if corse.count > 3 { NavigationLink { TutteLeCorse() } label: { RigaVoce(titolo: "Tutte", coda: "\(corse.count)") } }
+                    if corse.count > 3 { NavigationLink { TutteLeCorse() } label: { RigaPorta(titolo: "Tutte", coda: "\(corse.count)") } }
                 }
             }
             Sezione(titolo: "Altro") {
                 Elenco(rientro: 62) {
-                    if !c.ritmi.isEmpty { NavigationLink { PaginaRitmi() } label: { RigaVoce(oggetto: .energia, titolo: "I tuoi ritmi", coda: c.ritmi.first?.passo) } }
-                    NavigationLink { PaginaCardio() } label: { RigaVoce(oggetto: .cuore, titolo: "Cardio e zone") }
-                    Button { tocco(); Regia.s.apri(.test) } label: { RigaVoce(oggetto: .attivita, titolo: "Registra un test") }
+                    if !c.ritmi.isEmpty { NavigationLink { PaginaRitmi() } label: { RigaPorta(oggetto: .energia, titolo: "I tuoi ritmi", coda: c.ritmi.first?.passo) } }
+                    NavigationLink { PaginaCardio() } label: { RigaPorta(oggetto: .cuore, titolo: "Cardio e zone") }
+                    Button { tocco(); Regia.s.apri(.test) } label: { RigaPorta(oggetto: .attivita, titolo: "Registra un test") }
                 }
             }
         }
@@ -302,11 +302,11 @@ struct PaginaMobilita: View {
             }
             Sezione(titolo: "Altro") {
                 Elenco(rientro: 62) {
-                    if !m.parti.isEmpty { NavigationLink { PaginaParti() } label: { RigaVoce(oggetto: .sonno, titolo: "Esercizi di oggi", coda: "\(m.esercizi)") } }
-                    if !m.volumi.isEmpty { NavigationLink { PaginaVolumi() } label: { RigaVoce(oggetto: .energia, titolo: "Tempo per gruppo", coda: "\(m.volumi.count(where: { $0.secondi >= 300 })) su \(m.volumi.count)") } }
-                    NavigationLink { PaginaLife(.altro) } label: { RigaVoce(oggetto: .natura, titolo: "Programma", coda: "settimana \(m.settimana)") }
-                    NavigationLink { PaginaLife(.progressi) } label: { RigaVoce(oggetto: .corpo, titolo: "Foto e bersagli") }
-                    Button { tocco(); Regia.s.apri(.misure) } label: { RigaVoce(oggetto: .mente, titolo: "Misura quanto sei mobile") }
+                    if !m.parti.isEmpty { NavigationLink { PaginaParti() } label: { RigaPorta(oggetto: .sonno, titolo: "Esercizi di oggi", coda: "\(m.esercizi)") } }
+                    if !m.volumi.isEmpty { NavigationLink { PaginaVolumi() } label: { RigaPorta(oggetto: .energia, titolo: "Tempo per gruppo", coda: "\(m.volumi.count(where: { $0.secondi >= 300 })) su \(m.volumi.count)") } }
+                    NavigationLink { PaginaLife(.altro) } label: { RigaPorta(oggetto: .natura, titolo: "Programma", coda: "settimana \(m.settimana)") }
+                    NavigationLink { PaginaLife(.progressi) } label: { RigaPorta(oggetto: .corpo, titolo: "Foto e bersagli") }
+                    Button { tocco(); Regia.s.apri(.misure) } label: { RigaPorta(oggetto: .mente, titolo: "Misura quanto sei mobile") }
                 }
             }
         }
@@ -332,7 +332,7 @@ private struct PaginaParti: View {
         Pagina(colori: [.lilla]) {
             Elenco {
                 ForEach(Moduli.s.foto.mobilita.parti) { p in
-                    RigaVoce(titolo: p.nome, sotto: p.muscoli.isEmpty ? nil : p.muscoli, coda: "\(p.minuti) min", freccia: false)
+                    RigaPorta(titolo: p.nome, sotto: p.muscoli.isEmpty ? nil : p.muscoli, coda: "\(p.minuti) min", freccia: false)
                 }
             }
         }

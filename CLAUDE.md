@@ -48,7 +48,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
   Oggi non ha la fila dei giorni: si tocca il titolo e scende il calendario del mese (`CalendarioMese.swift`).
 - **Life e Perf hanno lo stesso stile**: gerarchia e righe di Life, sfondo e schede di Perf. I pezzi in comune stanno in `Elementi.swift`:
-  `Elenco` (più righe in una scheda sola), `RigaVoce`, `TestoCorto`, `Spiega`, `SegnoClaude`. Titoli di sezione corti, raggio 24, 22 punti fra i blocchi.
+  `Elenco` (più righe in una scheda sola), `RigaPorta`, `TestoCorto`, `Spiega`, `SegnoClaude`. Titoli di sezione corti, raggio 24, 22 punti fra i blocchi.
 - **Pochissimo testo a vista**, deciso dall'utente: di Claude si vede una riga con la conclusione (`RigaClaude`), il resto si apre in un foglio.
   Niente suggerimenti sparsi, niente paragrafi fissi: le spiegazioni stanno chiuse in fondo.
 - **Fitness ha quattro blocchi** sotto la striscia dei giorni: Oggi, Allenati, Carico, Andamento. Una cosa nuova va dentro una sottopagina, non lì.

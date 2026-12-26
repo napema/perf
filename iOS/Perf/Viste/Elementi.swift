@@ -40,7 +40,7 @@ struct Elenco<Contenuto: View>: View {
 }
 
 /// Una riga che porta altrove: icona, nome, una parola sotto e un numero in fondo.
-struct RigaVoce: View {
+struct RigaPorta: View {
     var oggetto: Oggetto?
     var simbolo: String?
     var tinta: Color = .arancio

@@ -137,7 +137,7 @@ struct GiornoFitness: View {
             Elenco(rientro: 62) {
                 ForEach(Array(fatti)) { a in NavigationLink(value: a) { RigaAttivita(a: a) } }
                 ForEach(sedute) { RigaSeduta(s: $0) }
-                if fatti.isEmpty, sedute.isEmpty { RigaVoce(oggetto: .sonno, titolo: "Riposo", freccia: false) }
+                if fatti.isEmpty, sedute.isEmpty { RigaPorta(oggetto: .sonno, titolo: "Riposo", freccia: false) }
             }
         }
     }

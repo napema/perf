@@ -133,9 +133,9 @@ private struct Corpo: View {
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         ForEach(ordine.visibili) { pezzo($0) }
         Elenco(rientro: 62) {
-            Button { tocco(); Giro.s.diario = true } label: { RigaVoce(simbolo: "book.fill", tinta: .verde, titolo: "Diario") }
-            NavigationLink { TutteLeMisure() } label: { RigaVoce(simbolo: "square.grid.2x2.fill", tinta: .azzurro, titolo: "Tutte le categorie") }
-            Button { tocco(); modifica = true } label: { RigaVoce(simbolo: "slider.horizontal.3", tinta: .secondary, titolo: "Modifica Oggi") }
+            Button { tocco(); Giro.s.diario = true } label: { RigaPorta(simbolo: "book.fill", tinta: .verde, titolo: "Diario") }
+            NavigationLink { TutteLeMisure() } label: { RigaPorta(simbolo: "square.grid.2x2.fill", tinta: .azzurro, titolo: "Tutte le categorie") }
+            Button { tocco(); modifica = true } label: { RigaPorta(simbolo: "slider.horizontal.3", tinta: .secondary, titolo: "Modifica Oggi") }
         }
         .sheet(isPresented: $modifica) { ModificaOggi() }
     }
