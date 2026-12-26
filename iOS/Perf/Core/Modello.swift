@@ -426,7 +426,8 @@ struct Giornata: Codable, Hashable, Sendable {
 
     /// L'ultima volta che la riserva è salita, e a quanto è arrivata.
     var ultimaCarica: Punto? {
-        zip(curvaEnergia, curvaEnergia.dropFirst()).last { $1.valore - $0.valore > 0.5 }?.1
+        guard let i = curvaEnergia.indices.dropFirst().last(where: { curvaEnergia[$0].valore - curvaEnergia[$0 - 1].valore > 0.5 }) else { return nil }
+        return curvaEnergia[i]
     }
 
     /// L'ora a cui essere a letto: la sveglia abituale meno il sonno che

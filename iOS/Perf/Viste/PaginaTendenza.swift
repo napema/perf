@@ -215,7 +215,7 @@ struct VistaTendenza: View {
                 ForEach([3, 7, 14, 30, 90].filter { $0 < s.giorni.count - 3 }, id: \.self) { n in
                     let d = s.cambio(n), punti = s.medie(ultimi: n)
                     let fermo = d.map { abs($0) < voce.margine * 0.25 } ?? true
-                    let colore: Color = fermo || voce.su == nil ? .azzurro : (d ?? 0) > 0 == voce.su ? .verde : .arancio
+                    let colore: Color = fermo || voce.su == nil ? .azzurro : ((d ?? 0) > 0) == voce.su ? .verde : .arancio
                     HStack(spacing: 10) {
                         Text("\(n) giorni").font(.subheadline).foregroundStyle(.secondary).frame(width: 78, alignment: .leading)
                         if let d {
