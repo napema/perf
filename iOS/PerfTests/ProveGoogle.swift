@@ -24,6 +24,14 @@ struct ProveGoogle {
         #expect(d.giorni["hrv"] == ["2026-12-08": 61.5, "2026-12-09": 64])
     }
 
+    @Test("Quando Google dice di no si capisce che cosa fare")
+    func rifiuti() {
+        let spenta: J = ["error": ["code": 403, "details": [["@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SERVICE_DISABLED"]]]]
+        #expect(Google.spiega(403, spenta).contains("è spenta"))
+        #expect(Google.spiega(403, .null).contains("Google Health API"))
+        #expect(Google.spiega(500, .null) == "Google ha risposto 500.")
+    }
+
     @Test("La notte arriva con le sue fasi, nell'ora giusta")
     func notte() async throws {
         var d = Google.Dati()

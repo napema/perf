@@ -260,6 +260,18 @@ final class Google {
         }
     }
 
+    /// Perché Google ha detto di no, con che cosa fare quando si può fare qualcosa.
+    nonisolated static func spiega(_ codice: Int, _ j: J) -> String {
+        let motivi = j.error.details.list.compactMap(\.reason.str)
+        if motivi.contains("SERVICE_DISABLED") { return "Nel tuo progetto Google la Google Health API è spenta: attivala, aspetta qualche minuto e riprova." }
+        if motivi.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT") { return "Mancano dei permessi: scollega Google, ricollegalo e spunta tutte e due le voci." }
+        return switch codice {
+        case 403: "Google non dà il permesso: controlla che la Google Health API sia attiva nel tuo progetto."
+        case 429: "Google chiede di rallentare: riprovo alla prossima."
+        default: "Google ha risposto \(codice)."
+        }
+    }
+
     private nonisolated static func punti(_ t: Tipo, da: Date, a: Date, token: String) async throws -> [J] {
         var tutti: [J] = [], pagina: String?
         // Un tetto alle pagine: una risposta sbagliata non deve girare all'infinito.
@@ -273,8 +285,8 @@ final class Google {
             q.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             let (d, r) = try await rete.data(for: q)
             let codice = (r as? HTTPURLResponse)?.statusCode ?? 0
-            guard codice == 200 else { throw ErroreRete(messaggio: "Google ha risposto \(codice).") }
             let j = J.parse(d)
+            guard codice == 200 else { throw ErroreRete(messaggio: spiega(codice, j)) }
             tutti += j.dataPoints.list
             guard let n = j.nextPageToken.str, !n.isEmpty else { break }
             pagina = n
