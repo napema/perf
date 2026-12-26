@@ -122,6 +122,11 @@ struct VistaChiedi: View {
             }
         }
         .onAppear {
+            if let b = Giro.s.bozza {
+                Giro.s.bozza = nil
+                testo = b
+                attivo = true
+            }
             if let d = Giro.s.domanda {
                 Giro.s.domanda = nil
                 chiedi(d)

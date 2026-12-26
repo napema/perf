@@ -1,6 +1,7 @@
 import Foundation
 import LifeModuli
 import Observation
+import UIKit
 
 /// Allenamenti e Mobilità di Life, vivi dentro Perf. Perf ci mette la sessione e
 /// ne prende zone, muscoli e piano; i dati restano quelli di Life.
@@ -14,12 +15,21 @@ final class Moduli {
     /// Sedute, palestra, corsa e mobilità di Life, pronte da mostrare.
     private(set) var foto = PonteLife.Foto()
     private(set) var settimana: PonteLife.Settimana?
+    /// I pasti di oggi con i bersagli del giorno.
+    private(set) var pasti: PonteLife.FotoPasti?
     /// Le sedute di ogni giorno, dalla settimana scorsa alla prossima.
     private(set) var piano: [String: [PonteLife.Seduta]] = [:]
     /// Le sedute perse negli ultimi sette giorni, dalla più recente.
     private(set) var saltate: [PonteLife.Seduta] = []
     /// Sale a ogni novità di Life: chi legge a richiesta si aggiorna.
     private(set) var versione = 0
+    @ObservationIgnored private var pesato = ""
+
+    /// La prima seduta di oggi ancora aperta; se sono tutte fatte, l'ultima.
+    var sedutaDiOggi: PonteLife.Seduta? {
+        let s = piano[Formati.iso(Date())] ?? []
+        return s.first { !$0.finita() && $0.stato != .saltata } ?? s.last
+    }
 
     /// A ogni cambio di sessione, e a ogni apertura.
     func collega() {
@@ -30,12 +40,25 @@ final class Moduli {
 
     func visibile(_ si: Bool) { PonteLife.visibile(si) }
 
+    /// Quando iOS sveglia Perf in sottofondo nessuno ha ancora acceso Life: senza sedute e pasti
+    /// avvisi e widget direbbero che oggi non c'è niente.
+    func attendi() async {
+        guard !pronti, Rete.s.connesso else { return }
+        if UIApplication.shared.applicationState == .background { PonteLife.visibile(false) }
+        collega()
+        for _ in 0..<32 where !pronti && !Task.isCancelled { try? await Task.sleep(for: .seconds(0.25)) }
+    }
+
+    /// Life c'è ma non ha ancora parlato: non si può dire "niente in programma".
+    var muti: Bool { Rete.s.connesso && !pronti }
+
     func uscito() {
         collega()
         PonteLife.dimentica()
         muscoli = []
         foto = PonteLife.Foto()
         settimana = nil
+        pasti = nil
         piano = [:]
         saltate = []
     }
@@ -59,6 +82,9 @@ final class Moduli {
         if let f = PonteLife.foto(corsoOggi: Motore.s.corsa(Date()) != nil), f != foto { foto = f }
         let s = PonteLife.settimana(0)
         if s != settimana { settimana = s }
+        portaPeso()
+        let p = PonteLife.pasti()
+        if p != pasti { pasti = p }
         let scorsa = PonteLife.settimana(-1)
         var giorni: [String: [PonteLife.Seduta]] = [:]
         for w in [scorsa, s, PonteLife.settimana(1)] { for g in w?.giorni ?? [] { giorni[g.data] = g.sedute } }
@@ -66,6 +92,13 @@ final class Moduli {
         let perse = Self.perse([scorsa, s])
         if perse != saltate { saltate = perse }
         versione += 1
+    }
+
+    /// La pesata arrivata da Salute vale anche per i pasti: il numero è uno solo.
+    private func portaPeso() {
+        guard let u = Motore.s.storico.ultimo(.peso), Calendar.current.isDateInToday(u.giorno), pesato != Formati.iso(u.giorno), PonteLife.pasti()?.peso.pesatoOggi == false else { return }
+        pesato = Formati.iso(u.giorno)
+        _ = PonteLife.pesata((u.valore * 10).rounded() / 10)
     }
 
     private static func perse(_ settimane: [PonteLife.Settimana?]) -> [PonteLife.Seduta] {

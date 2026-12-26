@@ -6,6 +6,10 @@ if (process.argv.includes('-p')) {
   // Fa Claude: risponde secondo quello che gli si chiede.
   const t = readFileSync(0, 'utf8'), di = (o) => console.log(JSON.stringify(o)), p = { titolo: 'T', breve: 'Breve.', sezioni: [{ titolo: 'Perché', testo: 'Corta.' }], fare: 'Fai.', punti: [] };
   const testo = t.includes('Scrivi la linea di oggi') ? JSON.stringify({ ...p, scelta: 'riposo', breve: t.includes(`Ti ha detto: ${domani()} gita`) ? 'Domani gita.' : 'Riposa.', fare: 'Oggi niente.', sera: 'Domani si corre.', cambiato: '', domande: ['Che faccio?'] })
+    : t.includes('Scrivi che cosa gli dici') || t.includes('un altro momento') ? JSON.stringify({ momenti: Object.fromEntries(['mattina', 'mezzogiorno', 'pomeriggio', 'sera', 'notte'].map((k) => [k, { titolo: k, testo: 'Una frase.', fare: 'Fai', porta: 'pasti' }])), avvisi: { domattina: 'Domani si corre.' } })
+    : t.includes('resoconto della settimana') ? JSON.stringify({ ...p, voto: 'bene', scoperte: [], prossima: { titolo: 'Avanti', testo: 'Così.' } })
+    : t.includes('Ha mangiato questo') ? JSON.stringify({ voci: [{ nome: 'Pasta', porzione: '100 g', kcal: 350, p: 12, c: 70, g: 2 }], nota: '' })
+    : t.includes('una seduta in più') ? JSON.stringify({ seduta: { tipo: 'corsa', titolo: 'Facile', minuti: 30, passi: [{ nome: 'Piano' }] }, attenzione: '' })
     : t.includes('controllo del piano') ? JSON.stringify({ titolo: 'Rimesso in riga', sintesi: 'Sposto una seduta.', oggi: { testo: 'Venti minuti facili.', ora: '18:00', minuti: 20 }, saltate: [{ id: 's1', scelta: 'recupera', testo: 'Conta.' }], modifiche: [{ azione: 'sposta', seduta: 's1', data: domani(), ora: '17:00', dopo: 'domani', perche: 'c’è tempo' }, { azione: 'togli', seduta: 's2', perche: 'troppo' }] })
     : t.includes('Scrivi le pagine di Fitness') ? JSON.stringify({ pagine: { fitness: p, piano: p }, sedute: { s2: { breve: 'Falla piano.', salti: 'Lasciala.' } }, allenamenti: {} })
     : t.includes('Scrivi le pagine della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: t.includes('già decisa') ? p : {} }, misure: { passi: 'Pochi.' } })
@@ -25,6 +29,7 @@ const T = {
   training_stato: () => ({ piano: [{ id: 's1', data: piu(oggi, -1), ora: '10:30', titolo: 'Lunga', stato: 'saltata', minuti: 50 }, { id: 's2', data: piu(oggi, 2), ora: '10:30', titolo: 'Facile', stato: 'da fare', minuti: 30 }] }),
   elenca_eventi: () => ({ eventi: [] }), elenca_task: () => ({ task: [] }), spazi_liberi: () => ({ giorni: [] }),
   sposta_seduta: (x) => { fatti.push(['sposta', x.id, x.data]); return { fatto: 'ok' }; }, elimina_seduta: (x) => { fatti.push(['togli', x.id]); return { fatto: 'ok' }; },
+  pasti_coach: () => ({}), carica_piano: (x) => { fatti.push(['nuova', x.sedute[0].uid]); return { salvate: 1 }; },
   scrivi_config_modulo: (x) => { if (x.valore === undefined) return { valore: meta[x.chiave] ?? null }; meta[x.chiave] = x.valore; return { ok: true }; },
 };
 const server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { const m = JSON.parse(b); r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ id: m.id, result: { structuredContent: T[m.params.name](m.params.arguments ?? {}) } })); }); });
@@ -49,7 +54,9 @@ try {
   assert.deepEqual(Object.keys(meta.perf_letture.giorni[oggi].pagine).sort(), ['fitness', 'oggi', 'piano', 'sonno']);
   assert.equal(meta.perf_letture.sedute.s2.salti, 'Lasciala.');
   assert.equal(meta.perf_letture.giorni[oggi].pagine.oggi.fare, 'Oggi niente.'); assert.equal(meta.perf_letture.giorni[oggi].pagine.sonno.fare, '');
+  assert.equal(meta.perf_letture.giorni[oggi].avvisi?.domattina, 'Domani si corre.'); assert.ok(Object.values(meta.perf_letture.giorni[oggi].momenti).every((x) => x.vita && x.quando));
   // Un altro "aggiorna" a dati uguali: risponde, ma non cambia una parola.
+  assert.equal(meta.perf_momenti.giorno, oggi); assert.ok(Object.values(meta.perf_momenti.momenti).every((x) => x.vita));
   const uguali = JSON.stringify([meta.perf_letture.giorni, meta.perf_letture.sedute]), q0 = meta.perf_letture.quando;
   meta.perf_domande = { domande: [], analizza: Date.now() };
   await finche('risposta senza novità', () => meta.perf_letture.quando > q0 && !meta.perf_letture.scrive);
@@ -78,6 +85,14 @@ try {
   meta.perf_domande = { domande: [], applica: { id: 'c2', quali: ['m1'], quando: Date.now() } };
   await finche('applicato di nuovo', () => meta.perf_piano.applicato);
   assert.equal(fatti.length, 1); assert.match(meta.perf_piano.modifiche[0].errore, /cambiata/);
+  // I lavori: la stima torna, la seduta entra nel piano solo dopo il sì.
+  fatti.length = 0;
+  meta.perf_domande = { domande: [], richieste: [{ id: 'l1', tipo: 'stima', testo: 'pasta', quando: Date.now() }, { id: 'l2', tipo: 'seduta', minuti: 30, quando: Date.now() }, { id: 'l3', tipo: 'boh', quando: Date.now() }] };
+  await finche('lavori', () => meta.perf_lavori?.l1?.fatto && meta.perf_lavori?.l2?.fatto);
+  assert.equal(meta.perf_lavori.l1.voci[0].kcal, 350); assert.equal(meta.perf_lavori.l3, undefined); assert.equal(fatti.length, 0);
+  meta.perf_domande = { domande: [], applica: { id: 'l2', quali: ['m1'], quando: Date.now() } };
+  await finche('seduta nel piano', () => meta.perf_lavori.l2.nelPiano);
+  assert.deepEqual(fatti, [['nuova', 'perf-l2']]);
   console.log('ok insieme');
 } finally { p.kill(); server.close(); }
 process.exit();

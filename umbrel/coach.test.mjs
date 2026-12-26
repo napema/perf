@@ -1,11 +1,6 @@
-import assert from 'node:assert/strict'; import {occasione as o, spiega, adesso} from './coach.mjs';
-const g='2026-01-10', p=(x)=>({oggi:{data:g,recupero:50,allenamenti:[],...x}}), a=(ora)=>({giorno:g,ora});
-assert.equal(o(p(),[],a(8)).tipo,'mattina'); assert.equal(o(p(),[{id:'mattina-'+g}],a(8)),null);
-assert.equal(o(p({recupero:null}),[],a(8)),null); assert.equal(o({oggi:{data:'2026-01-09',recupero:50}},[],a(8)),null);
-assert.equal(o(p({allenamenti:[{ora:'18:00',minuti:40,tipo:'Corsa'}]}),[],a(19)).id,'allenamento-2026-01-10-18:00');
-assert.equal(o(p({allenamenti:[{ora:'18:00',minuti:4,tipo:'Camminata'}]}),[],a(19)),null);
-assert.equal(o(p(),[],a(21)).tipo,'sera'); assert.equal(o(p(),[],a(3)),null); assert.equal(o(undefined,[],a(9)),null);
-assert.match(spiega(new Error('usage limit reached')),/limite/); assert.equal(adesso(new Date('2026-01-10T23:30:00Z')).giorno,'2026-01-11'); console.log('ok occasioni');
+import assert from 'node:assert/strict'; import {spiega, adesso} from './coach.mjs';
+const g='2026-01-10', a=(ora)=>({giorno:g,ora});
+assert.match(spiega(new Error('usage limit reached')),/limite/); assert.equal(adesso(new Date('2026-01-10T23:30:00Z')).giorno,'2026-01-11'); 
 
 import * as L from './letture.mjs';
 // La linea: una scelta conosciuta, testi ripuliti, una sola ora per andare a letto.
@@ -46,4 +41,20 @@ const mm=L.memoria('Quale?\nBOTTONE: Sposta a lunedì\nBOTTONE: Lascia così\nBO
 assert.equal(mm.testo,'Quale?'); assert.deepEqual(mm.bottoni,['Sposta a lunedì','Lascia così']); assert.deepEqual(mm.impegni,[{data:'2026-01-11',testo:'gita alle 10'}]); assert.equal(L.memoria('Quale?\nBOTTO').testo,'Quale?'); assert.equal(L.memoria('Va bene.\nOK').testo,'Va bene.\nOK');
 // Le durate si leggono in ore e minuti.
 assert.equal(L.inOre('Hai dormito 7,89 ore, da 5.9 a 9,8 ore, debito di 2,3 ore e 6,5 km alle 07.40.'),'Hai dormito 7 ore e 53 minuti, da 5 ore e 54 minuti a 9 ore e 48 minuti, debito di 2 ore e 18 minuti e 6,5 km alle 07.40.'); assert.equal(L.inOre('1,03 ore, 8,0 h, 7 ore, 0,5 ore'),'1 ora e 2 minuti, 8 ore, 7 ore, 30 minuti');
-console.log('ok letture, piano e memoria');
+// I momenti: solo quelli chiesti, con una versione per Life, e una sola ora per andare a letto.
+assert.equal(L.momento(9),'mattina'); assert.equal(L.momento(14.5),'mezzogiorno'); assert.equal(L.momento(3),null); assert.deepEqual(L.restano(16),['pomeriggio','sera','notte']);
+const mo=L.momenti({momenti:{sera:{titolo:'Cena leggera',testo:'Mangia presto. Vai a letto alle 23:50.',fare:'Prepara la borsa.',porta:'boh'},notte:{titolo:'',testo:'x'},mattina:{titolo:'a',testo:'b'}},avvisi:{sera:'A letto alle 22:40.',seduta:'Piano.'}},['sera','notte'],'22:40');
+assert.deepEqual(Object.keys(mo.momenti),['sera']); assert.equal(mo.momenti.sera.testo,'Mangia presto.'); assert.equal(mo.momenti.sera.fare,'Prepara la borsa'); assert.equal(mo.momenti.sera.porta,''); assert.equal(mo.momenti.sera.vita.titolo,'Cena leggera'); assert.equal(mo.avvisi.domattina,''); assert.throws(()=>L.momenti({momenti:{}},['sera']));
+const su=(x,d)=>L.superato('sera',x,d,(q)=>q); assert.equal(su(undefined,19),true); assert.equal(su({quando:14,dati:14},14),true); assert.equal(su({quando:19.2,dati:19},19.1),false); assert.equal(su({quando:19.2,dati:15},19.5),true); assert.equal(L.inNumero('07:30'),7.5); assert.equal(L.inNumero(undefined),null);
+assert.match(L.chiediMomenti({quali:['sera'],linea:{},gia:{mattina:{titolo:'T',testo:'t'}},letto:null,sedute:{oggi:[],domani:[]}}),/già detto oggi/);
+// La proposta sulla seduta di oggi: solo se la scelta cambia qualcosa, e solo su quella di oggi.
+const og=[{id:'o',data:g,titolo:'Oggi',stato:'da fare',ora:'18:00'},...sed], lm=(scelta,m)=>L.linea({...pag,scelta,modifica:m},null,og,g).modifica;
+assert.equal(lm('più leggera',{azione:'modifica',seduta:'o',patch:{minuti:20},dopo:'20 minuti'}).patch.minuti,20); assert.equal(lm('com\'è',{azione:'togli',seduta:'o'}),null); assert.equal(lm('spostata',{azione:'sposta',seduta:'n',data:'2026-01-13'}),null); assert.equal(lm('riposo',null),null);
+// La settimana finita: quella di domenica vale dalle sei di sera.
+assert.deepEqual(L.finita({giorno:'2026-01-10',ora:9}),{dal:'2025-12-29',al:'2026-01-04'}); assert.equal(L.finita({giorno:'2026-01-11',ora:12}).al,'2026-01-04'); assert.equal(L.finita({giorno:'2026-01-11',ora:18}).al,'2026-01-11'); assert.equal(L.finita({giorno:'2026-01-12',ora:8}).al,'2026-01-11');
+assert.equal(L.settimana({...pag,voto:'boh',scoperte:[{titolo:'a',testo:'b'},{titolo:'a',testo:'b',prova:'8 giorni contro 9'}],prossima:{titolo:'c',testo:'d'}}).scoperte.length,1);
+// I lavori chiesti da un tasto.
+const st=L.LAVORI.stima.leggi({voci:[{nome:'Pasta',porzione:'100 g',kcal:'355.4',p:12,c:70,g:-3},{kcal:3}]}); assert.deepEqual(st.voci,[{nome:'Pasta',porzione:'100 g',kcal:355,p:12,c:70,g:0}]); assert.throws(()=>L.LAVORI.stima.leggi({voci:[]}));
+assert.equal(L.LAVORI.idee.leggi({idee:[{nome:'x',voci:[{nome:'a'}]},{nome:'y',voci:[]}]}).idee.length,1);
+const nu=L.LAVORI.seduta.leggi({seduta:{tipo:'corsa',titolo:'Facile',minuti:30,passi:[{nome:'a'}],versioneMinima:{titolo:'m',minuti:15}}},{id:'q',data:g,ora:'18:00'}).seduta; assert.equal(nu.uid,'perf-q'); assert.equal(nu.data,g); assert.equal(nu.versioneMinima.minuti,15); assert.throws(()=>L.LAVORI.seduta.leggi({seduta:{tipo:'corsa',titolo:'x',minuti:30}},{id:'q',data:g}));
+console.log('ok letture, piano, momenti e memoria');

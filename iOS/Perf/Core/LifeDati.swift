@@ -26,6 +26,8 @@ final class LifeDati {
     /// Le abitudini di Life, giorno per giorno: "AAAA-MM-GG" e gli id fatti.
     private(set) var abitudini: [String: Set<String>] = [:]
     private(set) var nomiAbitudini: [String: String] = [:]
+    /// Quando suonano i promemoria di Life, nei prossimi due giorni: gli avvisi di Perf si tengono lontani.
+    private(set) var promemoria: [Date] = []
     private(set) var errore: String?
     @ObservationIgnored private var letto: Date?
 
@@ -55,6 +57,8 @@ final class LifeDati {
             errore = error.localizedDescription
         }
         await leggiAbitudini()
+        let da2 = Date(), filtro = "remind_at=gte.\(Self.query(da2))&remind_at=lt.\(Self.query(da2.addingTimeInterval(2 * 86_400)))"
+        if let r = try? await Rete.s.righe("reminders", "select=remind_at&deleted_at=is.null&\(filtro)", da: 0, a: 199) { promemoria = r.compactMap { Self.data($0.remind_at) } }
     }
 
     // MARK: Pezzi

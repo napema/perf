@@ -48,7 +48,11 @@ struct Fornitore: TimelineProvider {
         let adesso = Date()
         // A mezzanotte i numeri di ieri spariscono: i nuovi li porta Perf.
         let mezzanotte = Calendar.current.startOfDay(for: adesso.addingTimeInterval(86_400))
-        completion(Timeline(entries: [Voce(date: adesso, foto: diOggi(adesso)), Voce(date: mezzanotte, foto: diOggi(mezzanotte))], policy: .after(mezzanotte.addingTimeInterval(6 * 3600))))
+        let foto = diOggi(adesso), inizio = Calendar.current.startOfDay(for: adesso)
+        // A ogni parte del giorno le parole cambiano da sole.
+        let cambi = (foto?.momenti ?? []).map { inizio.addingTimeInterval(Double($0.da) * 3600) }.filter { $0 > adesso && $0 < mezzanotte }
+        let voci = [Voce(date: adesso, foto: foto)] + cambi.map { Voce(date: $0, foto: foto) } + [Voce(date: mezzanotte, foto: diOggi(mezzanotte))]
+        completion(Timeline(entries: voci, policy: .after(mezzanotte.addingTimeInterval(6 * 3600))))
     }
 
     private func diOggi(_ d: Date) -> FotoWidget? { FotoWidget.leggi().flatMap { Calendar.current.isDate($0.giorno, inSameDayAs: d) ? $0 : nil } }
@@ -314,10 +318,10 @@ private struct FacciaRiserva: View {
 struct WidgetClaude: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "perf.claude", provider: Fornitore()) { v in
-            FacciaClaude(foto: v.foto).widgetURL(URL(string: "perf://chiedi"))
+            FacciaClaude(adesso: v.foto?.adesso(v.date)).widgetURL(URL(string: v.foto?.adesso(v.date)?.apri ?? "perf://chiedi"))
         }
         .configurationDisplayName("Claude")
-        .description("L'ultimo consiglio. Toccalo per rispondere.")
+        .description("Che cosa conta a quest'ora. Toccalo per aprire la pagina giusta.")
         .supportedFamilies([.systemMedium, .accessoryRectangular])
         .contentMarginsDisabled()
     }
@@ -325,16 +329,22 @@ struct WidgetClaude: Widget {
 
 private struct FacciaClaude: View {
     @Environment(\.widgetFamily) private var famiglia
-    let foto: FotoWidget?
-    private var testo: String { foto?.consiglio ?? "Appena arrivano i dati di oggi trovi qui che cosa fare." }
+    let adesso: FotoWidget.Adesso?
+    private var titolo: String { adesso?.titolo ?? "Buongiorno" }
+    private var testo: String { adesso?.testo ?? "Appena arrivano i dati di oggi trovi qui che cosa fare." }
 
     var body: some View {
         if famiglia == .accessoryRectangular {
-            Text(testo).font(.caption).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titolo).font(.headline).lineLimit(1).widgetAccentable()
+                Text(testo).font(.caption).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Testata(nome: foto?.consiglioDiClaude == true ? "Claude" : "Oggi", simbolo: "sparkles")
-                Text(testo).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineSpacing(2).lineLimit(5).minimumScaleFactor(0.85)
+                Testata(nome: adesso?.diClaude == true ? "Claude" : "Oggi", simbolo: "sparkles")
+                Text(titolo).font(.headline).foregroundStyle(.white).lineLimit(2)
+                Text(testo).font(.subheadline).foregroundStyle(Tinta.tenue).lineSpacing(2).lineLimit(4).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             .padding(16)

@@ -6,11 +6,6 @@ import WidgetKit
 enum Riquadro {
     static func aggiorna() {
         guard let g = Motore.s.oggi else { return }
-        let parola = Coach.s.parola(g.giorno)
-        let lettura = Letture.s.pagina(.oggi, g.giorno)
-        // La stessa frase che si legge in Oggi: la linea del giorno, e la sera il consiglio per la notte.
-        let fresca = parola?.tipo == "sera" && (parola?.quando ?? .distantPast) > (Letture.s.quando(g.giorno) ?? .distantPast)
-        let claude = fresca ? parola?.testo : lettura?.consiglio ?? parola?.testo
         let seduta = LifeDati.s.seduta(g.giorno)
         let f = FotoWidget(
             giorno: g.giorno, quando: g.calcolata, recupero: g.recupero, sonno: g.sonno, sforzo: g.sforzo, energia: g.energia,
@@ -18,9 +13,17 @@ enum Riquadro {
             seduta: seduta.map { $0.fatto ? "\($0.titolo), fatta" : $0.titolo },
             sedutaOra: seduta.flatMap { $0.tuttoIlGiorno || $0.fatto ? nil : Formati.ora($0.inizio) },
             aLetto: g.aLettoEntro.map { Formati.ora($0) },
-            consiglio: claude ?? Intelligenza.s.consiglio(.oggi, g) ?? g.consiglioSforzo, consiglioDiClaude: claude != nil,
+            momenti: momenti(g),
             carica: g.carica, misure: misure(g))
         if f.scrivi() { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// Un testo per ogni parte del giorno: dove Claude non ha ancora scritto c'è quello fatto dai dati.
+    private static func momenti(_ g: Giornata) -> [FotoWidget.Adesso] {
+        ParteGiorno.allCases.map { p in
+            let m = Momenti.momento(p, g)
+            return .init(da: p.ore.lowerBound, a: p.ore.upperBound, titolo: m.titolo, testo: m.testo, apri: m.porta.isEmpty ? "perf://oggi" : "perf://\(m.porta)", diClaude: m.diClaude)
+        }
     }
 
     private static func misure(_ g: Giornata) -> [String: FotoWidget.Misura] {

@@ -102,7 +102,7 @@ final class Intelligenza {
 
     // MARK: Il consiglio di ogni pagina
 
-    enum Pagina: String { case oggi, sonno, recupero, sforzo, energia, stress, biologia, diario, fitness, carico, corsa, palestra, mobilita, piano }
+    enum Pagina: String { case oggi, sonno, recupero, sforzo, energia, stress, biologia, diario, fitness, carico, corsa, palestra, mobilita, piano, pasti }
 
     func consiglio(_ p: Pagina, _ g: Giornata) -> String? { attiva ? consigli[Self.chiave(p, g)] : nil }
 
@@ -125,6 +125,7 @@ final class Intelligenza {
         case .fitness: "Dimmi in due frasi come sta andando il mio allenamento e che cosa fare nella prossima seduta."
         case .energia: "Dimmi in due frasi quanta energia mi resta e come usarla."
         case .carico, .corsa, .palestra, .mobilita, .piano: "Dimmi in due frasi come va il mio allenamento, guardando \(p.rawValue)."
+        case .pasti: "Dimmi in due frasi che cosa mi serve mangiare oggi per l'allenamento."
         case .diario: "Dimmi in due frasi quali abitudini mi fanno bene e quali male."
         case .biologia: "Dimmi in due frasi quale abitudine mi conviene cambiare per stare meglio nel tempo."
         }

@@ -28,9 +28,9 @@ già stata provata sull'iPhone con i dati veri.
 | Tutte le misure con ricerca | Bevel | C'è |
 | Fonti dei dati e avviso se l'orologio si ferma | Nessuno | C'è |
 | Coach a parole | Tutti e due | Claude in ogni pagina, in ogni seduta e in Ricalibra, dal server di casa. Apple Intelligence solo se accesa |
-| Alimentazione | Bevel | Solo acqua e caffeina. I pasti restano di Life |
+| Alimentazione | Bevel | C'è: bersagli sul tipo di giornata, menu, settimana, peso. Claude stima un pasto, dà idee e scrive il menu |
 | Widget: Home e schermata di blocco | Tutti e due | Tredici: uno per misura, riserva di energia, giornata, Claude |
-| Avvisi: mattino, letto, orologio fermo, consigli | Tutti e due | Ci sono, locali: senza push possono tardare |
+| Avvisi: mattina, prima e dopo la seduta, letto, settimana | Tutti e due | Ci sono, locali: aprono la loro pagina, tre o quattro al giorno |
 | Battito dal vivo in allenamento | Whoop | Manca |
 
 ## Che cosa viene dopo

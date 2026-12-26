@@ -11,7 +11,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 
 - Funzioni e disposizione sono quelle di **Bevel**; l'aspetto è Liquid Glass come in Life e Domus, che
   per l'utente sono il modello. Icone tridimensionali di Gaal (`object.*`).
-- Tab: **Oggi, Fitness, Biologia**, più il tasto più a destra (Registra). Sopra le tab la barra Chiedi. Il Diario è un
+- Tab: **Oggi, Fitness, Pasti, Biologia**, più il tasto più a destra (Registra). Sopra le tab la barra Chiedi. Il Diario è un
   foglio: si apre da Oggi in fondo e da Registra.
 - `iOS/project.yml` genera il progetto con XcodeGen. Un file in `Core` e uno in `Viste` non possono avere
   lo stesso nome.
@@ -28,8 +28,15 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Una linea al giorno**: `letture.mjs` fa decidere prima che cosa fare oggi (`linea`), poi le pagine la rispettano. Si riscrive solo
   con fatti nuovi (`fatti`), e se la scelta cambia si dice perché (`cambiato`). Solo Oggi dice che cosa fare; le altre pagine spiegano.
 - **Le analisi si leggono in dieci secondi**: riquadri con i numeri, due o tre pezzi corti con titolo, una cosa da fare. Mai un testo unico lungo.
-- **Widget e avvisi**: `iOS/PerfWidget` (uno per misura, più La giornata, Riserva di energia e Claude) legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune;
-  `Core/Avvisi.swift` manda solo avvisi locali.
+- **Claude cambia con l'ora**: `perf_letture.momenti` ha una voce per mattina, mezzogiorno, pomeriggio, sera e notte (`ParteGiorno` in `Core/Momenti.swift`,
+  stesse ore del server). Oggi la mostra in "Adesso" (`Viste/AdessoClaude.swift`), il widget la segue, Life la legge da `perf_momenti`. Se Claude non ha scritto c'è
+  la riserva fatta dai dati.
+- **Claude dentro i programmi**: propone un cambio alla seduta di oggi (Applica o Lascia così), prepara una seduta, scrive il menu, stima un pasto, dà idee, e la domenica
+  sera fa il punto della settimana. Le richieste passano da `Core/Lavori.swift` (`perf_domande.richieste`, risposta in `perf_lavori`). Niente cambia senza un tocco.
+- **Avvisi, un solo proprietario per argomento**: Life manda task, impegni e Rank; Perf corpo, allenamento e pasti (`Core/Avvisi.swift`). Locali, in italiano, tre o quattro
+  al giorno, lontani fra loro e dai promemoria di Life. Ognuno apre la sua pagina con un indirizzo `perf://`, che passa sempre da `Core/Giro.swift`.
+  Gli id cominciano con `perf.`: tutto il resto in coda è della vecchia app e si toglie a ogni avvio.
+- **Widget**: `iOS/PerfWidget` (uno per misura, più La giornata, Riserva di energia e Claude) legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune.
 - **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
   misure e i consigli per seduta; `perf_piano` il risultato di Ricalibra; `perf_memoria` quello che l'utente vuole
   che sappia (la scrive anche il suo Claude di claude.ai con il connettore). `Core/Letture.swift` legge,
@@ -42,7 +49,10 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   `strumenti/prendi-life.sh` scarica in `iOS/Life` (ignorata da git) il commit `LIFE_COMMIT` di
   `codemagic.yaml`, lo prepara e gli dà i colori di Perf; `iOS/Ponte` è l'unica parte che Perf vede:
   `Lettura.swift` legge, `Regia.swift` apre player e fogli, `StratoLife` li presenta e sta una volta sola
-  alla radice. Per aggiornare si alza il commit. I dati restano di Life. I pasti restano in Life.
+  alla radice. Per aggiornare si alza il commit. Dal 26 dicembre 2026 l'app Life non mostra più allenamenti, mobilità e pasti: rimanda a Perf.
+- **I pasti stanno in Perf**: regole e database di Life, `iOS/Ponte/Pasti.swift` li legge e scrive, le pagine sono `Viste/Pasti.swift` e `Viste/PaginePasti.swift`.
+  Quello che c'è nel menu conta come mangiato: si segna solo quello che cambia. Una lettura JS il cui nome comincia come una scrittura (`imposta...`, `importa.`) fa
+  ridisegnare tutto: mai chiamarla dentro una vista.
 - **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro fumé (`.scheda()`) su
   grafite quasi nera, con due veli tenui solo in alto. Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
   colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
@@ -84,9 +94,8 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 1. **Due app, un solo database**, il Supabase di Life. Life dice cosa devo fare e quando;
    Perf dice come sta il mio corpo e quanto posso spingere.
 2. **Ogni dato ha un solo proprietario**; l'altra app lo legge, niente copie.
-   - Life: calendario, task, esami, finanze, abitudini, pasti.
-   - Perf: recupero, sonno, strain, età, peso.
-   - Training e Mobilità: chiesti dall'utente dentro Perf, ci sono dal 25 dicembre 2026 e restano anche in Life.
+   - Life: calendario, task, esami, finanze, abitudini, Rank. La Home di Life è un colpo d'occhio su tutto, anche su come sto.
+   - Perf: recupero, sonno, strain, età, peso, allenamenti, mobilità e pasti.
 3. **Fonti.** Per ora tutto dal Garmin Instinct 2, via Apple Salute. Il Fitbit Air (Google Health API) per
    notte e giornata quando l'utente lo avrà. Mai mescolare la HRV dei due. La FC massima è fissa e decisa dall'utente:
    il valore sta in `CLAUDE.local.md`, non si stima.

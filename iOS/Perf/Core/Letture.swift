@@ -32,6 +32,8 @@ final class Letture {
         var sezioni: [Parte]?
         /// Che cosa è successo di nuovo, solo quando il consiglio di oggi è diverso da quello di prima.
         var cambiato: String?
+        /// Che cosa verrebbe da chiedere a Claude leggendo questa pagina.
+        var domanda: String?
 
         /// La conclusione e che cosa fare, in fila.
         var consiglio: String { fare.isEmpty || breve.contains(fare) ? breve : "\(breve) \(fare)" }
@@ -49,10 +51,44 @@ final class Letture {
         }
     }
 
+    /// Le frasi per gli avvisi: Perf li mette in coda sul telefono, con le parole già pronte.
+    struct Frasi: Codable, Hashable, Sendable {
+        var seduta = ""
+        var sera = ""
+        var domattina = ""
+    }
+
     struct Giorno: Codable, Hashable, Sendable {
         var quando: Date
         var pagine: [String: Lettura]
         var misure: [String: String]
+        var momenti: [String: Momento]?
+        var frasi: Frasi?
+    }
+
+    /// Un cambio alla seduta di oggi, da accettare o lasciare com'è.
+    struct Proposta: Codable, Hashable, Sendable {
+        var id: String
+        var giorno: String
+        var modifica: Piano.Modifica
+        var seduta: String
+        var rifiutata: Bool
+    }
+
+    /// Com'è andata l'ultima settimana finita.
+    struct Settimana: Codable, Hashable, Sendable {
+        struct Scoperta: Codable, Hashable, Sendable {
+            var titolo: String
+            var testo: String
+            var prova: String
+        }
+        var dal: String
+        var al: String
+        var voto: String
+        var lettura: Lettura
+        var scoperte: [Scoperta]
+        var prossima: Parte
+        var quando: Date
     }
 
     struct PerSeduta: Codable, Hashable, Sendable {
@@ -115,6 +151,8 @@ final class Letture {
         var visti: [String: Double] = [:]
         /// Le sedute saltate di cui ci si è già occupati: non si ripropongono.
         var gestite: [String] = []
+        var proposta: Proposta?
+        var settimana: Settimana?
     }
 
     private var c: Copia
@@ -124,6 +162,8 @@ final class Letture {
     private(set) var chiestaAnalisi: Date?
     private(set) var chiestoPiano: (id: String, quando: Date)?
     private(set) var chiestaModifica: Date?
+    /// Quella appena toccata, finché il server non conferma.
+    private(set) var rispostaProposta: (id: String, si: Bool, quando: Date)?
     @ObservationIgnored private var inEsame: [String] = []
 
     init() { c = Archivio.leggi(Copia.self, "letture") ?? Copia() }
@@ -136,6 +176,14 @@ final class Letture {
     func misura(_ m: Metrica, _ giorno: Date) -> String? { c.giorni[Formati.iso(giorno)]?.misure[Invio.chiave(m)] }
     func quando(_ giorno: Date) -> Date? { c.giorni[Formati.iso(giorno)]?.quando }
     func seduta(_ id: String) -> PerSeduta? { c.sedute[id] }
+    func momento(_ p: ParteGiorno, _ giorno: Date) -> Momento? { c.giorni[Formati.iso(giorno)]?.momenti?[p.rawValue] }
+    func frasi(_ giorno: Date) -> Frasi? { c.giorni[Formati.iso(giorno)]?.frasi }
+    var settimana: Settimana? { c.settimana }
+    /// La proposta di oggi, se è ancora da decidere o è appena stata applicata.
+    func proposta(_ seduta: String) -> Proposta? {
+        guard let p = c.proposta, p.giorno == Formati.iso(Date()), p.seduta == seduta, !p.rifiutata else { return nil }
+        return rispostaProposta?.id == p.id && rispostaProposta?.si == false ? nil : p
+    }
     func allenamento(_ a: Allenamento) -> Lettura? { c.allenamenti["\(Formati.iso(a.inizio)) \(Formati.ora(a.inizio))"] }
 
     /// Claude sta lavorando alle pagine. Dopo otto minuti non ci si crede più.
@@ -164,7 +212,7 @@ final class Letture {
     var controlla: Bool { chiestoPiano != nil }
     var applica: Bool { chiestaModifica != nil }
     /// Finché si aspetta qualcosa conviene guardare più spesso.
-    var attesa: Bool { analizza || controlla || applica }
+    var attesa: Bool { analizza || controlla || applica || rispostaProposta != nil }
 
     // MARK: Leggere
 
@@ -189,6 +237,8 @@ final class Letture {
         guard !righe.isEmpty else { return }
         Archivio.scrivi(c, "letture")
         Riquadro.aggiorna()
+        // Le frasi degli avvisi già in coda prendono le parole nuove.
+        await Avvisi.aggiorna()
     }
 
     private static func data(_ j: J) -> Date? { j.vero ? Date(timeIntervalSince1970: j.d / 1000) : nil }
@@ -197,13 +247,41 @@ final class Letture {
         guard let breve = j.breve.str, !breve.isEmpty else { return nil }
         return Lettura(titolo: j.titolo.t, breve: breve, analisi: j.analisi.t, fare: j.fare.t,
                        punti: j.punti.list.map { Punto(nome: $0.nome.t, valore: $0.valore.t, nota: $0.nota.t, segno: $0.segno.t) },
-                       sezioni: j.sezioni.list.map { Parte(titolo: $0.titolo.t, testo: $0.testo.t) }, cambiato: j.cambiato.str.flatMap { $0.isEmpty ? nil : $0 })
+                       sezioni: j.sezioni.list.map { Parte(titolo: $0.titolo.t, testo: $0.testo.t) }, cambiato: j.cambiato.str.flatMap { $0.isEmpty ? nil : $0 }, domanda: j.domanda.str.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    private static func momento(_ j: J, _ riserva: Date?) -> Momento? {
+        guard !j.titolo.t.isEmpty, !j.testo.t.isEmpty else { return nil }
+        return Momento(titolo: j.titolo.t, testo: j.testo.t, fare: j.fare.t, porta: j.porta.t, quando: data(j.quando) ?? riserva ?? Date())
+    }
+
+    private static func modifica(_ m: J) -> Piano.Modifica {
+        Piano.Modifica(id: m.id.t, azione: m.azione.t, titolo: m.titolo.t, primaData: m.prima.data.t, primaOra: m.prima.ora.str, data: m.data.str, ora: m.ora.str,
+                       dopo: m.dopo.t, perche: m.perche.t, fatta: m.fatta.vero, errore: m.errore.str)
+    }
+
+    private static func proposta(_ p: J) -> Proposta? {
+        guard let id = p.id.str, let m = p.modifiche.list.first else { return nil }
+        return Proposta(id: id, giorno: p.giorno.t, modifica: modifica(m), seduta: m.seduta.t, rifiutata: p.rifiutata.vero)
+    }
+
+    private static func settimana(_ s: J) -> Settimana? {
+        guard var l = lettura(s) else { return nil }
+        l.fare = ""
+        return Settimana(dal: s.dal.t, al: s.al.t, voto: s.voto.t, lettura: l,
+                         scoperte: s.scoperte.list.map { .init(titolo: $0.titolo.t, testo: $0.testo.t, prova: $0.prova.t) },
+                         prossima: Parte(titolo: s.prossima.titolo.t, testo: s.prossima.testo.t), quando: data(s.quando) ?? Date())
     }
 
     private func letture(_ v: J) {
         c.giorni = v.giorni.dict.mapValues { g in
-            Giorno(quando: Self.data(g.quando) ?? .distantPast, pagine: g.pagine.dict.compactMapValues(Self.lettura), misure: g.misure.dict.compactMapValues(\.str))
+            Giorno(quando: Self.data(g.quando) ?? .distantPast, pagine: g.pagine.dict.compactMapValues(Self.lettura), misure: g.misure.dict.compactMapValues(\.str),
+                   momenti: g.momenti.dict.compactMapValues { Self.momento($0, Self.data(g.quando)) },
+                   frasi: Frasi(seduta: g.avvisi.seduta.t, sera: g.avvisi.sera.t, domattina: g.avvisi.domattina.t))
         }
+        c.proposta = Self.proposta(v.proposta)
+        c.settimana = Self.settimana(v.settimana)
+        if let r = rispostaProposta, let p = c.proposta, p.id == r.id, p.rifiutata || p.modifica.fatta || p.modifica.errore != nil { rispostaProposta = nil }
         c.sedute = v.sedute.dict.compactMapValues { s in s.breve.str.map { PerSeduta(breve: $0, come: s.come.t, salti: s.salti.t) } }
         c.allenamenti = v.allenamenti.dict.compactMapValues(Self.lettura)
         c.domande = v.domande.list.compactMap(\.str)
@@ -221,10 +299,7 @@ final class Letture {
                 id: id, quando: Self.data(v.quando) ?? Date(), titolo: v.titolo.t, sintesi: v.sintesi.t,
                 oggi: o.testo.vero ? Piano.Oggi(titolo: o.titolo.t, testo: o.testo.t, ora: o.ora.str, minuti: o.minuti.int) : nil,
                 saltate: v.saltate.list.map { Piano.Saltata(id: $0.id.t, titolo: $0.titolo.t, data: $0.data.t, scelta: $0.scelta.t, testo: $0.testo.t) },
-                modifiche: v.modifiche.list.map { m in
-                    Piano.Modifica(id: m.id.t, azione: m.azione.t, titolo: m.titolo.t, primaData: m.prima.data.t, primaOra: m.prima.ora.str, data: m.data.str, ora: m.ora.str,
-                                   dopo: m.dopo.t, perche: m.perche.t, fatta: m.fatta.vero, errore: m.errore.str)
-                },
+                modifiche: v.modifiche.list.map(Self.modifica),
                 errore: v.errore.str, applicato: Self.data(v.applicato), superato: Self.data(v.superato))
         }
         if finito, let p = c.piano, p.errore == nil { gestite(p.saltate.map(\.id)) }
@@ -243,6 +318,7 @@ final class Letture {
         }
         if let q = chiestaModifica, Date().timeIntervalSince(q) > 90 { chiestaModifica = nil }
         if let q = chiestaAnalisi, Date().timeIntervalSince(q) > 90 { chiestaAnalisi = nil }
+        if let r = rispostaProposta, Date().timeIntervalSince(r.quando) > 90 { rispostaProposta = nil }
     }
 
     // MARK: Chiedere
@@ -277,6 +353,15 @@ final class Letture {
         do {
             try await Coach.s.richiedi(["applica": .obj(["id": .str(p.id), "quali": .arr(quali.sorted().map { .str($0) }), "quando": Self.ms])])
         } catch { chiestaModifica = nil }
+        Coach.s.guarda()
+    }
+
+    /// Sì o no al cambio proposto per la seduta di oggi. Con il no il piano resta com'è e oggi non si ripropone.
+    func rispondi(_ p: Proposta, _ si: Bool) async {
+        rispostaProposta = (p.id, si, Date())
+        do {
+            try await Coach.s.richiedi(["applica": .obj(["id": .str(p.id), "quali": .arr(si ? [.str(p.modifica.id)] : []), "quando": Self.ms])])
+        } catch { rispostaProposta = nil }
         Coach.s.guarda()
     }
 

@@ -21,6 +21,16 @@ struct FotoWidget: Codable, Equatable {
         var consumato: Int
     }
 
+    /// Che cosa dire da una certa ora in poi. Il widget cambia da solo anche se Perf dorme.
+    struct Adesso: Codable, Equatable {
+        var da: Int
+        var a: Int
+        var titolo: String
+        var testo: String
+        var apri: String
+        var diClaude: Bool
+    }
+
     var giorno: Date
     var quando: Date
     var recupero: Int?
@@ -33,8 +43,7 @@ struct FotoWidget: Codable, Equatable {
     var seduta: String?
     var sedutaOra: String?
     var aLetto: String?
-    var consiglio: String?
-    var consiglioDiClaude = false
+    var momenti: [Adesso]?
     var carica: Carica?
     /// Per chiave: recupero, sonno, sforzo, stress, carico, riposo, hrv, passi, seduta, letto.
     var misure: [String: Misura]?
@@ -44,6 +53,11 @@ struct FotoWidget: Codable, Equatable {
         let id = Bundle.main.bundleIdentifier ?? "it.life.app.perf"
         let app = Bundle.main.bundleURL.pathExtension == "appex" ? id.split(separator: ".").dropLast().joined(separator: ".") : id
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.\(app)")?.appending(path: "widget.json")
+    }
+
+    func adesso(_ d: Date) -> Adesso? {
+        let h = Calendar.current.component(.hour, from: d)
+        return momenti?.first { $0.da <= h && h < $0.a } ?? momenti?.last
     }
 
     static func leggi() -> FotoWidget? {
@@ -76,6 +90,6 @@ struct FotoWidget: Codable, Equatable {
     ]
 
     static let esempio = FotoWidget(giorno: Date(), quando: Date(), recupero: 72, sonno: 81, sforzo: 34, energia: 64, obiettivoDa: 40, obiettivoA: 60,
-                                    titolo: "Oggi puoi spingere", seduta: "Soglia 3x8 min", sedutaOra: "17:30", aLetto: "23:10", consiglio: "Notte buona: fai la seduta come da piano, e stasera a letto presto.", consiglioDiClaude: true,
+                                    titolo: "Oggi puoi spingere", seduta: "Soglia 3x8 min", sedutaOra: "17:30", aLetto: "23:10", momenti: [Adesso(da: 0, a: 24, titolo: "Oggi puoi spingere", testo: "Notte buona: fai la soglia come da piano, e pranza entro l'una.", apri: "perf://oggi", diClaude: true)],
                                     carica: Carica(ultima: 92, ricaricato: 58, consumato: 28), misure: misureEsempio)
 }

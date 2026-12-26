@@ -283,7 +283,7 @@ private struct Anelli: View {
                 anello(.sonno)
             }
             Divider().opacity(0.5)
-            LineaClaude(giornata: g)
+            if Calendar.current.isDateInToday(g.giorno) { Adesso(g: g) } else { LineaClaude(giornata: g) }
             if g.inTaratura { Text("In taratura: \(g.notti) notti su \(Giornata.nottiPerTarare)").font(.caption).foregroundStyle(.secondary) }
         }
         .contentShape(Rectangle())

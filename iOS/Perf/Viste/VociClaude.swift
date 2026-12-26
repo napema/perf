@@ -11,6 +11,8 @@ struct ParoleClaude {
     var cambiato: String?
     var lettura: Letture.Lettura?
     var quando: Date?
+    /// Con che cosa si comincia a parlarne in chat.
+    var argomento = "oggi"
 }
 
 /// Una riga sola: il fumetto e la conclusione. Si tocca e si apre tutto.
@@ -37,7 +39,7 @@ struct RigaClaude: View {
     }
 }
 
-private struct FoglioClaude: View {
+struct FoglioClaude: View {
     let parole: ParoleClaude
     @Environment(\.dismiss) private var chiudi
 
@@ -53,16 +55,10 @@ private struct FoglioClaude: View {
                     }
                 }
                 if let l = parole.lettura { Approfondimento(lettura: l) }
-                Button("Parlane con Claude", systemImage: "sparkles") {
-                    tocco()
-                    chiudi()
-                    Task {
-                        // La chat si apre dalla radice: prima deve chiudersi questo foglio.
-                        try? await Task.sleep(for: .seconds(0.6))
-                        Giro.s.chiedi = true
-                    }
+                VStack(alignment: .leading, spacing: 10) {
+                    if let d = parole.lettura?.domanda { domanda(d, d, manda: true) }
+                    domanda("Parlane con Claude", "Su \(parole.argomento), \"\(parole.titolo)\": ", manda: false)
                 }
-                .font(.subheadline.weight(.semibold)).buttonStyle(.glass)
             }
             .navigationTitle("Claude")
             .navigationSubtitle(parole.quando.map { "Alle \(Formati.ora($0))" } ?? "")
@@ -71,17 +67,28 @@ private struct FoglioClaude: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    /// Una domanda già pronta parte subito; se no la chat si apre con l'argomento scritto, da completare.
+    private func domanda(_ nome: String, _ testo: String, manda: Bool) -> some View {
+        Button(nome, systemImage: "sparkles") {
+            tocco()
+            chiudi()
+            Task {
+                // La chat si apre dalla radice: prima deve chiudersi questo foglio.
+                try? await Task.sleep(for: .seconds(0.6))
+                Giro.s.apriChat(testo, manda: manda)
+            }
+        }
+        .font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).buttonStyle(.glass)
+    }
 }
 
-/// La riga di Claude in Oggi: una linea sola per tutto il giorno. La sera la sostituisce il consiglio per la notte.
+/// La riga di Claude in un giorno passato: la linea che valeva quel giorno.
 struct LineaClaude: View {
     let giornata: Giornata
 
     private var parole: ParoleClaude? {
         let l = Letture.s.pagina(.oggi, giornata.giorno), quando = Letture.s.quando(giornata.giorno)
-        if let p = Coach.s.parola(giornata.giorno), p.tipo == "sera" || l == nil, p.quando > (quando ?? .distantPast) {
-            return ParoleClaude(titolo: p.titolo.isEmpty ? p.testo : p.titolo, breve: p.titolo.isEmpty ? "" : p.testo, lettura: l, quando: p.quando)
-        }
         guard let l else { return nil }
         return ParoleClaude(titolo: l.titolo.isEmpty ? l.breve : l.titolo, breve: l.titolo.isEmpty ? "" : l.breve, cambiato: l.cambiato, lettura: l, quando: quando)
     }
@@ -206,7 +213,7 @@ struct SchedaClaude: View {
     var body: some View {
         if let g = giornata {
             if let l = Letture.s.pagina(pagina, g.giorno) {
-                RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Analisi di Claude" : l.titolo, breve: l.breve, lettura: l, quando: Letture.s.quando(g.giorno)))
+                RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Analisi di Claude" : l.titolo, breve: l.breve, lettura: l, quando: Letture.s.quando(g.giorno), argomento: pagina.argomento))
                     .padding(.horizontal, 16).padding(.vertical, 13).scheda(viva: true)
             } else if Intelligenza.s.attiva {
                 Vetro { TestoTelefono(pagina: pagina, giornata: g) }
@@ -232,7 +239,7 @@ struct AnalisiAllenamento: View {
     let a: Allenamento
     var body: some View {
         if let l = Letture.s.allenamento(a) {
-            RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Com'è andata" : l.titolo, breve: l.breve, lettura: l))
+            RigaClaude(parole: ParoleClaude(titolo: l.titolo.isEmpty ? "Com'è andata" : l.titolo, breve: l.breve, lettura: l, argomento: "l'allenamento di \(Formati.giorno(a.inizio).lowercased())"))
                 .padding(.horizontal, 16).padding(.vertical, 13).scheda(viva: true)
         }
     }
@@ -580,5 +587,27 @@ struct VistaMemoria: View {
     private func salva(_ fai: @escaping () async throws -> Void) {
         errore = nil
         Task { do { try await fai(); toccoRiuscito() } catch { errore = "Non salvato: \(error.localizedDescription)" } }
+    }
+}
+
+extension Intelligenza.Pagina {
+    var argomento: String {
+        switch self {
+        case .oggi: "oggi"
+        case .sforzo: "lo sforzo"
+        case .sonno: "il sonno"
+        case .recupero: "il recupero"
+        case .energia: "l'energia"
+        case .stress: "lo stress"
+        case .biologia: "la mia età biologica"
+        case .diario: "le mie abitudini"
+        case .fitness: "l'allenamento"
+        case .carico: "il carico"
+        case .corsa: "la corsa"
+        case .palestra: "la palestra"
+        case .mobilita: "la mobilità"
+        case .piano: "il piano"
+        case .pasti: "i pasti"
+        }
     }
 }

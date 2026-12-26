@@ -1,12 +1,10 @@
 import LifeModuli
 import SwiftUI
 
-enum PaginaFitness: Hashable { case palestra, corsa, mobilita, piano }
-
 /// Quattro blocchi, dal più urgente: che cosa fare oggi, dove allenarti, quanto carico hai, com'è andata.
 /// Tutto il resto sta dentro le sue pagine.
 struct VistaFitness: View {
-    @State private var ricalibra = false
+    @Bindable private var giro = Giro.s
     @State private var giorno = Calendar.current.startOfDay(for: Date())
     private var m: Motore { .s }
 
@@ -15,7 +13,7 @@ struct VistaFitness: View {
             StrisciaGiorni(giorno: $giorno)
             if Calendar.current.isDateInToday(giorno) {
                 if Rete.s.connesso, Moduli.s.pronti {
-                    SchedaRicalibra(aperto: $ricalibra)
+                    SchedaRicalibra(aperto: $giro.ricalibra)
                     OggiFitness()
                     Porte()
                 } else {
@@ -30,7 +28,8 @@ struct VistaFitness: View {
         .refreshable { await m.aggiorna(subito: true) }
         // Passata la mezzanotte si torna su oggi.
         .onChange(of: m.oggi?.giorno) { _, d in if let d, giorno < d, Calendar.current.isDateInYesterday(giorno) { giorno = d } }
-        .sheet(isPresented: $ricalibra) { VistaRicalibra() }
+        .sheet(isPresented: $giro.ricalibra) { VistaRicalibra() }
+        .sheet(isPresented: $giro.nuovaSeduta) { FammiSeduta() }
         .navigationTitle("Fitness")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
@@ -40,11 +39,13 @@ struct VistaFitness: View {
             if Moduli.s.pronti {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Nuovo", systemImage: "plus") {
+                        Button("Fammi una seduta", systemImage: "sparkles") { giro.nuovaSeduta = true }
+                        Divider()
                         Button("Allenamento libero", systemImage: "dumbbell") { Regia.s.allenamentoLibero() }
                         Button("Mobilità", systemImage: "figure.flexibility") { Regia.s.mobilita(Moduli.s.foto.mobilita.tipo) }
                         Button("Corsa nel piano", systemImage: "calendar.badge.plus") { Regia.s.nuovaCorsa() }
                         Divider()
-                        Button("Ricalibra il piano", systemImage: "arrow.triangle.2.circlepath") { ricalibra = true }
+                        Button("Ricalibra il piano", systemImage: "arrow.triangle.2.circlepath") { giro.ricalibra = true }
                     }
                 }
             }
@@ -57,6 +58,8 @@ struct VistaFitness: View {
             case .corsa: PaginaCorsa()
             case .mobilita: PaginaMobilita()
             case .piano: PaginaPiano()
+            case .carico: PaginaCarico()
+            case .settimana: PaginaSettimana()
             }
         }
     }
@@ -242,6 +245,7 @@ struct SchedaSeduta: View {
                 if !s.esercizi.isEmpty, parte != .corsa { Dato(nome: "Esercizi", valore: "\(s.esercizi.count)") }
             }
             if !s.tratti.isEmpty, parte != .palestra { ProfiloSeduta(tratti: s.tratti) }
+            if !fatta, parte == .tutta { PropostaSeduta(seduta: s.id) }
             if fatta { azioneFatta } else { azioni }
             if !fatta || s.mobilita != nil, parte == .tutta {
                 if !fatta { ConsiglioSeduta(id: s.id) }

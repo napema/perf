@@ -13,7 +13,6 @@ services:
       MODELLO: ${MODELLO:-opus}
       IMPEGNO: ${IMPEGNO:-medium}
       IMPEGNO_ANALISI: ${IMPEGNO_ANALISI:-medium}
-      NTFY_URL: ${NTFY_URL:-}
     volumes:
       - dati:/dati
 volumes:

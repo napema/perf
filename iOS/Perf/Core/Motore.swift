@@ -157,6 +157,7 @@ final class Motore {
             Archivio.scrivi(o, "orologio")
         }
         await LifeDati.s.aggiorna()
+        await Moduli.s.attendi()
         await Invio.s.manda()
         await Coach.s.leggi()
         await Letture.s.leggi()

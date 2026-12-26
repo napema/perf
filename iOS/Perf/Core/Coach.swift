@@ -9,14 +9,6 @@ import Observation
 final class Coach {
     static let s = Coach()
 
-    struct Parola: Identifiable, Hashable, Codable, Sendable {
-        var id: String
-        var tipo: String
-        var titolo: String
-        var testo: String
-        var quando: Date
-    }
-
     struct Scambio: Identifiable, Hashable, Codable, Sendable {
         var id: String
         var domanda: String
@@ -36,7 +28,6 @@ final class Coach {
     }
 
     private struct Copia: Codable {
-        var parole: [Parola] = []
         var scambi: [Scambio] = []
         var vivo: Date?
     }
@@ -45,7 +36,6 @@ final class Coach {
     private static let mie = "perf_domande"
     private static let sue = "perf_claude"
 
-    private(set) var parole: [Parola] = []
     private(set) var scambi: [Scambio] = []
     /// L'ultimo segno di vita del server.
     private(set) var vivo: Date?
@@ -58,7 +48,7 @@ final class Coach {
 
     init() {
         guard let c = Archivio.leggi(Copia.self, "coach") else { return }
-        (parole, scambi, vivo) = (c.parole, c.scambi, c.vivo)
+        (scambi, vivo) = (c.scambi, c.vivo)
     }
 
     /// Il server scrive almeno ogni dieci minuti.
@@ -66,9 +56,6 @@ final class Coach {
     /// Se non ha mai scritto, va ancora installato.
     var maiVisto: Bool { vivo == nil }
     var scrive: Bool { scambi.last.map { !$0.fatto } ?? false }
-
-    /// L'ultimo consiglio di quel giorno.
-    func parola(_ giorno: Date) -> Parola? { parole.last { Calendar.current.isDate($0.quando, inSameDayAs: giorno) } }
 
     // MARK: Leggere
 
@@ -80,12 +67,6 @@ final class Coach {
         func data(_ j: J) -> Date { Date(timeIntervalSince1970: j.d / 1000) }
         if v.vivo.vero { vivo = data(v.vivo) }
         ricordi = v.ricordi.list.compactMap { x in x.testo.str.map { Ricordo(id: x.id.t, testo: $0, quando: data(x.quando)) } }
-        let gia = Set(parole.map(\.id))
-        let lette = v.consigli.list.compactMap { x -> Parola? in
-            guard let id = x.id.str, let testo = x.testo.str, !testo.isEmpty else { return nil }
-            return Parola(id: id, tipo: x.tipo.t, titolo: x.titolo.t, testo: testo, quando: data(x.quando))
-        }
-        if lette != parole { parole = lette }
         for x in v.chat.list {
             guard let i = scambi.firstIndex(where: { $0.id == x.id.t }), !scambi[i].fatto else { continue }
             scambi[i].risposta = x.testo.t
@@ -94,11 +75,7 @@ final class Coach {
             scambi[i].fatto = x.fatto.vero
         }
         scadute()
-        Archivio.scrivi(Copia(parole: parole, scambi: Array(scambi.suffix(30)), vivo: vivo), "coach")
-        if let p = lette.last, !gia.contains(p.id) {
-            Riquadro.aggiorna()
-            await Avvisi.claude(p)
-        }
+        Archivio.scrivi(Copia(scambi: Array(scambi.suffix(30)), vivo: vivo), "coach")
     }
 
     /// Una domanda senza risposta non resta appesa per sempre.
@@ -110,7 +87,7 @@ final class Coach {
         }
     }
 
-    /// Con l'app aperta un'occhiata ogni tanto, per i consigli che arrivano da soli.
+    /// Con l'app aperta un'occhiata ogni tanto, per quello che Claude scrive da solo.
     func visibile(_ si: Bool) {
         giro?.cancel()
         guard si else { return }
@@ -189,13 +166,12 @@ final class Coach {
         ferma()
         scambi = []
         nuova = true
-        Archivio.scrivi(Copia(parole: parole, scambi: [], vivo: vivo), "coach")
+        Archivio.scrivi(Copia(scambi: [], vivo: vivo), "coach")
     }
 
     /// Chi esce da Life non lascia qui le sue conversazioni.
     func uscito() {
         ricomincia()
-        parole = []
         ricordi = []
         richieste = [:]
         vivo = nil

@@ -9,6 +9,7 @@ struct VistaRegistra: View {
     @State private var mostraHRV = false
     @State private var hrv = 60.0
     @State private var minuti = 20.0
+    @State private var mangiato = false
     @State private var fatto: String?
     @State private var errore: String?
     private var d: Diario { .s }
@@ -23,6 +24,7 @@ struct VistaRegistra: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                         tasto("Espresso", "cup.and.saucer.fill", .arancio, sotto: totale("caffeina", "mg")) { caffeina(65, "Espresso segnato") }
                         tasto("Caffè lungo", "mug.fill", .arancio, sotto: "120 mg") { caffeina(120, "Caffè segnato") }
+                        tasto("Ho mangiato", "fork.knife", .corallo, sotto: Moduli.s.pasti.map { "\($0.oggi.totale.kcalTesto) kcal" }) { mangiato = true }
                         tasto("Acqua", "drop.fill", .azzurro, sotto: totale("acqua", "ml")) { acqua() }
                         tasto("Peso", "scalemass.fill", .lilla, sotto: Motore.s.storico.ultimo(.peso).map { "\(Metrica.peso.testo($0.valore)) kg" }) { withAnimation { mostraPeso.toggle(); mostraPisolino = false; mostraHRV = false } }
                         tasto("Pisolino", "powersleep", .lilla, sotto: nil) { withAnimation { mostraPisolino.toggle(); mostraPeso = false; mostraHRV = false } }
@@ -74,6 +76,7 @@ struct VistaRegistra: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fatto", systemImage: "checkmark") { chiudi() } } }
         }
+        .sheet(isPresented: $mangiato) { NavigationStack { FoglioMangiato(giorno: Formati.iso(oggi), fascia: nil, alPosto: false) } }
         .onAppear {
             if let h = Motore.s.storico.ultimo(.hrv)?.valore { hrv = h.rounded() }
             if let p = Motore.s.storico.ultimo(.peso)?.valore { peso = (p * 10).rounded() / 10 }

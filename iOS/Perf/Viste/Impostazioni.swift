@@ -138,7 +138,7 @@ private struct SezioneAvvisi: View {
                 Link("Attivali nelle Impostazioni di iPhone", destination: u)
             }
         } header: { Text("Avvisi") } footer: {
-            Text("Recupero e consigli arrivano quando iOS sveglia Perf, quindi possono tardare. L'ora di andare a letto è puntuale.")
+            Text("Al massimo tre o quattro al giorno, lontani fra loro e dai promemoria di Life. Task e impegni li manda Life. Toccandone uno si apre la sua pagina.")
         }
     }
 }

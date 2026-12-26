@@ -33,7 +33,6 @@ fatta cambiare. Quando premi Ricalibra, propone come rimettere in riga il piano.
 | `MODELLO` | `haiku`, `sonnet` o `opus` | `opus`, e `sonnet` per un'ora se finisce il limite |
 | `IMPEGNO` | quanto ragiona: `low`, `medium`, `high` | `medium` |
 | `IMPEGNO_ANALISI` | quanto ragiona su analisi e Ricalibra | `medium` |
-| `NTFY_URL` | avviso immediato con l'app ntfy, senza dati nel testo | niente |
 
 Per aggiornarlo: nello stack, Pull and redeploy. Conversazioni, impegni e ricordi stanno in Life: non si perdono.
 

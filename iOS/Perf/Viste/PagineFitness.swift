@@ -396,6 +396,7 @@ struct PaginaPiano: View {
                 }
                 Elenco(rientro: 66) { ForEach(s.giorni) { riga($0) } }
                 if spostamento == 0 { SchedaClaude(pagina: .piano) }
+                if spostamento <= 0 { Elenco(rientro: 62) { NavigationLink(value: PaginaFitness.settimana) { RigaPorta(simbolo: "calendar.badge.checkmark", tinta: .corallo, titolo: "Com'è andata la settimana", sotto: Letture.s.settimana?.lettura.titolo ?? "Arriva la domenica sera") } } }
             }
         }
         .navigationTitle("Piano")

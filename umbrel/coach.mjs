@@ -12,7 +12,7 @@ const MODELLO = E.MODELLO || 'opus', RISERVA = 'sonnet';
 const LIFE = E.LIFE_MCP_URL ?? '';
 const CASA = E.CARTELLA ?? '/dati';
 const FUSO = 'Europe/Rome';
-const CHIAVI = { domande: 'perf_domande', risposte: 'perf_claude', letture: 'perf_letture', piano: 'perf_piano', memoria: 'perf_memoria' };
+const CHIAVI = { domande: 'perf_domande', risposte: 'perf_claude', letture: 'perf_letture', piano: 'perf_piano', memoria: 'perf_memoria', lavori: 'perf_lavori', momenti: 'perf_momenti' };
 
 // Quello che Claude può leggere sempre, e quello che può cambiare solo se glielo chiedi in chat.
 const LETTURA = ['moduli', 'training_stato', 'corse', 'elenca_eventi', 'spazi_liberi', 'riepilogo_settimana', 'pasti_coach', 'elenca_task', 'rank_stato'];
@@ -56,17 +56,18 @@ const leggi = async (chiave) => (await life('scrivi_config_modulo', { modulo: 'a
 
 const scrivi = (chiave, valore) => life('scrivi_config_modulo', { modulo: 'allenamenti', chiave, valore: structuredClone(valore) });
 
-const stato = { chat: [], consigli: [], ricordi: [], impegni: [], vivo: 0 };
+const stato = { chat: [], ricordi: [], impegni: [], vivo: 0 };
 /** Le analisi delle pagine, per giorno, e il controllo del piano. */
 let letture = { giorni: {}, sedute: {}, allenamenti: {}, domande: [], prima: {}, quando: 0, scrive: 0 };
 let piano = {};
+/** Quello che chiede da un tasto: stime dei pasti, idee, sedute nuove. Con l'esito, finché serve. */
+let lavori = {};
 let coda = Promise.resolve();
 /** Una scrittura alla volta: l'ultima vince, e nessuna ne scavalca un'altra. */
 function pubblica() {
   coda = coda.catch(() => {}).then(() => {
     stato.vivo = Date.now();
     stato.chat = stato.chat.slice(-20);
-    stato.consigli = stato.consigli.slice(-14);
     stato.ricordi = stato.ricordi.slice(-60);
     stato.impegni = stato.impegni.filter((x) => x.data >= L.piu(adesso().giorno, -1)).slice(-30);
     return scrivi(CHIAVI.risposte, stato);
@@ -168,15 +169,13 @@ async function rispondi(d) {
   stato.chat = [...stato.chat.filter((x) => x.id !== d.id), voce];
   // Dopo due ore è un'altra conversazione, con i dati riletti.
   if (Date.now() - ultimaDomanda > 2 * 3600_000 || d.nuova) sessione = null;
-  // Spesso si risponde a un consiglio: Claude deve sapere che cosa ha detto.
-  const detti = (dopo) => stato.consigli.filter((x) => x.quando > dopo && Date.now() - x.quando < 24 * 3600_000).map((x) => `Alle ${adesso(new Date(x.quando)).testo} gli hai consigliato: ${x.testo}\n`).join('');
-  const nuovi = detti(ultimaDomanda), tutti = detti(0);
+  const nuovi = diAdesso(ultimaDomanda);
   ultimaDomanda = Date.now();
   let ultimo = 0;
   const mostra = (t) => L.memoria(t).testo;
   const fai = async (riprendi) => claude({
     strumentiOk: strumenti([...LETTURA, ...SCRITTURA]), riprendi,
-    testo: riprendi ? `Sono le ${adesso().testo} del ${adesso().giorno}. ${programmi()}${nuovi}(Valgono ancora le righe BOTTONE, IMPEGNO, RICORDA e DIMENTICA.)\n${d.testo}` : `${await contesto(21, d.id)}\n\n${inPagina()}${tutti}\n${L.IN_CHAT}\n${RICORDARE}\n\nLa domanda, scritta adesso in Perf:\n${d.testo}`,
+    testo: riprendi ? `Sono le ${adesso().testo} del ${adesso().giorno}. ${programmi()}${nuovi}(Valgono ancora le righe BOTTONE, IMPEGNO, RICORDA e DIMENTICA.)\n${d.testo}` : `${await contesto(21, d.id)}\n\n${inPagina()}${diAdesso(0)}\n${L.IN_CHAT}\n${RICORDARE}\n\nLa domanda, scritta adesso in Perf:\n${d.testo}`,
     pezzo: (t) => {
       voce.testo = mostra(t);
       if (Date.now() - ultimo < 2500) return;
@@ -232,6 +231,12 @@ function inPagina() {
   return `La linea di oggi, che lui vede già in Perf: ${JSON.stringify(g.linea)}\nResta su questa, salvo che quello che ti dice adesso la cambi. Le altre pagine di oggi dicono: ${JSON.stringify(Object.fromEntries(Object.entries(g.pagine).filter(([k]) => k !== 'oggi').map(([k, v]) => [k, v.breve])))}\n`;
 }
 
+/** Quello che gli sta dicendo l'app in questo momento: spesso è lì che risponde. */
+function diAdesso(dopo) {
+  const m = letture.giorni[adesso().giorno]?.momenti?.[L.momento(adesso().ora)];
+  return m && m.quando > dopo ? `In questo momento in Perf legge: ${m.titolo}. ${m.testo} ${m.fare}\n` : '';
+}
+
 /** I dati di Perf già dentro la domanda: a Claude serve un giro di meno. */
 async function contesto(giorni = 21, senza) {
   const p = await datiPerf();
@@ -240,53 +245,17 @@ async function contesto(giorni = 21, senza) {
   return `${await conosce()}${programmi()}${discorso(senza)}Oggi è ${a.giorno}, sono le ${a.testo}. Questi sono i dati di Perf appena letti (gli stessi di moduli, voce perf):\n${JSON.stringify(corto)}`;
 }
 
-// ─── I consigli che partono da soli ─────────────────────────────────────────
-
-/** Quando la linea di oggi merita anche un avviso. Nil se niente. Le parole sono sempre quelle della linea. */
-export function occasione(perf, gia, a) {
-  const o = perf?.oggi;
-  if (!o || o.data !== a.giorno) return null;
-  const nuovo = (id) => !gia.some((x) => x.id === id);
-  const mattina = `mattina-${a.giorno}`;
-  if (o.recupero != null && a.ora >= 5 && a.ora < 14 && nuovo(mattina)) return { id: mattina, tipo: 'mattina', titolo: 'Buongiorno' };
-  const ultimo = (o.allenamenti ?? []).filter((x) => Number(x.minuti) >= 10).at(-1);
-  if (ultimo) {
-    const id = `allenamento-${a.giorno}-${ultimo.ora}`;
-    if (nuovo(id)) return { id, tipo: 'allenamento', titolo: `${ultimo.tipo}: fatto` };
-  }
-  const sera = `sera-${a.giorno}`;
-  if (a.ora >= 20.5 && a.ora < 23.5 && nuovo(sera)) return { id: sera, tipo: 'sera', titolo: 'Per stasera' };
-  return null;
-}
-
-/** L'avviso ripete la linea: non chiede niente di nuovo a Claude, quindi non può dire altro. */
-async function annuncia(perf) {
-  const caso = occasione(perf, stato.consigli, adesso()), linea = letture.giorni[adesso().giorno]?.linea;
-  if (!caso || !linea) return;
-  const testo = caso.tipo === 'sera' ? linea.sera : `${linea.breve} ${linea.fare}`;
-  if (!testo) return;
-  dice('Avviso:', caso.tipo);
-  stato.consigli.push({ ...caso, testo, quando: Date.now() });
-  await pubblica();
-  await avvisa();
-}
-
-/** Facoltativo: un colpetto sul telefono con ntfy. Il testo non contiene dati, perché passa da un servizio esterno. */
-async function avvisa() {
-  if (!E.NTFY_URL) return;
-  await fetch(E.NTFY_URL, { method: 'POST', body: 'Claude ha un consiglio per te', headers: { Title: 'Perf', Click: 'perf://oggi' }, signal: AbortSignal.timeout(10_000) })
-    .catch(() => dice('Avviso ntfy non riuscito'));
-}
-
 // ─── Le analisi di ogni pagina ──────────────────────────────────────────────
 
 const facoltativo = (nome, argomenti) => life(nome, argomenti).catch((e) => { dice(nome, 'saltato:', pulisci(e.message)); return null; });
 const perPagine = () => ({ impegno: E.IMPEGNO_ANALISI || 'medium', minuti: 6, strumentiOk: strumenti(LETTURA) });
+/** I lavori brevi: ragiona meno, risponde prima. */
+const BREVE = { impegno: 'low', minuti: 3 };
 
 /** Una risposta fatta di dati. Se torna storta, o con parole che non si capiscono, si riprova una volta sola dicendo perché. */
-async function inDati(testo, controlla) {
+async function inDati(testo, controlla, come = {}) {
   for (let i = 0, guaio = ''; ; i++) {
-    const r = await claude({ ...perPagine(), testo: guaio ? `${testo}\n\nLa risposta di prima non andava: ${guaio}. Riscrivila intera.` : testo });
+    const r = await claude({ ...perPagine(), ...come, testo: guaio ? `${testo}\n\nLa risposta di prima non andava: ${guaio}. Riscrivila intera.` : testo });
     try {
       const esito = controlla(L.estrai(r.testo)), sigla = L.gergo(esito);
       if (sigla && !i) throw new Error(`hai usato "${sigla}", che lui non capisce`);
@@ -297,11 +266,11 @@ async function inDati(testo, controlla) {
 
 /** Calendario, compiti, piano e pasti: quello che sta fuori dal corpo. */
 async function vita(a, prima, dopo) {
-  const [eventi, compiti, training, pasti, mobilita] = await Promise.all([
+  const [eventi, compiti, training, pasti, mobilita, menu] = await Promise.all([
     facoltativo('elenca_eventi', { da: a.giorno, a: L.piu(a.giorno, 7) }), facoltativo('elenca_task', { da: a.giorno, a: L.piu(a.giorno, 3), limite: 40 }),
-    facoltativo('training_stato', { da: L.piu(a.giorno, -prima), a: L.piu(a.giorno, dopo) }), facoltativo('moduli', { modulo: 'pasti' }), facoltativo('moduli', { modulo: 'mobilita' }),
+    facoltativo('training_stato', { da: L.piu(a.giorno, -prima), a: L.piu(a.giorno, dopo) }), facoltativo('moduli', { modulo: 'pasti' }), facoltativo('moduli', { modulo: 'mobilita' }), facoltativo('pasti_coach', { giorni: 3 }),
   ]);
-  return { eventi: eventi?.eventi, compiti: compiti?.task ?? compiti, training, pasti: pasti?.pasti, mobilita: mobilita?.mobilita };
+  return { eventi: eventi?.eventi, compiti: compiti?.task ?? compiti, training, pasti: { oggi: pasti?.pasti, coach: menu }, mobilita: mobilita?.mobilita };
 }
 
 let guardataVita = 0, ultimaRichiesta = 0, pausa = 0;
@@ -325,8 +294,8 @@ async function analizza(richiesta) {
   if (!v || !L.daRifare(conta, nuovi, orario)) {
     // A dati uguali, parole uguali: si risponde solo che è già tutto aggiornato.
     if (chiesta) { letture.quando = Date.now(); letture.errore = null; await scrivi(CHIAVI.letture, letture); }
-    // Se c'è un fatto nuovo che aspetta il suo turno, l'avviso aspetta con lui.
-    return nuovi.length ? undefined : annuncia(perf);
+    // Un fatto nuovo che aspetta il suo turno riscriverà tutto: fino ad allora non si aggiunge altro.
+    return nuovi.length ? undefined : aggiorna(a, perf, v);
   }
 
   dice('Fatti nuovi:', nuovi.length);
@@ -337,12 +306,14 @@ async function analizza(richiesta) {
   const daCapo = prima?.versione !== L.VERSIONE;
   const letto = /^\d\d:\d\d$/.test(perf.oggi.stasera?.a_letto_entro ?? '') ? perf.oggi.stasera.a_letto_entro : null;
   const testa = `${await contesto(60)}\n\nCalendario, compiti, piano di allenamento, pasti e mobilità, letti da Life:\n${JSON.stringify(v)}\n\n`;
-  const del = (data) => (v.training?.piano ?? []).filter((x) => x.data === data).map(({ id, ora, titolo, minuti, km, stato: come }) => ({ id, ora, titolo, minuti, km, stato: come }));
+  const sedute2 = { oggi: del(v, a.giorno), domani: del(v, L.piu(a.giorno, 1)) };
+  const rifiutata = letture.proposta?.giorno === a.giorno && letture.proposta.rifiutata ? letture.proposta.modifiche[0] : null;
   try {
-    const r = await inDati(testa + L.chiediLinea({ fatti: nuovi, letto, prima: daCapo ? null : giorno.linea, ieri: daCapo ? null : letture.giorni[L.piu(a.giorno, -1)]?.linea, sedute: { oggi: del(a.giorno), domani: del(L.piu(a.giorno, 1)) } }), (j) => L.linea(j, letto));
+    const r = await inDati(testa + L.chiediLinea({ fatti: nuovi, letto, rifiutata, prima: daCapo ? null : giorno.linea, ieri: daCapo ? null : letture.giorni[L.piu(a.giorno, -1)]?.linea, sedute: sedute2 }), (j) => L.linea(j, letto, v.training?.piano, a.giorno));
     giorno.linea = { ...r.linea, quando: Date.now() };
     giorno.pagine.oggi = { ...r.pagina, cambiato: r.linea.cambiato };
     letture.domande = r.domande;
+    if (!rifiutata) letture.proposta = r.modifica ? { id: `p${Date.now().toString(36)}`, giorno: a.giorno, quando: Date.now(), modifiche: [{ id: 'm1', ...r.modifica }] } : null;
     giorno.quando = letture.quando = Date.now();
     await scrivi(CHIAVI.letture, letture);
   } catch (e) {
@@ -355,7 +326,7 @@ async function analizza(richiesta) {
     await scrivi(CHIAVI.letture, letture);
     return;
   }
-  await annuncia(perf);
+  await scriviMomenti(a, testa, L.restano(a.ora), { letto, sedute: sedute2, dati: L.inNumero(perf.oggi.calcolato_alle) });
 
   const piano7 = (v.training?.piano ?? []).filter((x) => x.data >= a.giorno && x.data <= L.piu(a.giorno, 7) && x.stato === 'da fare').slice(0, 6);
   // Quella di oggi segue la linea; le altre si riscrivono solo se la seduta è cambiata.
@@ -395,6 +366,76 @@ async function analizza(richiesta) {
   await scrivi(CHIAVI.letture, letture);
 }
 
+const del = (v, data) => (v.training?.piano ?? []).filter((x) => x.data === data).map(({ id, ora, titolo, minuti, km, stato: come }) => ({ id, ora, titolo, minuti, km, stato: come }));
+
+/** I momenti della giornata: tutti insieme dopo la linea, così Perf può programmare gli avvisi, poi uno alla volta con i dati freschi. */
+async function scriviMomenti(a, testa, quali, { letto, sedute, dati }, come) {
+  const giorno = letture.giorni[a.giorno];
+  if (!giorno?.linea || !quali.length) return;
+  const gia = Object.fromEntries(Object.entries(giorno.momenti ?? {}).filter(([k]) => !quali.includes(k)));
+  try {
+    const r = await inDati(testa + L.chiediMomenti({ quali, linea: giorno.linea, gia, letto, sedute }), (j) => L.momenti(j, quali, letto), come);
+    const quando = Date.now();
+    giorno.momenti = { ...giorno.momenti, ...Object.fromEntries(Object.entries(r.momenti).map(([k, m]) => [k, { ...m, quando, dati }])) };
+    // Una frase già scritta resta, se quella nuova è vuota.
+    giorno.avvisi = { ...giorno.avvisi, ...Object.fromEntries(Object.entries(r.avvisi).filter(([, t]) => t)) };
+    letture.quando = quando;
+    await scrivi(CHIAVI.letture, letture);
+    // Life si apre di continuo: le basta questa riga piccola, non tutte le analisi.
+    await scrivi(CHIAVI.momenti, { giorno: a.giorno, quando, momenti: Object.fromEntries(Object.entries(giorno.momenti).map(([k, m]) => [k, { vita: m.vita }])) });
+  } catch (e) { dice('Momenti non riusciti:', pulisci(e.message)); rimanda = Date.now() + 30 * 60_000; }
+}
+
+let rimanda = 0;
+/** A giornata ferma: il momento che è cominciato si riscrive con i dati di adesso, e la settimana finita si racconta. */
+async function aggiorna(a, perf, v) {
+  const giorno = letture.giorni[a.giorno], m = L.momento(a.ora);
+  if (!giorno?.linea || Date.now() < rimanda) return;
+  const letto = /^\d\d:\d\d$/.test(perf.oggi.stasera?.a_letto_entro ?? '') ? perf.oggi.stasera.a_letto_entro : null;
+  const testaDi = async (giorni, w) => `${await contesto(giorni)}\n\nCalendario, compiti, piano di allenamento, pasti e mobilità, letti da Life:\n${JSON.stringify(w)}\n\n`;
+  const dati = L.inNumero(perf.oggi.calcolato_alle);
+  if (m && L.superato(m, giorno.momenti?.[m], dati, (ms) => adesso(new Date(ms)).ora)) {
+    dice('Momento:', m);
+    const w = v ?? await vita(a, 3, 2);
+    await scriviMomenti(a, await testaDi(7, w), [m], { letto, sedute: { oggi: del(w, a.giorno), domani: del(w, L.piu(a.giorno, 1)) }, dati }, BREVE);
+  }
+  const s = L.finita(a);
+  if (a.ora >= 7 && letture.settimana?.al !== s.al && Date.now() >= rimanda) {
+    dice('Resoconto della settimana');
+    try {
+      const r = await inDati(await testaDi(60, await vita(a, 21, 8)) + L.chiediSettimana(s), (j) => L.settimana(j));
+      letture.settimana = { ...s, ...r, quando: Date.now() };
+      letture.quando = Date.now();
+      await scrivi(CHIAVI.letture, letture);
+    } catch (e) { dice('Settimana non riuscita:', pulisci(e.message)); rimanda = Date.now() + 60 * 60_000; }
+  }
+}
+
+// ─── Quello che chiede da un tasto ─────────────────────────────────────────
+
+const pubblicaLavori = () => {
+  lavori = Object.fromEntries(Object.entries(lavori).sort(([, x], [, y]) => x.quando - y.quando).slice(-12));
+  return scrivi(CHIAVI.lavori, lavori);
+};
+
+async function lavora(d) {
+  dice('Lavoro:', d.tipo);
+  lavori[d.id] = { tipo: d.tipo, quando: Date.now(), fatto: false };
+  await pubblicaLavori();
+  try {
+    const a = adesso(), corto = (x, n) => String(x ?? '').slice(0, n), tipo = L.LAVORI[d.tipo];
+    const chiesto = { id: d.id, testo: corto(d.testo, 600), fascia: corto(d.fascia, 20), genere: corto(d.genere, 20), minuti: Math.min(240, Math.max(10, Number(d.minuti) || 40)), data: /^\d{4}-\d{2}-\d{2}$/.test(d.data ?? '') && d.data >= a.giorno ? d.data : a.giorno, ora: /^\d\d:\d\d$/.test(d.ora ?? '') ? d.ora : null };
+    if (d.tipo === 'menu') chiesto.giorni = (Array.isArray(d.giorni) ? d.giorni : []).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g?.data ?? '') && Array.isArray(g.fasce)).slice(0, 7).map((g) => ({ data: g.data, fasce: g.fasce.map((x) => corto(x, 12)), kcal: Number(g.kcal) || 0, p: Number(g.p) || 0, c: Number(g.c) || 0, g: Number(g.g) || 0 }));
+    const v = d.tipo === 'seduta' ? await vita(a, 10, 7) : { pasti: { oggi: (await facoltativo('moduli', { modulo: 'pasti' }))?.pasti, coach: await facoltativo('pasti_coach', { giorni: d.tipo === 'menu' ? 8 : 2 }) } };
+    const r = await inDati(`${await contesto(d.tipo === 'seduta' ? 21 : 2)}\n\nLetti da Life:\n${JSON.stringify(v)}\n\n${tipo.chiedi(chiesto)}`, (j) => tipo.leggi(j, chiesto), d.tipo === 'seduta' || d.tipo === 'menu' ? {} : BREVE);
+    lavori[d.id] = { tipo: d.tipo, quando: Date.now(), fatto: true, ...r };
+  } catch (e) {
+    dice('Lavoro non riuscito:', pulisci(e.message));
+    lavori[d.id] = { tipo: d.tipo, quando: Date.now(), fatto: true, errore: spiega(e) };
+  }
+  await pubblicaLavori();
+}
+
 // ─── Ricalibra ─────────────────────────────────────────────────────────────
 
 async function controllaPiano({ id, nota }) {
@@ -416,11 +457,35 @@ async function controllaPiano({ id, nota }) {
   await scrivi(CHIAVI.piano, piano);
 }
 
-/** Cambia il piano solo con le modifiche che lui ha approvato, una per una. */
+/** Cambia il piano solo con quello che lui ha approvato: una proposta di Ricalibra, quella sulla seduta di oggi, o una seduta nuova. */
 async function applica({ id, quali }) {
-  if (id !== piano.id || !Array.isArray(quali)) return;
-  const scelte = (piano.modifiche ?? []).filter((m) => !m.fatta && quali.includes(m.id));
-  if (!scelte.length) return;
+  if (!Array.isArray(quali)) return;
+  const nuova = lavori[id];
+  if (nuova?.seduta) {
+    if (!quali.length || nuova.nelPiano) return;
+    delete nuova.errore;
+    try {
+      const r = await life('carica_piano', { sedute: [nuova.seduta], perche: 'Chiesta da Perf' });
+      if (r.errori?.length) throw new Error(JSON.stringify(r.errori).slice(0, 300));
+      nuova.nelPiano = true;
+      cambiato = Date.now();
+    } catch (e) { nuova.errore = 'Life non ha accettato questa seduta.'; dice('Seduta non creata:', pulisci(e.message)); }
+    return pubblicaLavori();
+  }
+  if (id && id === letture.proposta?.id) {
+    // Lasciarla com'è è una risposta: oggi non si ripropone.
+    if (quali.length) await esegui(letture.proposta, quali); else letture.proposta.rifiutata = true;
+    letture.quando = Date.now();
+    return scrivi(CHIAVI.letture, letture);
+  }
+  if (!id || id !== piano.id || !await esegui(piano, quali)) return;
+  piano.applicato = Date.now();
+  await scrivi(CHIAVI.piano, piano);
+}
+
+async function esegui(proposta, quali) {
+  const scelte = (proposta.modifiche ?? []).filter((m) => !m.fatta && quali.includes(m.id));
+  if (!scelte.length) return false;
   // La proposta vale per la seduta com'era: se nel frattempo è cambiata non si tocca.
   const giorni = scelte.map((m) => m.prima.data).sort();
   const vere = new Map(((await facoltativo('training_stato', { da: giorni[0], a: giorni.at(-1) }))?.piano ?? []).map((s) => [s.id, s]));
@@ -428,7 +493,7 @@ async function applica({ id, quali }) {
     delete m.errore;
     const s = vere.get(m.seduta);
     if (!s || s.data !== m.prima.data || (s.ora ?? null) !== m.prima.ora || L.frase(s.titolo, 120) !== m.titolo) {
-      m.errore = 'Questa seduta nel frattempo è cambiata. Ricalibra di nuovo.';
+      m.errore = 'Questa seduta nel frattempo è cambiata.';
       continue;
     }
     try {
@@ -441,8 +506,7 @@ async function applica({ id, quali }) {
       dice('Modifica non riuscita:', pulisci(e.message));
     }
   }
-  piano.applicato = Date.now();
-  await scrivi(CHIAVI.piano, piano);
+  return true;
 }
 
 async function avvia() {
@@ -460,10 +524,10 @@ async function avvia() {
     try {
       const prima = await leggi(CHIAVI.risposte);
       stato.chat = (prima.chat ?? []).map((x) => (x.fatto ? x : { ...x, fatto: true, errore: true, testo: x.testo || 'Il server si è riavviato. Riprova.' }));
-      stato.consigli = prima.consigli ?? [];
       stato.ricordi = prima.ricordi ?? [];
       stato.impegni = prima.impegni ?? [];
-      const [lette, ultimo] = await Promise.all([leggi(CHIAVI.letture), leggi(CHIAVI.piano)]);
+      const [lette, ultimo, chiesti] = await Promise.all([leggi(CHIAVI.letture), leggi(CHIAVI.piano), leggi(CHIAVI.lavori)]);
+      lavori = Object.fromEntries(Object.entries(chiesti).map(([k, x]) => [k, x.fatto ? x : { ...x, fatto: true, errore: 'Il server si è riavviato. Riprova.' }]));
       letture = { ...letture, ...lette, scrive: 0 };
       piano = ultimo.scrive ? { ...ultimo, scrive: 0, errore: 'Il server si è riavviato. Riprova.' } : ultimo;
       await pubblica();
@@ -476,14 +540,20 @@ async function avvia() {
   dice('Pronto');
 
   let guardati = 0, sfondo = null, controllo = null;
+  const inMano = new Set();
   let ultimoCheck = piano.id, ultimaApplica = piano.applicato ?? 0;
   const recente = (ms) => Date.now() - ms < 15 * 60_000;
   for (;;) {
     const a = adesso();
     try {
-      const { domande = [], analizza: richiesta, check, applica: approvate } = await leggi(CHIAVI.domande);
+      const { domande = [], richieste = [], analizza: richiesta, check, applica: approvate } = await leggi(CHIAVI.domande);
       const nuova = domande.find((d) => d?.id && d.testo && !stato.chat.some((x) => x.id === d.id) && Date.now() - d.quando < 15 * 60_000);
       if (nuova) { await rispondi(nuova); continue; }
+      for (const d of richieste.filter((x) => x?.id && L.LAVORI[x.tipo] && !lavori[x.id] && !inMano.has(x.id) && recente(x.quando)).slice(0, 2)) {
+        ultimaDomanda = Date.now();
+        inMano.add(d.id);
+        lavora(d).catch((e) => dice('Lavoro saltato:', pulisci(e.message))).finally(() => inMano.delete(d.id));
+      }
       // Il piano e le analisi lavorano a parte: una domanda non deve mai aspettarli.
       if (!controllo && check?.id && check.id !== ultimoCheck && recente(check.quando)) {
         ultimoCheck = check.id;
