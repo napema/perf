@@ -1,12 +1,19 @@
-# Le prove di Perf: scenari con dati inventati, le formule dei punteggi. Il resto gira su Codemagic, workflow "Prove di Perf".
+# Le prove di Perf, con dati inventati. Le formule girano su Linux, l'app su un iPhone simulato.
+# La repo è pubblica: le foto hanno le icone di Gaal, quindi escono solo cifrate con strumenti/foto.pem.
 name: Prove di Perf
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Il Mac da chiedere a GitHub
+        default: macos-latest
+      quali:
+        description: Quali prove delle pagine, vuoto per tutte
+        default: ""
 
-concurrency:
-  group: prova-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   punteggi:
@@ -27,3 +34,28 @@ jobs:
           let package = Package(name: "p", targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
           E
           cd /tmp/p && swift test 2>&1 | tail -40
+  app:
+    name: Perf su un iPhone simulato
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove
+        env:
+          QUALI: ${{ inputs.quali }}
+        run: bash strumenti/prova.sh
+      - name: Cifra le foto
+        if: always()
+        run: |
+          test -s foto-prova.zip || exit 0
+          openssl smime -encrypt -binary -aes256 -outform DER -in foto-prova.zip -out foto-prova.cifrate strumenti/foto.pem
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prove
+          path: |
+            foto-prova.cifrate
+            prova-*.log
+            *.ips
+          if-no-files-found: ignore
+          retention-days: 3
