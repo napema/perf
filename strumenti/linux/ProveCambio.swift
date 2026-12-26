@@ -124,11 +124,12 @@ struct ProveCambio {
         let inPiu = g.dati.sonno.count - quanti
         #expect(abs(inPiu) < 30, "rileggere non raddoppia")
         // Senza niente in Salute, Google da solo basta per la notte e il recupero.
-        let adesso = Date()
+        // Ieri alle dieci: subito dopo mezzanotte la notte di oggi non c'è ancora, ed è giusto che manchi il recupero.
+        let adesso = Finti.c.startOfDay(for: Date()).addingTimeInterval(-14 * 3600)
         var b = Finti.base(adesso: adesso)
         b.sonno = []
         let piena = g.dati.sopra(b)
-        #expect(piena.serie(.hrv).compactMap { $0 }.count >= 89)
+        #expect(piena.serie(.hrv).compactMap { $0 }.count >= 88)
         let o = try await calcola(piena, adesso)
         #expect(o.recupero != nil && o.sonno != nil)
         #expect((o.notte?.dormite ?? 0) > 5)
