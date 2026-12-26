@@ -96,8 +96,10 @@ enum Momenti {
 
     private static func sonno(_ g: Giornata) -> Momento {
         guard let l = g.aLettoEntro else { return Momento(titolo: "Chiudi la giornata", testo: "Luci basse e telefono lontano: la notte di oggi decide il recupero di domani.", porta: "sonno") }
-        let domani = Calendar.current.date(byAdding: .day, value: 1, to: g.giorno).flatMap { LifeDati.s.del($0).first { !$0.tuttoIlGiorno && $0.tipo != .compito } }
-        let poi = domani.map { " Domani si parte alle \(Formati.ora($0.inizio)): \($0.titolo)." } ?? ""
+        // Passata la mezzanotte il giorno che comincia al risveglio è già questo.
+        let tardi = Calendar.current.component(.hour, from: Date()) < 5
+        let domani = Calendar.current.date(byAdding: .day, value: tardi ? 0 : 1, to: g.giorno).flatMap { LifeDati.s.del($0).first { !$0.tuttoIlGiorno && $0.tipo != .compito } }
+        let poi = domani.map { " \(tardi ? "Si" : "Domani si") parte alle \(Formati.ora($0.inizio)): \($0.titolo)." } ?? ""
         return Momento(titolo: "A letto entro le \(Formati.ora(l))", testo: "Ti servono \(Formati.durata(g.bisognoStanotte)) di sonno.\(poi)", porta: "sonno")
     }
 

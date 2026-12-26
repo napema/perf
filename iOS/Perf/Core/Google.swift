@@ -170,18 +170,30 @@ final class Google {
     // MARK: La lettura
 
     /// Legge gli ultimi giorni, o tre mesi la prima volta. Chiamate vicine aspettano la stessa.
-    func aggiorna(subito: Bool = false) async {
-        if let inCorso { return await inCorso.value }
-        guard collegato, !daRifare || subito else { return }
+    func aggiorna(subito: Bool = false) async { await parti(subito: subito)?.value }
+
+    /// Aspetta Google, ma non troppo: da chiusa iOS lascia pochi secondi, e i numeri di Salute vengono prima.
+    /// La lettura continua lo stesso, e quello che arriva tardi entra al giro dopo.
+    func aggiorna(subito: Bool, massimo: TimeInterval) async {
+        guard parti(subito: subito) != nil else { return }
+        let fine = Date().addingTimeInterval(massimo)
+        while inCorso != nil, Date() < fine { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    private func parti(subito: Bool) -> Task<Void, Never>? {
+        if let inCorso { return inCorso }
+        guard collegato, !daRifare || subito else { return nil }
         if !subito, let q = dati.quando {
             // Finché manca la notte di oggi si riprova spesso, poi basta ogni tanto.
             let completa = dati.giorni[Metrica.hrv.rawValue]?[Formati.iso(Date())] != nil
-            if Date().timeIntervalSince(q) < (completa ? 1800 : 45) { return }
+            if Date().timeIntervalSince(q) < (completa ? 1800 : 45) { return nil }
         }
-        let t = Task { await leggi() }
+        let t = Task {
+            await leggi()
+            inCorso = nil
+        }
         inCorso = t
-        await t.value
-        inCorso = nil
+        return t
     }
 
     private func leggi() async {

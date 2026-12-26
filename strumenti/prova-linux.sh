@@ -41,6 +41,10 @@ doppi = pezzo(s, "    static func senzaDoppioni(", "    static func descrizione(
 f = leggi("strumenti/linux/Finta.swift")
 for a, b in (("//SALUTE", doppi), ("//MOTORE", conti), ("//BASE", base)): f = f.replace(a, b)
 (p / "Sources/Perf/Finta.swift").write_text(f, encoding="utf-8")
+# Su Linux un vero o falso letto da JSON ha già il suo tipo.
+j = leggi("iOS/Perf/Core/J.swift")
+assert "CFGetTypeID(n) == CFBooleanGetTypeID()" in j
+(p / "Sources/Perf/J.swift").write_text(j.replace("CFGetTypeID(n) == CFBooleanGetTypeID()", "String(cString: n.objCType) == \"c\""), encoding="utf-8")
 # Dalle prove del telefono, quelle che non aprono pagine e non parlano con Life.
 g = leggi("iOS/PerfTests/ProveGiornata.swift")
 testa, corpo = g.split('@Suite("La giornata")', 1)

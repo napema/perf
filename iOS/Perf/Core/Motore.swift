@@ -150,7 +150,7 @@ final class Motore {
         ricalcola = true
         defer { ricalcola = false }
         let adesso = Date()
-        async let fitbit: Void = Google.s.aggiorna(subito: tutto)
+        async let fitbit: Void = Google.s.aggiorna(subito: tutto, massimo: chiusa ? 5 : 15)
         guard let grezza = await rileggi(adesso, tutto: tutto, chiusa: chiusa) else {
             if oggi == nil { stato = .vuoto }
             return false
