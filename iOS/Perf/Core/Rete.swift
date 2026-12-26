@@ -39,6 +39,9 @@ final class Rete {
 
     init() {
         sessione = Self.leggiPortachiavi()
+        #if DEBUG
+        if Prova.attiva { sessione = Prova.sessione }
+        #endif
     }
 
     var connesso: Bool { sessione != nil }

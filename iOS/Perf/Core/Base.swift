@@ -76,6 +76,10 @@ enum Polso: Int, Sendable, Comparable {
 
     init(_ fonte: String) {
         let f = fonte.lowercased()
+        #if DEBUG
+        // Nelle prove i giorni inventati li scrive Perf: fa la parte dell'orologio.
+        if Prova.attiva, f.contains("it.life.app") { self = .garmin; return }
+        #endif
         self = f.contains("garmin") ? .garmin : f.contains("fitbit") || f.contains("com.google") ? .fitbit : .altro
     }
 

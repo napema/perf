@@ -59,3 +59,11 @@ iOS/PerfWidget/Info.plist
 
 # Il codice di Life scaricato dalla compilazione
 iOS/Life/
+
+# Le prove
+foto-prova/
+foto-prova.zip
+prova-*.log
+prova.xcresult
+life-finta.log
+build-prova/

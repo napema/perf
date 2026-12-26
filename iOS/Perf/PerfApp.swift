@@ -6,6 +6,12 @@ struct PerfApp: App {
     @Environment(\.scenePhase) private var fase
 
     init() {
+        #if DEBUG
+        if Prova.attiva, !ProcessInfo.processInfo.arguments.contains("-resta"), let id = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: id)
+            try? FileManager.default.removeItem(at: URL.applicationSupportDirectory)
+        }
+        #endif
         Motore.registraCompito()
         Avvisi.prepara()
         // Anche quando è Salute a svegliare Perf, senza nessuna pagina aperta: se qui non si ascolta, il dato nuovo si perde.

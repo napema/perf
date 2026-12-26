@@ -1,16 +1,47 @@
 #!/bin/bash
-# Compila Perf per un iPhone simulato e la prova con dati inventati.
+# Prova Perf su un iPhone simulato, con giorni inventati e una Life finta. Non tocca i dati veri e non crea nessuna app.
 set -eo pipefail
 cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null 2>&1 || brew install -q xcodegen
 xcodebuild -version
 LIFE=$(sed -n 's/.*LIFE_COMMIT: \([0-9a-f]*\).*/\1/p' codemagic.yaml)
 bash strumenti/prendi-life.sh "$LIFE"
-# Il Mac di GitHub ha ancora l'SDK di iOS 26.
-SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
-[ "${SDK%%.*}" -ge 27 ] || sed -i '' 's/iOS: "27.0"/iOS: "26.0"/' iOS/project.yml
+
+# L'app delle prove parla solo con la Life finta: l'indirizzo di quella vera non entra nemmeno nella compilazione.
+PORTA=8787
+for f in iOS/Perf/Core/Config.swift iOS/Life/Life/Core/Config.swift; do
+  perl -pi -e 's{(supabaseUrl\s*=\s*)"[^"]*"}{$1"http://127.0.0.1:'$PORTA'"}; s{(supabaseKey\s*=\s*)"[^"]*"}{$1"prova"}' "$f"
+  grep -q "127.0.0.1:$PORTA" "$f"
+done
+python3 strumenti/life-finta.py $PORTA > life-finta.log 2>&1 &
+FINTA=$!
+trap 'kill $FINTA 2>/dev/null || true' EXIT
+
 (cd iOS && xcodegen generate -q)
-xcodebuild -project iOS/Perf.xcodeproj -scheme Perf -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES \
-  CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" | sort -u | head -80 || true; }
-grep -q "BUILD SUCCEEDED" build.log
+# Senza questo iOS non lascia parlare con un indirizzo senza https.
+/usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" iOS/Perf/Info.plist
+
+UDID=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["devices"]
+v = sorted((tuple(int(x) for x in r.split("iOS-")[1].split("-")), x["name"], x["udid"]) for r in d if "iOS-" in r for x in d[r] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"])
+print(v[-1][2])')
+xcrun simctl boot "$UDID" || true
+xcrun simctl bootstatus "$UDID" -b | tail -1
+COMUNI=(-project iOS/Perf.xcodeproj -scheme Perf -configuration Debug -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-prova
+  CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-)
+xcodebuild "${COMUNI[@]}" -IDEBuildingContinueBuildingAfterErrors=YES build-for-testing > prova-compila.log 2>&1 || { grep -E "error:" prova-compila.log | sort -u | head -60; exit 1; }
+
+mkdir -p foto-prova
+export TEST_RUNNER_FOTO="$PWD/foto-prova" TEST_RUNNER_TZ=Europe/Rome
+esito=0
+xcodebuild "${COMUNI[@]}" -only-testing:PerfTests -parallel-testing-enabled NO test-without-building > prova-logica.log 2>&1 || esito=1
+grep -E "✘|✔ Test |error:|Test run|crash" prova-logica.log | grep -v "✔ Test " | sort -u | head -60 || true
+echo "Riuscite: $(grep -c '✔ Test ' prova-logica.log || true)"
+xcodebuild "${COMUNI[@]}" -only-testing:PerfUITests -parallel-testing-enabled NO -resultBundlePath prova.xcresult test-without-building > prova-pagine.log 2>&1 || esito=1
+grep -E "error:|Test Case.*(passed|failed)|Executed|crash" prova-pagine.log | sed 's/^.*PerfUITests\///' | head -120 || true
+curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo
+xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Perf" AND messageType >= 16' 2>/dev/null | tail -60 > prova-errori.log || true
+ls ~/Library/Logs/DiagnosticReports/*Perf* 2>/dev/null && cp ~/Library/Logs/DiagnosticReports/*Perf* . || true
+(cd foto-prova && zip -q0 ../foto-prova.zip ./*.png) || true
+exit $esito

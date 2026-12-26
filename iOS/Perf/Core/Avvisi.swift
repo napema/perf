@@ -23,7 +23,7 @@ enum Avvisi {
         }
     }
 
-    private struct Voce {
+    struct Voce {
         var tipo: Tipo
         /// Il giorno, o la seduta: due avvisi uguali hanno lo stesso nome e il secondo prende il posto del primo.
         var chi: String
@@ -138,7 +138,7 @@ enum Avvisi {
     }
 
     /// Che cosa vale la pena dire oggi e domani, ognuno alla sua ora.
-    private static func tutti(_ g: Giornata) -> [Voce] {
+    static func tutti(_ g: Giornata) -> [Voce] {
         let c = Calendar.current, oggi = c.startOfDay(for: Date())
         var voci: [Voce] = []
         for n in 0...1 {
@@ -155,7 +155,7 @@ enum Avvisi {
 
     /// Pochi e distanti: due ore fra uno e l'altro, tranne quello per dormire. Vince quello che viene prima,
     /// perché quello del mattino dice già anche la seduta.
-    private static func scelti(_ tutti: [Voce]) -> [Voce] {
+    static func scelti(_ tutti: [Voce]) -> [Voce] {
         let adesso = Date()
         var esito: [Voce] = []
         for var v in tutti.filter({ acceso($0.tipo) }).sorted(by: { $0.quando < $1.quando }) {

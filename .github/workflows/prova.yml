@@ -1,4 +1,4 @@
-# Le prove di Perf: scenari con dati inventati, su un iPhone simulato. Non crea nessuna app da installare.
+# Le prove di Perf: scenari con dati inventati, le formule dei punteggi. Il resto gira su Codemagic, workflow "Prove di Perf".
 name: Prove di Perf
 
 on:
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   punteggi:
     name: Formule dei punteggi
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,15 +24,6 @@ jobs:
           cat > /tmp/p/Package.swift <<'E'
           // swift-tools-version: 6.2
           import PackageDescription
-          let package = Package(name: "p", platforms: [.macOS(.v26)], targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
+          let package = Package(name: "p", targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
           E
           cd /tmp/p && swift test 2>&1 | tail -40
-
-  app:
-    name: Perf su un iPhone simulato
-    runs-on: macos-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prove
-        run: bash strumenti/prova.sh

@@ -62,7 +62,11 @@ enum Salute {
 
     private static var daScrivere: Set<HKSampleType> {
         // Gli allenamenti li salvano le pagine di Life, che qui usano i permessi di Perf.
-        [tipo(.peso), tipo(.acqua), tipo(.caffeina), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.energia)]
+        var tipi: Set<HKSampleType> = [tipo(.peso), tipo(.acqua), tipo(.caffeina), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.energia)]
+        #if DEBUG
+        if Prova.attiva { tipi.formUnion(Prova.scritti.map { HKQuantityType($0) }) }
+        #endif
+        return tipi
     }
 
     private static var daLeggere: Set<HKObjectType> {
@@ -81,6 +85,9 @@ enum Salute {
     static func chiediPermesso() async throws {
         guard disponibile else { throw ErroreRete(messaggio: "Salute non è disponibile su questo dispositivo.") }
         try await negozio.requestAuthorization(toShare: daScrivere, read: daLeggere)
+        #if DEBUG
+        if Prova.attiva { try await Prova.semina() }
+        #endif
         Preferenze.saluteChiesta = true
     }
 

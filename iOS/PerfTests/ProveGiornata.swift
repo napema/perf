@@ -1,0 +1,247 @@
+import Foundation
+import HealthScoring
+import Testing
+@testable import Perf
+
+@Suite("La giornata")
+struct ProveGiornata {
+    func calcola(_ b: Base, _ adesso: Date) async throws -> Giornata {
+        try #require(await Motore.calcola(b, giorno: Finti.c.startOfDay(for: adesso), adesso: adesso)).0
+    }
+
+    @Test("Con la notte ci sono recupero, sonno ed energia", arguments: [8.0, 12, 18.5, 23.9])
+    func piena(ora: Double) async throws {
+        let adesso = Finti.giorno("2026-12-10", ora), g = try await calcola(Finti.base(adesso: adesso), adesso)
+        for v in [g.recupero, g.sonno, g.energia, g.sforzo] { #expect((0...100).contains(try #require(v))) }
+        let n = try #require(g.notte)
+        #expect(abs(n.aLetto - 7.91) < 0.2 && n.dormite <= n.aLetto && n.dormite > 6)
+        #expect((60...100).contains(try #require(n.efficienza)))
+        #expect(!g.motivo.isEmpty && !g.consiglioSforzo.isEmpty && !g.titolo.isEmpty)
+        #expect(Finti.c.isDate(n.fine, inSameDayAs: adesso))
+    }
+
+    @Test("Senza la notte niente recupero, sonno ed energia: mai quelli di ieri")
+    func senzaNotte() async throws {
+        let adesso = Finti.giorno("2026-12-10", 12), g = try await calcola(Finti.base(adesso: adesso, senzaUltimaNotte: true), adesso)
+        #expect(g.recupero == nil && g.sonno == nil && g.energia == nil && g.notte == nil && g.stressSonno == nil)
+        #expect(g.sforzo != nil)
+        #expect(g.obiettivoStimato && g.obiettivoDa != nil)
+        #expect(g.livello == .impara && g.titolo == "Recupero non misurato")
+        #expect(g.motivo.contains("Manca la notte"))
+    }
+
+    @Test("Passata la mezzanotte, prima di dormire, non c'è ancora il recupero di oggi")
+    func mezzanotte() async throws {
+        let adesso = Finti.giorno("2026-12-10", 0.3), g = try await calcola(Finti.base(adesso: adesso, senzaUltimaNotte: true), adesso)
+        #expect(g.recupero == nil && g.notte == nil)
+        #expect((g.sforzo ?? 0) < 10, "lo sforzo di ieri non passa a oggi")
+        #expect(g.allenamenti.isEmpty)
+    }
+
+    @Test("Con due orologi la notte è una sola")
+    func dueOrologi() async throws {
+        let adesso = Finti.giorno("2026-12-10", 12)
+        var b = Finti.base(adesso: adesso)
+        let solo = try await calcola(b, adesso)
+        for d in b.giorni.suffix(3) { b.sonno += Finti.notte(d, fonte: "com.fitbit.FitbitMobile", da: -0.6, a: 7.1) }
+        let due = try await calcola(b, adesso)
+        #expect(abs(try #require(due.notte).dormite - (try #require(solo.notte)).dormite) < 0.4)
+        #expect(try #require(due.notte).dormite <= (try #require(due.notte)).aLetto)
+    }
+
+    @Test("Chi ha appena cominciato non fa cadere niente", arguments: [0, 1, 2, 5])
+    func pochiGiorni(notti: Int) async throws {
+        let adesso = Finti.giorno("2026-12-10", 12)
+        var b = Finti.base(adesso: adesso)
+        let da = b.giorni[b.giorni.count - 1 - notti].addingTimeInterval(12 * 3600)
+        b.sonno = b.sonno.filter { $0.start > da }
+        b.allenamenti = []
+        for m in Metrica.allCases { b.metriche[m] = b.serie(m).enumerated().map { i, v in i >= b.giorni.count - notti ? v : nil } }
+        let g = try await calcola(b, adesso)
+        #expect(g.inTaratura)
+        if notti == 0 { #expect(g.recupero == nil) }
+        #expect(!g.motivo.isEmpty && !g.consiglioSforzo.isEmpty)
+    }
+
+    @Test("I giorni del cambio dell'ora", arguments: ["2026-03-29", "2026-10-25"])
+    func oraLegale(giorno: String) async throws {
+        let adesso = Finti.giorno(giorno, 13), b = Finti.base(adesso: adesso), g = try await calcola(b, adesso)
+        #expect(b.giorni.allSatisfy { Finti.c.component(.hour, from: $0) == 0 })
+        #expect(g.recupero != nil && (5...10).contains(try #require(g.notte).dormite))
+    }
+
+    @Test("Superato l'obiettivo non si legge più che si può spingere")
+    func oltre() async throws {
+        let adesso = Finti.giorno("2026-12-10", 20)
+        var g = try await calcola(Finti.base(adesso: adesso), adesso)
+        (g.recupero, g.obiettivoDa, g.obiettivoA, g.sforzo) = (80, 40, 60, 50)
+        #expect(g.titolo == "Oggi puoi spingere")
+        g.sforzo = 71
+        #expect(g.titolo == "Per oggi basta così" && g.consiglioSforzo.contains("superato"))
+        g.recupero = 20
+        #expect(g.titolo == "Oggi recupera")
+    }
+
+    @Test("Un battito a riposo impossibile non entra nei conti")
+    func riposoImpossibile() {
+        let adesso = Finti.giorno("2026-12-10", 12)
+        var b = Finti.base(adesso: adesso, senzaUltimaNotte: true)
+        b.metriche[.riposo]?[99] = 61
+        b.metriche[.riposo]?[98] = 80
+        b.togliRiposiImpossibili(adesso: adesso)
+        #expect(b.serie(.riposo)[99] == nil && b.serie(.riposo)[98] == nil && b.serie(.riposo)[97] != nil)
+    }
+
+    @Test("Il VO2 max stimato è credibile")
+    func vo2() throws {
+        var b = Finti.base(adesso: Finti.giorno("2026-12-10", 12))
+        b.stimaVO2()
+        #expect(b.vo2Stimato)
+        #expect((30...75).contains(try #require(b.serie(.vo2).compactMap { $0 }.last)))
+    }
+
+    @Test("Il riepilogo per Claude è completo e senza numeri rotti")
+    @MainActor func riepilogo() async throws {
+        for senza in [false, true] {
+            let adesso = Finti.giorno("2026-12-10", 12), g = try await calcola(Finti.base(adesso: adesso, senzaUltimaNotte: senza), adesso)
+            var s = Storico()
+            s.giorni = [g.giorno]
+            let j = Invio.riepilogo(g, s, effetti: [], diario: .init(), eta: nil, esami: [:]), t = j.testoJSON
+            #expect(j.oggi.data.t == "2026-12-10")
+            #expect(j.oggi.recupero.isNull == senza && j.oggi.notte.isNull == senza)
+            for x in ["nan", "inf", "Optional"] { #expect(!t.contains(x)) }
+            #expect(t.utf8.count < 60_000)
+        }
+    }
+}
+
+@Suite("Momenti, testi e conti")
+@MainActor
+struct ProveTesti {
+    @Test("Ogni ora ha il suo momento, con un testo", arguments: 0..<24)
+    func ore(h: Int) async throws {
+        let adesso = Finti.giorno("2026-12-10", Double(h) + 0.5)
+        let g = try #require(await Motore.calcola(Finti.base(adesso: adesso, senzaUltimaNotte: h < 7), giorno: Finti.c.startOfDay(for: adesso), adesso: adesso)).0
+        let p = ParteGiorno.di(adesso)
+        #expect(p == (h < 5 || h >= 22 ? .notte : h < 11 ? .mattina : h < 15 ? .mezzogiorno : h < 19 ? .pomeriggio : .sera))
+        let m = Momenti.riserva(p, g)
+        #expect(!m.titolo.isEmpty && !m.testo.isEmpty && !m.diClaude)
+    }
+
+    @Test("Orari e durate")
+    func formati() {
+        #expect(Formati.ora(23.99) == "00:00" && Formati.ora(-0.5) == "23:30" && Formati.ora(24.5) == "00:30")
+        #expect(Formati.ora(Optional<Double>.none) == "-" && Formati.ora(.nan) == "-")
+        #expect(Formati.durata(7.999) == "8 h 00" && Formati.durata(0.5) == "30 min")
+        #expect(Formati.numero(.infinity) == "-")
+        for d in ["2026-01-01", "2028-02-29", "2026-12-31"] { #expect(Formati.daISO(d).map(Formati.iso) == d) }
+        #expect(Formati.daISO("ieri") == nil)
+    }
+
+    @Test("Ogni andamento regge sia vuoto sia pieno")
+    func tendenze() {
+        for (_, l) in Tendenza.gruppi {
+            for t in l {
+                let s = t.serie()
+                #expect(!t.nome.isEmpty && s.giorni.allSatisfy { $0.valore?.isFinite ?? true }, "\(t.nome)")
+                #expect(!t.testo(0).isEmpty && !t.testo(-3.2).isEmpty && !t.scarto(1.1).isEmpty)
+            }
+        }
+    }
+
+    @Test("Il carico: taratura, crescita, scarico")
+    func carico() {
+        #expect(Carico.quadro([]).stato == .taratura)
+        #expect(Carico.quadro(Array(repeating: 0, count: 90)).stato == .taratura)
+        let regolare = Carico.quadro((0..<90).map { $0 % 2 == 0 ? 60 : 0 })
+        #expect([.mantieni, .produttivo].contains(regolare.stato))
+        #expect(Carico.quadro((0..<90).map { $0 < 80 ? ($0 % 2 == 0 ? 40 : 0) : 180 }).stato == .troppo)
+        #expect(Carico.trimp(minuti: 40, fc: 40, fcMassima: 200, cardio: true) == 0)
+        #expect(Carico.sforzo(0, forma: 0) == 0 && Carico.sforzo(5000, forma: 10) <= 100)
+    }
+
+    @Test("L'età regge senza dati")
+    func eta() { #expect(EtaBiologica.calcola(Storico(), zone: [:]) == nil) }
+
+    @Test("Gli avvisi sono pochi, distanti e nel futuro")
+    func avvisi() {
+        for t in Avvisi.Tipo.allCases { UserDefaults.standard.removeObject(forKey: "perf.avvisi.\(t.rawValue)") }
+        UserDefaults.standard.set(true, forKey: "perf.avvisi")
+        defer { UserDefaults.standard.removeObject(forKey: "perf.avvisi") }
+        func v(_ t: Avvisi.Tipo, _ minuti: Double) -> Avvisi.Voce { .init(tipo: t, chi: "\(minuti)", quando: Date().addingTimeInterval(minuti * 60), titolo: "t", testo: "t", apri: "perf://oggi") }
+        let s = Avvisi.scelti([v(.mattina, -30), v(.seduta, 60), v(.aperta, 100), v(.aperta, 300), v(.sera, 330), v(.settimana, 340)])
+        #expect(s.map(\.tipo) == [.seduta, .aperta, .sera])
+        #expect(Set(s.map(\.id)).count == s.count && s.allSatisfy { $0.id.hasPrefix("perf.") })
+    }
+
+    @Test("Ogni indirizzo perf:// porta alla sua pagina")
+    func indirizzi() throws {
+        let g = Giro.s
+        for (u, s) in [("perf://pasti", Giro.Scheda.pasti), ("perf://biologia", .biologia), ("perf://carico", .fitness), ("perf://piano", .fitness), ("perf://recupero", .oggi), ("perf://hrv", .oggi), ("perf://boh", .oggi), ("perf://allenamento/manca", .fitness)] {
+            g.apri(try #require(URL(string: u)))
+            #expect(g.scheda == s, "\(u)")
+        }
+        g.apri(try #require(URL(string: "perf://recupero")))
+        #expect(g.percorso.count == 1)
+        g.apri(try #require(URL(string: "https://esempio.it")))
+        #expect(g.percorso.count == 1)
+        g.apri(try #require(URL(string: "perf://chiedi")))
+        #expect(g.chiedi && !g.diario)
+        g.apri(try #require(URL(string: "perf://oggi")))
+        #expect(!g.chiedi && g.percorso.isEmpty)
+    }
+}
+
+@Suite("Life e Claude")
+struct ProveRete {
+    @Test("Una risposta arrivata tardi vale ancora")
+    func tardi() {
+        var s = Coach.Scambio(id: "a", domanda: "?", quando: Date())
+        let x: J = ["id": "a", "testo": "Eccola", "fatto": true, "scelte": ["Sì", "No"]]
+        #expect(Coach.aggiornato(s, x).risposta == "Eccola")
+        (s.fatto, s.errore, s.scaduta, s.risposta) = (true, true, true, "Non ha risposto")
+        let y = Coach.aggiornato(s, x)
+        #expect(y.risposta == "Eccola" && !y.errore && y.scaduta == nil && y.scelte == ["Sì", "No"])
+        #expect(Coach.aggiornato(s, ["id": "a", "testo": "a metà"]) == s)
+        s.scaduta = nil
+        #expect(Coach.aggiornato(s, x) == s, "quella fermata a mano resta ferma")
+    }
+
+    @Test("Solo gli errori passeggeri si ritentano")
+    func ritenta() {
+        for c in [429, 500, 502, 503] { #expect(Rete.passeggero(c)) }
+        for c in [200, 400, 401, 404, 409] { #expect(!Rete.passeggero(c)) }
+        #expect(Rete.passeggero(URLError.Code.networkConnectionLost) && !Rete.passeggero(URLError.Code.cancelled))
+    }
+
+    @Test("Se un pezzo di Life non arriva gli altri si aggiornano")
+    func pezzi() {
+        func i(_ id: String, _ t: Impegno.Tipo) -> Impegno { Impegno(id: id, tipo: t, titolo: id, inizio: Date(), fine: nil, tuttoIlGiorno: false, fatto: false, dettaglio: nil) }
+        let r = LifeDati.uniti([i("e1", .evento), i("s1", .allenamento)], [(.evento, .failure(URLError(.timedOut))), (.compito, .success([i("t2", .compito)])), (.allenamento, .success([]))])
+        #expect(r.map(\.id) == ["e1", "t2"])
+    }
+
+    @Test("Le ripetizioni del calendario")
+    func ripetizioni() {
+        func date(_ r: String, _ da: String, _ ora: Double, _ a: String, _ b: String) -> [String] {
+            let v = Ripetizione(r).occorrenze(da: Finti.giorno(da, ora), fra: Finti.giorno(a), e: Finti.giorno(b))
+            for d in v { #expect(Finti.c.component(.hour, from: d) == Int(ora), "l'ora non cambia con l'ora legale") }
+            return v.map(Formati.iso)
+        }
+        #expect(date("FREQ=WEEKLY;BYDAY=MO,WE", "2026-10-05", 9, "2026-10-19", "2026-11-03") == ["2026-10-19", "2026-10-21", "2026-10-26", "2026-10-28", "2026-11-02"])
+        #expect(date("FREQ=WEEKLY;INTERVAL=2", "2026-12-01", 18, "2026-12-01", "2027-01-01") == ["2026-12-01", "2026-12-15", "2026-12-29"])
+        #expect(date("FREQ=DAILY;COUNT=3", "2026-12-01", 8, "2026-12-02", "2026-12-31") == ["2026-12-02", "2026-12-03"])
+        #expect(date("FREQ=DAILY;UNTIL=20261203T220000Z", "2026-12-01", 8, "2026-12-01", "2026-12-31").count == 3)
+        #expect(date("FREQ=MONTHLY", "2026-10-15", 8, "2026-12-01", "2027-01-31") == ["2026-12-15", "2027-01-15"])
+        #expect(date("FREQ=YEARLY", "2020-12-26", 8, "2026-12-20", "2026-12-31") == ["2026-12-26"])
+    }
+
+    @Test("Un file che non è una traccia si rifiuta senza cadere")
+    @MainActor func traccia() throws {
+        let f = URL.temporaryDirectory.appending(path: "prova.gpx")
+        for t in ["", "ciao", "<gpx></gpx>", "<gpx><trk><trkseg><trkpt lat=\"x\" lon=\"9\"></trkpt></trkseg></trk></gpx>"] {
+            try Data(t.utf8).write(to: f)
+            #expect(throws: (any Error).self) { try Percorso.importa(f) }
+        }
+    }
+}

@@ -1,0 +1,216 @@
+import XCTest
+
+/// L'app intera, guidata come farebbe una persona: Salute riempita di giorni inventati, una Life finta, ogni pagina aperta e guardata.
+final class ProvePagine: XCTestCase {
+    private var app: XCUIApplication!
+    private var numero = 0
+
+    override func setUp() {
+        continueAfterFailure = true
+        app = XCUIApplication()
+    }
+
+    // MARK: Attrezzi
+
+    private func apri(_ scenario: String, resta: Bool = false) {
+        app.launchArguments = ["-prova", scenario, "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : [])
+        app.launchEnvironment["TZ"] = "Europe/Rome"
+        app.launch()
+        guard !resta else { return }
+        let collega = app.buttons["Collega Salute"]
+        XCTAssertTrue(collega.waitForExistence(timeout: 20), "la prima pagina non si vede")
+        collega.tap()
+        // Il foglio di Salute c'è solo la prima volta, e parla la lingua del simulatore.
+        for nome in ["Turn On All", "Attiva tutte", "Attiva tutto"] {
+            let b = app.descendants(matching: .any)[nome].firstMatch
+            if b.waitForExistence(timeout: nome == "Turn On All" ? 12 : 1) {
+                b.tap()
+                for si in ["Allow", "Consenti", "Fine", "Done"] where app.buttons[si].firstMatch.exists { app.buttons[si].firstMatch.tap(); break }
+                break
+            }
+        }
+    }
+
+    private var testi: [String] { app.descendants(matching: .any).matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex.prefix(400).map(\.label) }
+
+    /// La foto, e quello che non deve mai comparire: valori vuoti stampati, conti impossibili.
+    private func guarda(_ nome: String, scorri: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(app.state, .runningForeground, "\(nome): l'app è caduta", file: file, line: line)
+        for i in 0...scorri {
+            if i > 0 {
+                app.swipeUp(velocity: 900)
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            foto("\(nome)\(scorri > 0 ? "-\(i + 1)" : "")")
+        }
+        let tutti = testi
+        XCTAssertGreaterThan(tutti.count, 3, "\(nome): pagina vuota", file: file, line: line)
+        for t in tutti {
+            for brutto in ["Optional(", "nil", "nan", "NaN", "undefined", "[object", "null", "infinity"] where t.range(of: "(^|[^a-zà-ù])\(NSRegularExpression.escapedPattern(for: brutto))($|[^a-zà-ù])", options: .regularExpression) != nil {
+                XCTFail("\(nome): si legge \(t)", file: file, line: line)
+            }
+        }
+    }
+
+    private func foto(_ nome: String) {
+        numero += 1
+        guard let cartella = ProcessInfo.processInfo.environment["FOTO"] else { return }
+        let f = String(format: "%@/%@-%02d-%@.png", cartella, name.split(separator: " ").last.map { $0.dropLast().description } ?? "p", numero, nome)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: f))
+    }
+
+    private func vai(_ pagina: String, attesa: Double = 1.6) {
+        app.open(URL(string: "perf://\(pagina)")!)
+        Thread.sleep(forTimeInterval: attesa)
+    }
+
+    private func chiudiFogli() {
+        for n in ["Chiudi", "Annulla", "Fatto", "Fine", "Chiudi foglio"] {
+            let b = app.buttons[n].firstMatch
+            if b.exists, b.isHittable { b.tap(); Thread.sleep(forTimeInterval: 0.6); return }
+        }
+        app.swipeDown(velocity: 1800)
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+
+    private func c(_ testo: String, _ secondi: Double = 15) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", testo)).firstMatch.waitForExistence(timeout: secondi)
+    }
+
+    // MARK: Le prove
+
+    func testTutteLePagine() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        XCTAssertTrue(c("Consiglio di", 25), "le parole di Claude non arrivano")
+        guarda("oggi", scorri: 4)
+        for p in ["recupero", "sonno", "sforzo", "energia", "stress", "hrv", "riposo", "passi", "peso", "respiro"] {
+            vai(p)
+            guarda(p, scorri: p == "sonno" || p == "sforzo" || p == "stress" ? 3 : 1)
+        }
+        for p in ["fitness", "carico", "mobilita", "piano", "settimana"] {
+            vai(p, attesa: 2)
+            guarda(p, scorri: 2)
+        }
+        vai("pasti", attesa: 2.5)
+        guarda("pasti", scorri: 2)
+        vai("biologia")
+        guarda("biologia", scorri: 2)
+        for p in ["diario", "registra", "chiedi"] {
+            vai(p)
+            guarda(p, scorri: p == "diario" ? 1 : 0)
+        }
+        vai("oggi")
+    }
+
+    func testAllenamentiEPiano() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("fitness", attesa: 4)
+        let esempio = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'esempio'")).firstMatch
+        if esempio.waitForExistence(timeout: 8) { esempio.tap(); Thread.sleep(forTimeInterval: 2) }
+        guarda("fitness-con-piano", scorri: 3)
+        vai("piano", attesa: 2)
+        guarda("piano-pieno", scorri: 1)
+        vai("seduta", attesa: 4)
+        guarda("seduta")
+        chiudiFogli()
+        vai("settimana", attesa: 2)
+        guarda("settimana-piena", scorri: 2)
+        // Un allenamento preso dall'elenco.
+        vai("sforzo")
+        let corsa = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'corsa'")).firstMatch
+        if corsa.waitForExistence(timeout: 5) { corsa.tap(); Thread.sleep(forTimeInterval: 2); guarda("allenamento", scorri: 3) }
+    }
+
+    func testChat() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("chiedi")
+        let campo = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        XCTAssertTrue(campo.waitForExistence(timeout: 8), "non trovo dove scrivere")
+        campo.tap()
+        campo.typeText("Che faccio oggi?")
+        let manda = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'manda' OR label CONTAINS[c] 'invia'")).firstMatch
+        XCTAssertTrue(manda.waitForExistence(timeout: 5))
+        manda.tap()
+        XCTAssertTrue(c("Risposta di prova", 25), "la risposta non arriva")
+        XCTAssertTrue(c("Accorciala", 5), "i bottoni di risposta non ci sono")
+        guarda("chat")
+    }
+
+    func testRegistraEDiario() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("registra")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Espresso'")).firstMatch.tap()
+        XCTAssertTrue(c("Espresso segnato", 5))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Peso'")).firstMatch.tap()
+        let salva = app.buttons["Salva il peso"].firstMatch
+        XCTAssertTrue(salva.waitForExistence(timeout: 5))
+        salva.tap()
+        XCTAssertTrue(c("Peso salvato", 8), "Salute non ha preso il peso")
+        guarda("registrato")
+        vai("diario")
+        app.buttons["Sì"].firstMatch.tap()
+        guarda("diario-segnato")
+    }
+
+    func testSenzaNotte() {
+        apri("senzanotte")
+        XCTAssertTrue(c("Sforzo", 60))
+        XCTAssertFalse(c("Oggi puoi spingere", 1), "senza la notte non si può dire")
+        guarda("senzanotte", scorri: 2)
+        vai("recupero")
+        guarda("senzanotte-recupero")
+        vai("sonno")
+        XCTAssertTrue(c("Non vedo la notte", 4) || c("Manca la notte", 1) || c("notte", 1))
+        guarda("senzanotte-sonno", scorri: 1)
+        vai("energia")
+        guarda("senzanotte-energia")
+    }
+
+    func testOrologioFermo() {
+        apri("fermo")
+        XCTAssertTrue(c("è fermo dal", 60), "Perf non si accorge che l'orologio non manda più niente")
+        guarda("fermo", scorri: 1)
+        app.swipeDown(velocity: 2500)
+        let aiuto = app.buttons["Non basta?"].firstMatch
+        if aiuto.waitForExistence(timeout: 4) { aiuto.tap(); Thread.sleep(forTimeInterval: 1.5); guarda("fonti", scorri: 2) }
+    }
+
+    func testNessunDato() {
+        apri("vuoto")
+        XCTAssertTrue(c("Salute non mi dà dati", 60))
+        guarda("vuoto")
+        for p in ["recupero", "sonno", "sforzo", "energia", "stress", "hrv", "carico", "fitness", "biologia", "pasti"] {
+            vai(p)
+            guarda("vuoto-\(p)")
+        }
+    }
+
+    /// Il cuore della sincronizzazione: arriva un dato, nessuno tocca niente, la pagina cambia.
+    func testDatoNuovoDaSolo() {
+        apri("unora")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("sforzo")
+        XCTAssertFalse(c("Tennis", 1))
+        XCTAssertTrue(c("Tennis", 90), "l'allenamento arrivato in Salute non si vede da solo")
+        guarda("dato-nuovo", scorri: 1)
+    }
+
+    /// Chiusa e riaperta: i numeri ci sono subito, prima di rileggere.
+    func testRiapertura() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        Thread.sleep(forTimeInterval: 6)
+        app.terminate()
+        apri("pieno", resta: true)
+        XCTAssertTrue(c("Recupero", 6), "alla riapertura si aspetta")
+        guarda("riaperta")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        XCTAssertTrue(c("Recupero", 6))
+    }
+}
