@@ -40,7 +40,10 @@ jobs:
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 120
     steps:
+      # In coda passano ore: si prova quello che c'è quando parte.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - name: Prove
         env:
           QUALI: ${{ inputs.quali }}

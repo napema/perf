@@ -52,8 +52,13 @@ esito=0
 xcodebuild "${COMUNI[@]}" -only-testing:PerfTests -parallel-testing-enabled NO test-without-building > prova-logica.log 2>&1 || esito=1
 grep -E "✘|✔ Test |error:|Test run|crash" prova-logica.log | grep -v "✔ Test " | sort -u | head -60 || true
 echo "Riuscite: $(grep -c '✔ Test ' prova-logica.log || true)"
+# QUALI: vuoto per tutte le pagine, "logica" per nessuna, oppure i nomi (ProveGiro ProveUso/testChat).
+SOLO=()
+for q in ${QUALI:-}; do SOLO+=("-only-testing:PerfUITests/$q"); done
+[ ${#SOLO[@]} -gt 0 ] || SOLO=(-only-testing:PerfUITests)
+if [ "${QUALI:-}" = logica ]; then exit $esito; fi
 passo "Prove delle pagine"
-xcodebuild "${COMUNI[@]}" -only-testing:PerfUITests -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath prova.xcresult test-without-building 2>&1 \
+xcodebuild "${COMUNI[@]}" "${SOLO[@]}" -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath prova.xcresult test-without-building 2>&1 \
   | tee prova-pagine.log | grep --line-buffered -E "error:|Test Case.*(passed|failed)|Executed|crash" | sed -l 's/^.*PerfUITests\///' || esito=1
 curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo
 xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Perf" AND messageType >= 16' 2>/dev/null | tail -60 > prova-errori.log || true
