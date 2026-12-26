@@ -2,6 +2,7 @@ import LifeModuli
 import SwiftUI
 
 struct VistaOggi: View {
+    @AppStorage("perf.hrvRimandata") private var hrvRimandata = false
     private var m: Motore { .s }
 
     private var colori: [Color] {
@@ -14,6 +15,7 @@ struct VistaOggi: View {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if Rete.s.daRifare { AvvisoAccesso() }
             if Google.s.daRifare { AvvisoGoogle() }
+            if m.orologio?.app == AppOrologio.google.rawValue, !Google.s.collegato, !hrvRimandata { InvitoFitbit(rimandata: $hrvRimandata) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
             } else if m.giorno > Date() {

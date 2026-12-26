@@ -77,7 +77,11 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Da chiusa** prima partono i numeri e il widget, poi il resto. `Core/Registro.swift` tiene le ultime sveglie e si vede in Fonti dei dati. `Core/Azione.swift` dà a
   Comandi rapidi l'azione Aggiorna Perf. Decide iOS quando svegliare l'app: mai promettere che sia immediato.
 - **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato.
-  L'app Google Health scrive in Salute sonno, battito, passi e allenamenti (si accende lì, di norma è spenta), non la HRV.
+  L'app Google Health scrive in Salute sonno, battito, passi e allenamenti (si accende lì, di norma è spenta), non la HRV. Con il bracciale vicino
+  scrive da sola circa ogni quarto d'ora, e questo sveglia Perf: Garmin invece va aperto.
+- **Fitbit da Google** (`Core/Google.swift`): Perf legge la Google Health API dal telefono, sola lettura, con PKCE e il codice cliente iOS che l'utente scrive in Fonti dei dati.
+  La HRV è solo sua e sostituisce tutta la serie; per il resto comanda Salute e Google riempie i buchi, notte compresa. Contano solo i punti con `platform` FITBIT.
+  Codice cliente e gettoni stanno nel telefono, mai nella repo. Finché il progetto Google resta in prova l'accesso scade dopo sette giorni.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.

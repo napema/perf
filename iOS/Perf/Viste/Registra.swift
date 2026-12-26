@@ -29,7 +29,8 @@ struct VistaRegistra: View {
                         tasto("Peso", "scalemass.fill", .lilla, sotto: Motore.s.storico.ultimo(.peso).map { "\(Metrica.peso.testo($0.valore)) kg" }) { withAnimation { mostraPeso.toggle(); mostraPisolino = false; mostraHRV = false } }
                         tasto("Pisolino", "powersleep", .lilla, sotto: nil) { withAnimation { mostraPisolino.toggle(); mostraPeso = false; mostraHRV = false } }
                         tasto("Alcol", "wineglass.fill", .corallo, sotto: totale("alcol", "")) { d.aggiungi("alcol", 1, oggi); ok("Bicchiere segnato") }
-                        tasto("HRV della notte", "waveform.path.ecg", .verde, sotto: d.valore(Diario.hrv, oggi).map { "\(Formati.numero($0)) ms" }) { withAnimation { mostraHRV.toggle(); mostraPeso = false; mostraPisolino = false } }
+                        // Con il Fitbit collegato arriva da sola.
+                        if !Google.s.collegato { tasto("HRV della notte", "waveform.path.ecg", .verde, sotto: d.valore(Diario.hrv, oggi).map { "\(Formati.numero($0)) ms" }) { withAnimation { mostraHRV.toggle(); mostraPeso = false; mostraPisolino = false } } }
                     }
                     if mostraHRV {
                         Vetro {

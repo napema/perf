@@ -197,6 +197,22 @@ private struct CollegaFitbit: View {
     }
 }
 
+/// La prima volta che in Salute compare il Fitbit: manca solo la HRV.
+struct InvitoFitbit: View {
+    @Binding var rimandata: Bool
+
+    var body: some View {
+        Vetro(spazio: 10) {
+            Label("Il Fitbit c'è. Manca la HRV", systemImage: "waveform.path.ecg").font(.subheadline.weight(.semibold))
+            HStack {
+                NavigationLink("Collega") { PaginaFonti() }.buttonStyle(.glassProminent)
+                Button("Non mi serve") { tocco(); withAnimation { rimandata = true } }.buttonStyle(.glass)
+            }
+            .font(.subheadline)
+        }
+    }
+}
+
 /// Google non accetta più l'accesso: la HRV si è fermata.
 struct AvvisoGoogle: View {
     var body: some View {
