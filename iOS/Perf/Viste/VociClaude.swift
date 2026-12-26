@@ -100,7 +100,7 @@ struct LineaClaude: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
                     Circle().fill(giornata.livello.colore).frame(width: 9, height: 9)
-                    Text(giornata.livello.titolo).font(.subheadline.weight(.semibold))
+                    Text(giornata.titolo).font(.subheadline.weight(.semibold))
                 }
                 if Intelligenza.s.attiva { TestoTelefono(pagina: .oggi, giornata: giornata) }
                 if Calendar.current.isDateInToday(giornata.giorno) { StatoAnalisi() }

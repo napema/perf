@@ -13,6 +13,10 @@ struct Sessione: Codable {
 
 struct ErroreRete: LocalizedError {
     let messaggio: String
+    /// La risposta del server, se c'è stata.
+    var codice = 0
+    /// Il server ha risposto e ha detto di no: aspettare non serve.
+    var accessoPerso: Bool { [400, 401, 403].contains(codice) }
     var errorDescription: String? { messaggio }
 }
 
@@ -38,6 +42,8 @@ final class Rete {
     }
 
     var connesso: Bool { sessione != nil }
+    /// Vero quando Life non accetta più questo accesso: senza dirlo, Claude resterebbe fermo e nessuno capirebbe perché.
+    private(set) var daRifare = false
     var tokenCorrente: String? { sessione?.access }
 
     // MARK: Accesso
@@ -94,13 +100,14 @@ final class Rete {
 
     func esci() {
         sessione = nil
+        daRifare = false
         Self.scriviPortachiavi(nil)
         Moduli.s.uscito()
         Coach.s.uscito()
     }
 
     private func auth(_ percorso: String, corpo: J) async throws -> J {
-        let (d, _) = try await chiedi("\(urlBase)/auth/v1/\(percorso)", metodo: "POST", corpo: corpo.codificato, autenticato: false)
+        let (d, _) = try await chiedi("\(urlBase)/auth/v1/\(percorso)", metodo: "POST", corpo: corpo.codificato, autenticato: false, riprova: percorso.hasPrefix("token?grant_type=refresh"))
         return J.parse(d)
     }
 
@@ -111,6 +118,7 @@ final class Rete {
         let durata = r.expires_in.num ?? 3600
         let s = Sessione(access: access, refresh: refresh, scade: Date().timeIntervalSince1970 + durata, userId: r.user.id.t, email: r.user.email.str)
         sessione = s
+        daRifare = false
         Self.scriviPortachiavi(s)
         Moduli.s.collega()
     }
@@ -123,8 +131,12 @@ final class Rete {
             try await rinnovo.value
         } else {
             let t = Task { @MainActor in
-                let r = try await self.auth("token?grant_type=refresh_token", corpo: ["refresh_token": .str(s.refresh)])
-                try self.salva(r)
+                do {
+                    try self.salva(try await self.auth("token?grant_type=refresh_token", corpo: ["refresh_token": .str(s.refresh)]))
+                } catch let e as ErroreRete where e.accessoPerso {
+                    self.daRifare = true
+                    throw ErroreRete(messaggio: "L'accesso a Life è scaduto: rifallo dal profilo.")
+                }
             }
             rinnovo = t
             defer { rinnovo = nil }
@@ -135,7 +147,7 @@ final class Rete {
 
     // MARK: REST
 
-    func chiedi(_ url: String, metodo: String, corpo: Data? = nil, intestazioni: [String: String] = [:], autenticato: Bool = true) async throws -> (Data, HTTPURLResponse) {
+    func chiedi(_ url: String, metodo: String, corpo: Data? = nil, intestazioni: [String: String] = [:], autenticato: Bool = true, riprova: Bool = false) async throws -> (Data, HTTPURLResponse) {
         guard let u = URL(string: url) else { throw ErroreRete(messaggio: "Indirizzo non valido") }
         var q = URLRequest(url: u)
         q.httpMethod = metodo
@@ -144,23 +156,40 @@ final class Rete {
         q.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if autenticato { q.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization") }
         for (k, v) in intestazioni { q.setValue(v, forHTTPHeaderField: k) }
-        let (d, r) = try await sessioneURL.data(for: q)
-        guard let h = r as? HTTPURLResponse else { throw ErroreRete(messaggio: "Risposta non valida") }
+        let (d, h) = try await manda(q, tentativi: riprova ? 3 : 1)
         if !(200..<300).contains(h.statusCode) {
             let e = J.parse(d)
-            throw ErroreRete(messaggio: e.msg.str ?? e.message.str ?? e.error_description.str ?? e.error.str ?? "Errore \(h.statusCode)")
+            throw ErroreRete(messaggio: e.msg.str ?? e.message.str ?? e.error_description.str ?? e.error.str ?? "Errore \(h.statusCode)", codice: h.statusCode)
         }
         return (d, h)
     }
 
+    /// Passando dal Wi-Fi alla rete del telefono una richiesta cade spesso, e subito dopo riesce.
+    private func manda(_ q: URLRequest, tentativi: Int) async throws -> (Data, HTTPURLResponse) {
+        for n in 1... {
+            do {
+                let (d, r) = try await sessioneURL.data(for: q)
+                guard let h = r as? HTTPURLResponse else { throw ErroreRete(messaggio: "Risposta non valida") }
+                if n >= tentativi || !Self.passeggero(h.statusCode) { return (d, h) }
+            } catch let e as URLError where n < tentativi && Self.passeggero(e.code) {}
+            try await Task.sleep(for: .seconds(Double(n)))
+        }
+        throw ErroreRete(messaggio: "Nessuna risposta")
+    }
+
+    nonisolated static func passeggero(_ codice: Int) -> Bool { codice == 429 || (500...599).contains(codice) }
+    nonisolated static func passeggero(_ codice: URLError.Code) -> Bool {
+        [.timedOut, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .secureConnectionFailed].contains(codice)
+    }
+
     /// Una pagina di righe: `tabella?filtri`, con l'intervallo.
     func righe(_ tabella: String, _ query: String, da: Int, a: Int) async throws -> [J] {
-        let (d, _) = try await chiedi("\(urlBase)/rest/v1/\(tabella)?\(query)", metodo: "GET", intestazioni: ["Range": "\(da)-\(a)", "Range-Unit": "items"])
+        let (d, _) = try await chiedi("\(urlBase)/rest/v1/\(tabella)?\(query)", metodo: "GET", intestazioni: ["Range": "\(da)-\(a)", "Range-Unit": "items"], riprova: true)
         return J.parse(d).list
     }
 
     func upsert(_ tabella: String, _ righe: [J], conflitto: String = "id") async throws {
-        _ = try await chiedi("\(urlBase)/rest/v1/\(tabella)?on_conflict=\(conflitto)", metodo: "POST", corpo: J.arr(righe).codificato, intestazioni: ["Prefer": "resolution=merge-duplicates"])
+        _ = try await chiedi("\(urlBase)/rest/v1/\(tabella)?on_conflict=\(conflitto)", metodo: "POST", corpo: J.arr(righe).codificato, intestazioni: ["Prefer": "resolution=merge-duplicates"], riprova: true)
     }
 
     // MARK: Portachiavi

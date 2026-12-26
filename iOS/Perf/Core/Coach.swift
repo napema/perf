@@ -18,6 +18,8 @@ final class Coach {
         var quando: Date
         /// Le risposte pronte da toccare, quando c'è qualcosa da decidere.
         var scelte: [String]?
+        /// Si è smesso di aspettare, ma se la risposta arriva dopo vale ancora.
+        var scaduta: Bool?
     }
 
     /// Una cosa che Claude ha imparato parlando.
@@ -68,14 +70,23 @@ final class Coach {
         if v.vivo.vero { vivo = data(v.vivo) }
         ricordi = v.ricordi.list.compactMap { x in x.testo.str.map { Ricordo(id: x.id.t, testo: $0, quando: data(x.quando)) } }
         for x in v.chat.list {
-            guard let i = scambi.firstIndex(where: { $0.id == x.id.t }), !scambi[i].fatto else { continue }
-            scambi[i].risposta = x.testo.t
-            scambi[i].errore = x.errore.vero
-            scambi[i].scelte = x.scelte.list.compactMap(\.str)
-            scambi[i].fatto = x.fatto.vero
+            guard let i = scambi.firstIndex(where: { $0.id == x.id.t }) else { continue }
+            scambi[i] = Self.aggiornato(scambi[i], x)
         }
         scadute()
         Archivio.scrivi(Copia(scambi: Array(scambi.suffix(30)), vivo: vivo), "coach")
+    }
+
+    nonisolated static func aggiornato(_ s: Scambio, _ x: J) -> Scambio {
+        let tardi = s.scaduta == true && x.fatto.vero && !x.testo.t.isEmpty
+        guard !s.fatto || tardi else { return s }
+        var s = s
+        s.risposta = x.testo.t
+        s.errore = x.errore.vero
+        s.scelte = x.scelte.list.compactMap(\.str)
+        s.fatto = x.fatto.vero
+        s.scaduta = nil
+        return s
     }
 
     /// Una domanda senza risposta non resta appesa per sempre.
@@ -83,7 +94,8 @@ final class Coach {
         for i in scambi.indices where !scambi[i].fatto && Date().timeIntervalSince(scambi[i].quando) > 4 * 60 {
             scambi[i].fatto = true
             scambi[i].errore = true
-            if scambi[i].risposta.isEmpty { scambi[i].risposta = "Il server di casa non ha risposto. Controlla che il servizio coach sia acceso." }
+            scambi[i].scaduta = true
+            if scambi[i].risposta.isEmpty { scambi[i].risposta = "Il server di casa non ha ancora risposto. Se la risposta arriva la trovi qui; altrimenti controlla che il servizio coach sia acceso." }
         }
     }
 

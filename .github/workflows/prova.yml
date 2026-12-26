@@ -1,5 +1,4 @@
 # Le prove di Perf: scenari con dati inventati, su un iPhone simulato. Non crea nessuna app da installare.
-# Le foto delle pagine non escono da qui: con le icone di Gaal non possono stare in un artifact pubblico.
 name: Prove di Perf
 
 on:
@@ -12,12 +11,28 @@ concurrency:
 jobs:
   punteggi:
     name: Formule dei punteggi
-    runs-on: xcode-27
-    timeout-minutes: 30
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Prove
         run: |
-          xcodebuild -version
-          xcrun simctl list devices available | head -20
-          cd Packages/WellnessKit && swift test --filter HealthScoringTests 2>&1 | tail -40
+          # Bastano le formule e le loro prove, senza le librerie di rete del pacchetto.
+          mkdir -p /tmp/p/Sources /tmp/p/Tests
+          cp -R Packages/WellnessKit/Sources/HealthScoring /tmp/p/Sources/
+          cp -R Packages/WellnessKit/Tests/HealthScoringTests /tmp/p/Tests/
+          cat > /tmp/p/Package.swift <<'E'
+          // swift-tools-version: 6.2
+          import PackageDescription
+          let package = Package(name: "p", platforms: [.macOS(.v26)], targets: [.target(name: "HealthScoring"), .testTarget(name: "HealthScoringTests", dependencies: ["HealthScoring"])], swiftLanguageModes: [.v6])
+          E
+          cd /tmp/p && swift test 2>&1 | tail -40
+
+  app:
+    name: Perf su un iPhone simulato
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove
+        run: bash strumenti/prova.sh

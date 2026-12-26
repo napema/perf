@@ -2,22 +2,6 @@ import Foundation
 import HealthKit
 import HealthScoring
 
-/// Tutto quello che si legge da Salute in una volta, per calcolare qualsiasi giorno.
-struct Base: Sendable {
-    /// Gli inizi dei giorni, il più vecchio prima, l'ultimo è oggi.
-    var giorni: [Date]
-    var metriche: [Metrica: [Double?]]
-    var sonno: [ScoringSleepSample]
-    var allenamenti: [Allenamento]
-    var eta: Double?
-    var maschio: Bool?
-    var altezza: Double?
-    var vo2Stimato = false
-
-    func serie(_ m: Metrica) -> [Double?] { metriche[m] ?? Array(repeating: nil, count: giorni.count) }
-    var vuota: Bool { sonno.isEmpty && allenamenti.isEmpty && metriche.values.allSatisfy { $0.allSatisfy { $0 == nil } } }
-}
-
 /// Apple Salute: Perf legge, e scrive solo quello che registri a mano.
 enum Salute {
     static let negozio = HKHealthStore()
@@ -108,85 +92,99 @@ enum Salute {
 
     // MARK: Lettura
 
-    static func leggi(adesso: Date = Date()) async -> Base {
-        let c = Calendar.current
-        let oggi = c.startOfDay(for: adesso)
-        let giorni = (0..<giorniLetti).compactMap { c.date(byAdding: .day, value: $0 - (giorniLetti - 1), to: oggi) }
-        let primo = giorni.first ?? oggi
+    /// I giorni da tenere, il più vecchio prima, l'ultimo è oggi.
+    static func giorni(_ adesso: Date) -> [Date] {
+        let c = Calendar.current, oggi = c.startOfDay(for: adesso)
+        return (0..<giorniLetti).compactMap { c.date(byAdding: .day, value: $0 - (giorniLetti - 1), to: oggi) }
+    }
 
-        var metriche: [Metrica: [Double?]] = [:]
-        await withTaskGroup(of: (Metrica, [Double?]).self) { gruppo in
+    /// Legge questi giorni. Una domanda senza risposta resta fuori dalla lettura.
+    static func leggi(_ giorni: [Date], adesso: Date) async -> Lettura {
+        let primo = giorni.first ?? adesso
+        var l = Lettura(giorni: giorni)
+        await withTaskGroup(of: (Metrica, [Double?]?).self) { gruppo in
             for m in Metrica.allCases {
                 gruppo.addTask { (m, await giornaliere(m, giorni: giorni, fino: adesso)) }
             }
-            for await (m, serie) in gruppo { metriche[m] = serie }
+            for await (m, serie) in gruppo { if let serie { l.metriche[m] = serie } }
         }
-        async let notti = sonno(da: primo.addingTimeInterval(-18 * 3600), a: adesso)
+        async let notti = sonno(da: primo.addingTimeInterval(-Lettura.anticipo), a: adesso)
         async let altezza = ultimaAltezza()
-        let eta = etaDaSalute(adesso) ?? Preferenze.eta
-        let lista = await allenamenti(da: primo, a: adesso, fcMassima: Preferenze.fcMassima(eta: eta))
+        l.eta = etaDaSalute(adesso) ?? Preferenze.eta
+        l.allenamenti = await allenamenti(da: primo, a: adesso, fcMassima: Preferenze.fcMassima(eta: l.eta))
+        l.sonno = await notti
+        l.maschio = maschioDaSalute()
+        l.altezza = await altezza
+        return l
+    }
 
-        // Garmin e Fitbit non scrivono i minuti di esercizio: si ricavano dagli allenamenti.
-        if (metriche[.esercizio] ?? []).allSatisfy({ $0 == nil }) {
-            var minuti = [Date: Double]()
-            for a in lista { minuti[c.startOfDay(for: a.inizio), default: 0] += a.minuti }
-            metriche[.esercizio] = giorni.map { minuti[$0] }
-        }
-        return Base(giorni: giorni, metriche: metriche, sonno: await notti, allenamenti: lista,
-                    eta: eta, maschio: maschioDaSalute(), altezza: await altezza)
+    /// La risposta, vuota se non c'è niente, nil se Salute non ha potuto rispondere.
+    private static func chiedi<T>(vuota: T, _ domanda: () async throws -> T) async -> T? {
+        do { return try await domanda() } catch let e as HKError where e.code == .errorNoData { return vuota } catch { return nil }
     }
 
     /// Un valore al giorno, con le statistiche di Salute: due fonti che hanno
     /// contato la stessa camminata la contano una volta sola.
-    static func giornaliere(_ m: Metrica, giorni: [Date], fino: Date) async -> [Double?] {
+    static func giornaliere(_ m: Metrica, giorni: [Date], fino: Date) async -> [Double?]? {
         guard let primo = giorni.first else { return [] }
+        // Il battito a riposo e la HRV cambiano da un orologio all'altro: la media dei due non è di nessuno.
+        let divise = m == .riposo || m == .hrv
         let filtro = HKQuery.predicateForSamples(withStart: primo, end: fino)
         let domanda = HKStatisticsCollectionQueryDescriptor(
             predicate: HKSamplePredicate.quantitySample(type: tipo(m), predicate: filtro),
-            options: m.somma ? .cumulativeSum : .discreteAverage,
+            options: m.somma ? .cumulativeSum : divise ? [.discreteAverage, .separateBySource] : .discreteAverage,
             anchorDate: primo,
             intervalComponents: DateComponents(day: 1))
-        guard let esito = try? await domanda.result(for: negozio) else { return giorni.map { _ in nil } }
-        var perGiorno = [Date: Double]()
         let c = Calendar.current
-        for s in esito.statistics() {
-            perGiorno[c.startOfDay(for: s.startDate)] = valore(m.somma ? s.sumQuantity() : s.averageQuantity(), m)
+        return await chiedi(vuota: giorni.map { _ in nil }) {
+            var perGiorno = [Date: Double](), perFonte = [String: [Date: Double]]()
+            for s in try await domanda.result(for: negozio).statistics() {
+                let g = c.startOfDay(for: s.startDate)
+                if divise {
+                    for f in s.sources ?? [] { perFonte[f.bundleIdentifier, default: [:]][g] = valore(s.averageQuantity(for: f), m) }
+                } else {
+                    perGiorno[g] = valore(m.somma ? s.sumQuantity() : s.averageQuantity(), m)
+                }
+            }
+            return divise ? Polso.unaSerie(perFonte.mapValues { v in giorni.map { v[$0] } }, giorni: giorni.count) : giorni.map { perGiorno[$0] }
         }
-        return giorni.map { perGiorno[$0] }
     }
 
-    /// Le letture una per una, in ordine.
-    static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] {
+    /// Le letture una per una, in ordine, un orologio alla volta. Vuote anche se Salute non risponde.
+    static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { await campioniLetti(m, da: da, a: a) ?? [] }
+
+    static func campioniLetti(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue]? {
         let filtro = HKQuery.predicateForSamples(withStart: da, end: a)
         let domanda = HKSampleQueryDescriptor(
             predicates: [HKSamplePredicate.quantitySample(type: tipo(m), predicate: filtro)],
             sortDescriptors: [SortDescriptor(\HKQuantitySample.startDate)])
-        guard let esito = try? await domanda.result(for: negozio) else { return [] }
-        return esito.compactMap { s in
-            valore(s.quantity, m).map { ScoringTimedValue(start: s.startDate, end: s.endDate, value: $0) }
+        return await chiedi(vuota: []) {
+            Polso.unoSolo(try await domanda.result(for: negozio).compactMap { s in
+                valore(s.quantity, m).map { (ScoringTimedValue(start: s.startDate, end: s.endDate, value: $0), s.sourceRevision.source.bundleIdentifier) }
+            })
         }
     }
 
-    static func sonno(da: Date, a: Date) async -> [ScoringSleepSample] {
+    static func sonno(da: Date, a: Date) async -> [ScoringSleepSample]? {
         let filtro = HKQuery.predicateForSamples(withStart: da, end: a)
         let domanda = HKSampleQueryDescriptor(
             predicates: [HKSamplePredicate.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: filtro)],
             sortDescriptors: [SortDescriptor(\HKCategorySample.startDate)])
-        guard let esito = try? await domanda.result(for: negozio) else { return [] }
-        return esito.compactMap {
-            ScoringSleepSample(code: $0.value, start: $0.startDate, end: $0.endDate,
-                               source: $0.sourceRevision.source.bundleIdentifier)
+        return await chiedi(vuota: []) {
+            try await domanda.result(for: negozio).compactMap {
+                ScoringSleepSample(code: $0.value, start: $0.startDate, end: $0.endDate, source: $0.sourceRevision.source.bundleIdentifier)
+            }
         }
     }
 
     // MARK: Allenamenti
 
-    static func allenamenti(da: Date, a: Date, fcMassima: Double) async -> [Allenamento] {
+    static func allenamenti(da: Date, a: Date, fcMassima: Double) async -> [Allenamento]? {
         let filtro = HKQuery.predicateForSamples(withStart: da, end: a)
         let domanda = HKSampleQueryDescriptor(
             predicates: [HKSamplePredicate.workout(filtro)],
             sortDescriptors: [SortDescriptor(\HKWorkout.startDate)])
-        guard let esito = try? await domanda.result(for: negozio) else { return [] }
+        guard let esito = await chiedi(vuota: [], { try await domanda.result(for: negozio) }) else { return nil }
         var letti: [Allenamento] = []
         for w in esito {
             var fc = w.statistics(for: tipo(.battito))?.averageQuantity().flatMap { valore($0, .battito) }
@@ -318,15 +316,16 @@ enum Salute {
 
     /// Quando Salute riceve dati nuovi dall'orologio, Perf li legge e li manda
     /// a Life anche in sottofondo.
-    static func osserva(_ alCambio: @escaping @Sendable () async -> Void) {
+    static func osserva(_ alCambio: @escaping @Sendable (String) async -> Void) {
         guard disponibile, osservatori.isEmpty else { return }
         let tipi: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.riposo), tipo(.hrv), tipo(.battito), tipo(.passi), tipo(.peso)]
         for t in tipi {
+            let nome = Fonti.nome(t)
             let q = HKObserverQuery(sampleType: t, predicate: nil) { @Sendable _, finito, errore in
                 guard errore == nil else { finito(); return }
                 // Si conferma senza aspettare la fine: dopo tre conferme mancate iOS smette di svegliare l'app.
                 Task {
-                    async let lavoro: Void = alCambio()
+                    async let lavoro: Void = alCambio(nome)
                     // Mezzo secondo, perché il lavoro faccia in tempo a chiedere di restare acceso.
                     try? await Task.sleep(for: .seconds(0.5))
                     finito()

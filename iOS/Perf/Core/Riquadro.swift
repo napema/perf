@@ -9,7 +9,7 @@ enum Riquadro {
         let seduta = LifeDati.s.seduta(g.giorno)
         let f = FotoWidget(
             giorno: g.giorno, quando: g.calcolata, recupero: g.recupero, sonno: g.sonno, sforzo: g.sforzo, energia: g.energia,
-            obiettivoDa: g.obiettivoDa, obiettivoA: g.obiettivoA, titolo: g.livello.titolo,
+            obiettivoDa: g.obiettivoDa, obiettivoA: g.obiettivoA, titolo: g.titolo,
             seduta: seduta.map { $0.fatto ? "\($0.titolo), fatta" : $0.titolo },
             sedutaOra: seduta.flatMap { $0.tuttoIlGiorno || $0.fatto ? nil : Formati.ora($0.inizio) },
             aLetto: g.aLettoEntro.map { Formati.ora($0) },
@@ -31,7 +31,7 @@ enum Riquadro {
         var o: [String: FotoWidget.Misura] = [:]
         func quota(_ v: Int?) -> Double? { v.map { min(1, max(0, Double($0) / 100)) } }
 
-        o["recupero"] = .init(valore: Formati.intero(g.recupero), unita: g.recupero == nil ? "" : "%", nota: g.livello.titolo, quota: quota(g.recupero))
+        o["recupero"] = .init(valore: Formati.intero(g.recupero), unita: g.recupero == nil ? "" : "%", nota: g.titolo, quota: quota(g.recupero))
         o["sonno"] = .init(valore: Formati.durata(g.notte?.dormite), nota: g.sonno.map { "Punteggio \($0)" } ?? "La notte non c'è", quota: quota(g.sonno))
         var obiettivo = Punteggio.sforzo.giudizio(g.sforzo)
         if let a = g.obiettivoDa, let b = g.obiettivoA { obiettivo = "Obiettivo da \(a) a \(b)" }

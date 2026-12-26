@@ -69,10 +69,10 @@ enum Momenti {
         switch p {
         case .mattina:
             guard let r = g.recupero else {
-                return Momento(titolo: "Manca la notte", testo: "Senza le ore di sonno il recupero non si calcola. Apri Garmin Connect, poi Perf.", porta: "sonno")
+                return Momento(titolo: "Manca la notte", testo: "Senza le ore di sonno il recupero non si calcola. Apri \(Preferenze.appOrologio), poi Perf.", porta: "sonno")
             }
             let poi = aperta.map { "\($0.titolo)\(ora($0))" } ?? (Moduli.s.muti ? "Apri Perf per il resto" : seduta == nil ? "Oggi il piano non chiede niente" : "La seduta è fatta")
-            return Momento(titolo: g.livello.titolo, testo: "Recupero \(r) su 100. \(poi).", fare: aperta == nil ? "" : "Guarda la seduta", porta: aperta == nil ? "recupero" : "seduta")
+            return Momento(titolo: g.titolo, testo: "Recupero \(r) su 100. \(poi).", fare: aperta == nil ? "" : "Guarda la seduta", porta: aperta == nil ? "recupero" : "seduta")
         case .mezzogiorno:
             if let c = mangiare(p) { return c }
             if let a = aperta { return Momento(titolo: "Più tardi ti alleni", testo: "\(a.titolo)\(ora(a)). Pranza almeno due ore prima.", fare: "Guarda la seduta", porta: "seduta") }

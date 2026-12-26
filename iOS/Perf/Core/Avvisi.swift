@@ -226,7 +226,7 @@ enum Avvisi {
         if let segnato, segnato != iso, let prima = Formati.daISO(segnato), abs(giorno.timeIntervalSince(prima)) < 3.5 * 86_400 { return nil }
         guard quando > Date(), Motore.s.orologio != nil else { return nil }
         d.set(iso, forKey: chiave)
-        return Voce(tipo: .mattina, chi: "notte\(iso)", quando: quando, titolo: "La notte non è arrivata", testo: "Apri \(Motore.s.orologio?.app ?? "Garmin Connect"), aspetta che finisca, poi Perf: senza sonno il recupero non c'è.", apri: "perf://sonno")
+        return Voce(tipo: .mattina, chi: "notte\(iso)", quando: quando, titolo: "La notte non è arrivata", testo: "Apri \(Preferenze.appOrologio), aspetta che finisca, poi Perf: senza sonno il recupero non c'è.", apri: "perf://sonno")
     }
 
     private static func seduta(_ s: PonteLife.Seduta, _ giorno: Date) -> [Voce] {

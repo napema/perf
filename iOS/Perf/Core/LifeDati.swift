@@ -46,19 +46,25 @@ final class LifeDati {
         let c = Calendar.current
         let da = c.date(byAdding: .day, value: -7, to: c.startOfDay(for: Date())) ?? Date()
         let a = c.date(byAdding: .day, value: 15, to: da) ?? Date()
-        do {
-            async let e = eventi(da, a)
-            async let t = compiti(da, a)
-            async let s = sedute(da, a)
-            impegni = try await e + t + s
-            letto = Date()
-            errore = nil
-        } catch {
-            errore = error.localizedDescription
-        }
+        async let e = prova { try await self.eventi(da, a) }
+        async let t = prova { try await self.compiti(da, a) }
+        async let s = prova { try await self.sedute(da, a) }
+        let pezzi: [(Impegno.Tipo, Result<[Impegno], Error>)] = [(.evento, await e), (.compito, await t), (.allenamento, await s)]
+        // Se un pezzo non arriva resta quello di prima, e gli altri si aggiornano lo stesso.
+        impegni = Self.uniti(impegni, pezzi)
+        errore = pezzi.compactMap { if case .failure(let x) = $0.1 { x.localizedDescription } else { nil } }.first
+        if errore == nil { letto = Date() }
         await leggiAbitudini()
         let da2 = Date(), filtro = "remind_at=gte.\(Self.query(da2))&remind_at=lt.\(Self.query(da2.addingTimeInterval(2 * 86_400)))"
         if let r = try? await Rete.s.righe("reminders", "select=remind_at&deleted_at=is.null&\(filtro)", da: 0, a: 199) { promemoria = r.compactMap { Self.data($0.remind_at) } }
+    }
+
+    private func prova(_ lettura: @MainActor () async throws -> [Impegno]) async -> Result<[Impegno], Error> {
+        do { return .success(try await lettura()) } catch { return .failure(error) }
+    }
+
+    nonisolated static func uniti(_ prima: [Impegno], _ pezzi: [(Impegno.Tipo, Result<[Impegno], Error>)]) -> [Impegno] {
+        pezzi.flatMap { tipo, esito in (try? esito.get()) ?? prima.filter { $0.tipo == tipo } }
     }
 
     // MARK: Pezzi
@@ -118,7 +124,7 @@ final class LifeDati {
     }
 
     private func sedute(_ da: Date, _ a: Date) async throws -> [Impegno] {
-        let righe = try await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.allenamenti&tipo=eq.seduteV2&del=is.false", da: 0, a: 999)
+        let righe = try await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.allenamenti&tipo=eq.seduteV2&del=is.false&order=updated_at.desc", da: 0, a: 999)
         let c = Calendar.current
         return righe.compactMap { r in
             let x = r.dati

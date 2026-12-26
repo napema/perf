@@ -29,6 +29,11 @@ final class Motore {
     var giorno = Calendar.current.startOfDay(for: Date())
 
     @ObservationIgnored private var base: Base?
+    /// Come è arrivata da Salute, prima dei ritocchi: ci si mette sopra solo il pezzo nuovo.
+    @ObservationIgnored private var grezza: Base?
+    /// L'ultima volta che si è riletta tutta la storia, e con quale battito massimo.
+    @ObservationIgnored private var pieno: Date?
+    @ObservationIgnored private var fcUsata = 0.0
     @ObservationIgnored private var inCorso: Task<Void, Never>?
     @ObservationIgnored private var letturaBase: Date?
     @ObservationIgnored private var inAttesa = false
@@ -79,21 +84,22 @@ final class Motore {
         try await Salute.chiediPermesso()
         stato = .legge
         avvia()
-        await aggiorna(subito: true)
+        await aggiorna(subito: true, tutto: true)
     }
 
     /// Da chiamare a ogni apertura: ascolta Salute e legge quello che manca.
     func avvia() {
         guard Preferenze.saluteChiesta else { return }
-        Salute.osserva { await Motore.s.arrivato() }
+        Salute.osserva { await Motore.s.arrivato($0) }
     }
 
     /// Salute ha un dato nuovo. In sottofondo iOS lascia pochi secondi: gli si chiede il tempo per finire.
-    private func arrivato() async {
+    private func arrivato(_ dato: String) async {
         let tempo = TempoInPiu()
-        await aggiorna()
+        await aggiorna(perche: dato)
         while inAttesa, !tempo.finito { try? await Task.sleep(for: .seconds(1)) }
-        if let inCorso { await inCorso.value }
+        while let inCorso { await inCorso.value }
+        if Self.inSottofondo { Self.programma() }
         tempo.basta()
     }
 
@@ -106,10 +112,13 @@ final class Motore {
         await aggiorna()
     }
 
-    /// Rilegge tutto. Chiamate vicine aspettano la stessa lettura.
-    func aggiorna(subito: Bool = false) async {
+    private static var inSottofondo: Bool { UIApplication.shared.applicationState == .background }
+
+    /// Rilegge Salute. Chiamate vicine aspettano la stessa lettura. `tutto` rilegge anche i mesi passati.
+    func aggiorna(subito: Bool = false, tutto: Bool = false, perche: String = "") async {
         guard Preferenze.saluteChiesta else { stato = .daCollegare; return }
-        if let inCorso { await inCorso.value }
+        // Chi aspettava può trovare che un altro è già ripartito: si riguarda finché non è libero.
+        while let inCorso { await inCorso.value }
         if !subito, let letturaBase {
             let passati = Date().timeIntervalSince(letturaBase)
             // Garmin scrive a pezzi: un dato arrivato subito dopo una lettura non si perde, si aspetta un attimo e si rilegge.
@@ -119,28 +128,34 @@ final class Motore {
                 Task {
                     try? await Task.sleep(for: .seconds(16 - passati))
                     inAttesa = false
-                    await aggiorna()
+                    await aggiorna(perche: perche)
                 }
                 return
             }
         }
-        let lavoro = Task { await self.leggiTutto() }
+        let chiusa = Self.inSottofondo
+        let lavoro = Task {
+            let riuscita = await self.leggiTutto(tutto: tutto, perche: perche, chiusa: chiusa)
+            if chiusa, !riuscita { Registro.s.segna(perche.isEmpty ? "iOS" : perche, daChiusa: true, riuscita: false) }
+            // Va tolto prima che si sveglino gli altri, o riaspetterebbero un lavoro finito.
+            self.inCorso = nil
+        }
         inCorso = lavoro
         await lavoro.value
-        inCorso = nil
     }
 
-    private func leggiTutto() async {
+    /// Falso se Salute non ha risposto.
+    private func leggiTutto(tutto: Bool, perche: String, chiusa: Bool) async -> Bool {
         if oggi == nil { stato = .legge }
         ricalcola = true
         defer { ricalcola = false }
         let adesso = Date()
-        var nuova = await Salute.leggi(adesso: adesso)
-        // Con il telefono bloccato Salute non risponde: si tiene quello che c'era.
-        if nuova.vuota {
+        guard let grezza = await rileggi(adesso, tutto: tutto, chiusa: chiusa) else {
             if oggi == nil { stato = .vuoto }
-            return
+            return false
         }
+        var nuova = grezza
+        nuova.ricavaEsercizio()
         nuova.togliRiposiImpossibili(adesso: adesso)
         nuova.stimaVO2()
         // Garmin e Apple misurano la HRV in modo diverso: quella scritta a mano vale solo se in Salute non ce n'è.
@@ -152,7 +167,7 @@ final class Motore {
         letturaBase = adesso
         let cal = Calendar.current
         let oggiInizio = cal.startOfDay(for: adesso)
-        guard let (g, r) = await Self.calcola(nuova, giorno: oggiInizio, adesso: adesso) else { return }
+        guard let (g, r) = await Self.calcola(nuova, giorno: oggiInizio, adesso: adesso) else { return false }
         storico = Self.storico(nuova, r, oggi: g)
         storico.lungo = nuova.lungo(adesso: adesso)
         giornate = [oggiInizio: g]
@@ -168,18 +183,47 @@ final class Motore {
         Archivio.scrivi(Copia(storico: storico, oggi: g), "copia")
         if let o = await Fonti.orologio() {
             orologio = o
+            Preferenze.appOrologio = o.app
             Archivio.scrivi(o, "orologio")
         }
+        if chiusa || !perche.isEmpty { Registro.s.segna(perche.isEmpty ? "iOS" : perche, daChiusa: chiusa, riuscita: true) }
         // I numeri sono pronti: il resto è Life e Claude, e non deve sembrare che si stia ancora calcolando.
         ricalcola = false
+        // Da chiusa iOS può fermare tutto fra un momento: prima partono i numeri e il widget, poi il resto.
+        if chiusa {
+            Riquadro.aggiorna()
+            await Invio.s.manda(subito: true)
+        }
         await LifeDati.s.aggiorna()
         await Moduli.s.attendi()
-        await Invio.s.manda()
+        await Invio.s.manda(subito: chiusa)
         await Coach.s.leggi()
         await Letture.s.leggi()
         await Avvisi.aggiorna()
         Riquadro.aggiorna()
-        riempi()
+        if !chiusa { riempi() }
+        return true
+    }
+
+    /// Salute con il pezzo nuovo sopra quello che si sapeva: i mesi passati si rileggono una volta al giorno.
+    /// Nil se non ha risposto a niente, o se non c'è proprio nessun dato.
+    private func rileggi(_ adesso: Date, tutto: Bool, chiusa: Bool) async -> Base? {
+        if grezza == nil, !tutto, let c = Archivio.leggi(Base.Copia.self, "base") { (grezza, pieno, fcUsata) = (c.base, c.pieno, c.fcMassima) }
+        let giorni = Salute.giorni(adesso)
+        let fcMassima = Preferenze.fcMassima(eta: grezza?.eta ?? Preferenze.etaLetta)
+        // Il carico dei mesi passati è stato calcolato con quel battito massimo: se cambia si rifà tutto.
+        let recente = pieno.map { adesso.timeIntervalSince($0) < (chiusa ? 7 : 1) * 86_400 && adesso >= $0 } ?? false
+        let basta = !tutto && grezza != nil && recente && abs(fcMassima - fcUsata) < 0.5
+        let l = await Salute.leggi(basta ? Base.daRileggere(ultimo: grezza?.giorni.last, giorni: giorni) : giorni, adesso: adesso)
+        guard !l.fallita else { return nil }
+        let b = l.sopra(grezza, giorni: giorni)
+        guard !b.vuota else { return nil }
+        grezza = b
+        if !basta, l.completa {
+            (pieno, fcUsata) = (adesso, Preferenze.fcMassima(eta: b.eta))
+            Archivio.scrivi(Base.Copia(b, pieno: adesso, fcMassima: fcUsata), "base")
+        }
+        return b
     }
 
     /// Stress e zone dei giorni passati, un giorno alla volta. Quelli già pieni non si rifanno.
@@ -430,15 +474,24 @@ final class Motore {
     nonisolated static let compito = "perf.aggiorna"
 
     nonisolated static func registraCompito() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: compito, using: nil) { t in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: compito, using: .main) { t in
             programma()
-            let lavoro = Task {
-                await Motore.s.aggiorna(subito: true)
-                if !Task.isCancelled { t.setTaskCompleted(success: true) }
-            }
-            t.expirationHandler = {
-                lavoro.cancel()
-                t.setTaskCompleted(success: false)
+            MainActor.assumeIsolated {
+                // Il compito si chiude una volta sola: o ha finito, o iOS ha detto basta.
+                var chiuso = false
+                func chiudi(_ riuscito: Bool) {
+                    guard !chiuso else { return }
+                    chiuso = true
+                    t.setTaskCompleted(success: riuscito)
+                }
+                let lavoro = Task {
+                    await Motore.s.aggiorna(subito: true, perche: "controllo di iOS")
+                    chiudi(true)
+                }
+                t.expirationHandler = {
+                    lavoro.cancel()
+                    Task { @MainActor in chiudi(false) }
+                }
             }
         }
     }

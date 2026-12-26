@@ -41,7 +41,8 @@ struct VistaImpostazioni: View {
             Group {
             Section("Claude e Life") {
                 if Rete.s.connesso {
-                    LabeledContent("Life", value: "Collegata")
+                    LabeledContent("Life", value: Rete.s.daRifare ? "Accesso scaduto" : "Collegata")
+                    if Rete.s.daRifare { NavigationLink { Accesso() } label: { Label("Rifai l'accesso", systemImage: "link") } }
                     Toggle("Manda i dati a Claude", isOn: Binding(get: { Invio.s.attivo }, set: { Invio.s.attivo = $0 }))
                     LabeledContent("Ultimo invio", value: statoInvio)
                     Button("Manda adesso", systemImage: "arrow.up.circle") { Task { await Invio.s.manda(subito: true) } }
@@ -78,8 +79,8 @@ struct VistaImpostazioni: View {
             }
             Section("Salute") {
                 NavigationLink { PaginaFonti() } label: { Label("Fonti dei dati", systemImage: "antenna.radiowaves.left.and.right") }
-                Button("Rivedi i permessi", systemImage: "heart.text.square") { Task { try? await Salute.chiediPermesso(); await Motore.s.aggiorna(subito: true) } }
-                Button("Rileggi tutto", systemImage: "arrow.clockwise") { Task { await Motore.s.aggiorna(subito: true) } }
+                Button("Rivedi i permessi", systemImage: "heart.text.square") { Task { try? await Salute.chiediPermesso(); await Motore.s.aggiorna(subito: true, tutto: true) } }
+                Button("Rileggi tutto", systemImage: "arrow.clockwise") { Task { await Motore.s.aggiorna(subito: true, tutto: true) } }
             }
             Section {
                 Link("Codice e licenza", destination: URL(string: "https://github.com/napema/perf")!)

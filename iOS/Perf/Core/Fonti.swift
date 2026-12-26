@@ -1,8 +1,8 @@
 import Foundation
 import HealthKit
 
-/// Da dove arrivano i dati e quando è arrivato l'ultimo. Garmin Connect passa le
-/// cose a Salute solo quando è aperto: se si ferma, Perf deve accorgersene.
+/// Da dove arrivano i dati e quando è arrivato l'ultimo. Garmin Connect passa le cose a Salute quando è aperto,
+/// Google Health quando si sincronizza: se si fermano, Perf deve accorgersene.
 enum Fonti {
     struct Arrivo: Identifiable, Sendable {
         var id: String
@@ -36,6 +36,8 @@ enum Fonti {
         ("Peso", .corpo, HKQuantityType(.bodyMass)),
     ]
 
+    static func nome(_ t: HKSampleType) -> String { tipi.first { $0.2 == t }?.0.lowercased() ?? "dato nuovo" }
+
     private static func fonti(_ tipo: HKSampleType) async -> Set<HKSource> {
         await withCheckedContinuation { c in
             Salute.negozio.execute(HKSourceQuery(sampleType: tipo, samplePredicate: nil) { _, trovate, _ in
@@ -65,11 +67,10 @@ enum Fonti {
         var trovato: Orologio?
         for tipo in [HKQuantityType(.heartRate), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()] as [HKSampleType] {
             for f in await fonti(tipo) {
-                let id = f.bundleIdentifier.lowercased()
-                let garmin = id.contains("garmin")
-                guard garmin || id.contains("fitbit") || id.contains("com.google") else { continue }
+                let polso = Polso(f.bundleIdentifier)
+                guard polso != .altro else { continue }
                 guard let quando = await ultimo(tipo, da: f)?.endDate else { continue }
-                if quando > trovato?.ultimo ?? .distantPast { trovato = Orologio(app: garmin ? "Garmin Connect" : "Google Health", ultimo: quando) }
+                if quando > trovato?.ultimo ?? .distantPast { trovato = Orologio(app: polso == .garmin ? "Garmin Connect" : "Google Health", ultimo: quando) }
             }
         }
         return trovato

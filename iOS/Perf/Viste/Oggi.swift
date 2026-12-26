@@ -12,6 +12,7 @@ struct VistaOggi: View {
     var body: some View {
         Pagina(colori: colori) {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
+            if Rete.s.daRifare { AvvisoAccesso() }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
             } else if m.giorno > Date() {
@@ -88,9 +89,9 @@ private struct Attesa: View {
                 }
             case .vuoto:
                 Intestazione(oggetto: .cuore, titolo: "Salute non mi dà dati")
-                Text("Controlla due cose:\n1. Apri Garmin Connect, cerca nelle impostazioni le app collegate, poi Apple Salute, e attivala.\n2. In Impostazioni, Salute, Accesso dati e dispositivi, Perf, attiva tutto.")
+                Text("Controlla due cose:\n1. Apri \(Preferenze.appOrologio), cerca Apple Salute tra le app collegate, e attivala.\n2. In Impostazioni, Salute, Accesso dati e dispositivi, Perf, attiva tutto.")
                     .font(.subheadline)
-                PulsantePieno(testo: "Riprova", simbolo: "arrow.clockwise") { Task { await m.aggiorna(subito: true) } }
+                PulsantePieno(testo: "Riprova", simbolo: "arrow.clockwise") { Task { await m.aggiorna(subito: true, tutto: true) } }
             default:
                 Text("Per questo giorno non c'è nessun dato.").font(.subheadline).foregroundStyle(.secondary)
             }

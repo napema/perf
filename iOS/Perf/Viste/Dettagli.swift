@@ -134,7 +134,7 @@ struct VistaPunteggio: View {
     }
 
     private func fraseSonno(_ g: Giornata) -> String {
-        guard let n = g.notte else { return "Non vedo la notte: apri Garmin Connect." }
+        guard let n = g.notte else { return "Non vedo la notte: apri \(Preferenze.appOrologio)." }
         let manca = n.bisogno - n.dormite
         return manca > 0.25 ? "Hai dormito \(Formati.durata(n.dormite)): ne mancano \(Formati.durata(manca))." : "Hai dormito \(Formati.durata(n.dormite)): ti è bastato."
     }

@@ -1,0 +1,156 @@
+import Foundation
+import HealthKit
+import HealthScoring
+
+/// Tutto quello che si legge da Salute in una volta, per calcolare qualsiasi giorno.
+struct Base: Sendable {
+    /// Gli inizi dei giorni, il più vecchio prima, l'ultimo è oggi.
+    var giorni: [Date]
+    var metriche: [Metrica: [Double?]]
+    var sonno: [ScoringSleepSample]
+    var allenamenti: [Allenamento]
+    var eta: Double?
+    var maschio: Bool?
+    var altezza: Double?
+    var vo2Stimato = false
+
+    func serie(_ m: Metrica) -> [Double?] { metriche[m] ?? Array(repeating: nil, count: giorni.count) }
+    var vuota: Bool { sonno.isEmpty && allenamenti.isEmpty && metriche.values.allSatisfy { $0.allSatisfy { $0 == nil } } }
+
+    /// Garmin e Fitbit non scrivono i minuti di esercizio: si ricavano dagli allenamenti.
+    mutating func ricavaEsercizio() {
+        guard serie(.esercizio).allSatisfy({ $0 == nil }) else { return }
+        var minuti = [Date: Double]()
+        for a in allenamenti { minuti[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.minuti }
+        metriche[.esercizio] = giorni.map { minuti[$0] }
+    }
+}
+
+/// Quello che è tornato da Salute, da un certo giorno in poi. Un pezzo che manca non è un pezzo vuoto:
+/// con il telefono bloccato Salute non risponde, e "non lo so" non deve cancellare la notte già letta.
+struct Lettura: Sendable {
+    var giorni: [Date]
+    var metriche: [Metrica: [Double?]] = [:]
+    var sonno: [ScoringSleepSample]?
+    var allenamenti: [Allenamento]?
+    var eta: Double?
+    var maschio: Bool?
+    var altezza: Double?
+
+    /// Nessuna domanda ha avuto risposta.
+    var fallita: Bool { metriche.isEmpty && sonno == nil && allenamenti == nil }
+    /// Tutte le domande hanno avuto risposta.
+    var completa: Bool { metriche.count == Metrica.allCases.count && sonno != nil && allenamenti != nil }
+
+    /// La notte comincia il giorno prima.
+    static let anticipo: TimeInterval = 18 * 3600
+
+    /// Mette il pezzo nuovo sopra quello che si sapeva già.
+    func sopra(_ prima: Base?, giorni tutti: [Date]) -> Base {
+        let da = giorni.first ?? .distantPast
+        var b = Base(giorni: tutti, metriche: [:], sonno: [], allenamenti: [], eta: eta ?? prima?.eta, maschio: maschio ?? prima?.maschio, altezza: altezza ?? prima?.altezza)
+        for m in Metrica.allCases {
+            var valori = [Date: Double]()
+            if let prima { for (g, v) in zip(prima.giorni, prima.serie(m)) { valori[g] = v } }
+            if let nuovi = metriche[m] { for (g, v) in zip(giorni, nuovi) { valori[g] = v } }
+            b.metriche[m] = tutti.map { valori[$0] }
+        }
+        let primo = tutti.first ?? .distantPast
+        let taglio = da.addingTimeInterval(-Self.anticipo)
+        let vecchie = (prima?.sonno ?? []).filter { $0.end > primo.addingTimeInterval(-Self.anticipo) }
+        b.sonno = sonno.map { nuove in vecchie.filter { $0.end <= taglio } + nuove } ?? vecchie
+        let fatti = (prima?.allenamenti ?? []).filter { $0.fine > primo }
+        b.allenamenti = allenamenti.map { nuovi in
+            let id = Set(nuovi.map(\.id))
+            return Salute.senzaDoppioni(fatti.filter { $0.fine <= da && !id.contains($0.id) } + nuovi)
+        } ?? fatti
+        return b
+    }
+}
+
+/// Chi ha scritto un dato: serve quando al polso ci sono due orologi.
+enum Polso: Int, Sendable, Comparable {
+    case altro, garmin, fitbit
+
+    static func < (a: Polso, b: Polso) -> Bool { a.rawValue < b.rawValue }
+
+    init(_ fonte: String) {
+        let f = fonte.lowercased()
+        self = f.contains("garmin") ? .garmin : f.contains("fitbit") || f.contains("com.google") ? .fitbit : .altro
+    }
+
+    /// Due orologi insieme conterebbero due volte le stesse calorie e mescolerebbero due battiti: ogni ora ne parla
+    /// uno solo, quello che ha visto più minuti. A pari merito resta quello dell'ora prima.
+    static func unoSolo(_ v: [(ScoringTimedValue, String)]) -> [ScoringTimedValue] {
+        guard Set(v.map(\.1)).count > 1 else { return v.map(\.0) }
+        var esito: [ScoringTimedValue] = []
+        var ultimo: String?
+        for (_, ora) in Dictionary(grouping: v, by: { Int($0.0.start.timeIntervalSince1970 / 3600) }).sorted(by: { $0.key < $1.key }) {
+            let fonti = Dictionary(grouping: ora, by: \.1)
+            let coperto = fonti.mapValues { l in Set(l.map { Int($0.0.start.timeIntervalSince1970 / 300) }).count }
+            let scelta = fonti.keys.max { a, b in
+                (coperto[a] ?? 0, a == ultimo ? 1 : 0, Polso(a), a) < (coperto[b] ?? 0, b == ultimo ? 1 : 0, Polso(b), b)
+            }
+            ultimo = scelta
+            esito += (scelta.flatMap { fonti[$0] } ?? []).map(\.0)
+        }
+        return esito.sorted { $0.start < $1.start }
+    }
+
+    /// Una misura al giorno letta da più orologi: vale quella del più importante, e il passato dell'altro si allinea.
+    /// Senza, il giorno in cui si cambia orologio il battito a riposo sembrerebbe salito o sceso da solo.
+    static func unaSerie(_ fonti: [String: [Double?]], giorni: Int) -> [Double?] {
+        let ordine = fonti.filter { $0.value.contains { $0 != nil } }.sorted { (Polso($0.key), $0.key) > (Polso($1.key), $1.key) }
+        guard var esito = ordine.first?.value else { return Array(repeating: nil, count: giorni) }
+        for (_, serie) in ordine.dropFirst() {
+            let scarti = zip(esito, serie).compactMap { a, b in a.flatMap { a in b.map { a - $0 } } }.sorted()
+            // Meno di tre giorni insieme non dicono di quanto sono diversi.
+            let sfasamento = scarti.count >= 3 ? scarti[scarti.count / 2] : 0
+            for i in esito.indices where esito[i] == nil && serie.indices.contains(i) { esito[i] = serie[i].map { $0 + sfasamento } }
+        }
+        return esito
+    }
+}
+
+extension Base {
+    /// La forma che va sul disco: iOS sveglia Perf da spenta e lascia pochi secondi, non bastano per rileggere sette mesi.
+    struct Copia: Codable {
+        struct Sonno: Codable {
+            var s: String
+            var a: Date
+            var b: Date
+            var f: String
+        }
+
+        var giorni: [Date]
+        var metriche: [String: [Double?]]
+        var sonno: [Sonno]
+        var allenamenti: [Allenamento]
+        var eta: Double?
+        var maschio: Bool?
+        var altezza: Double?
+        /// Quando è stata riletta tutta la storia, e con quale battito massimo si è calcolato il carico.
+        var pieno: Date
+        var fcMassima: Double
+
+        init(_ b: Base, pieno: Date, fcMassima: Double) {
+            giorni = b.giorni
+            metriche = Dictionary(uniqueKeysWithValues: b.metriche.map { ($0.key.rawValue, $0.value) })
+            sonno = b.sonno.map { Sonno(s: $0.stage, a: $0.start, b: $0.end, f: $0.source) }
+            allenamenti = b.allenamenti
+            (eta, maschio, altezza) = (b.eta, b.maschio, b.altezza)
+            (self.pieno, self.fcMassima) = (pieno, fcMassima)
+        }
+
+        var base: Base {
+            Base(giorni: giorni, metriche: Dictionary(uniqueKeysWithValues: metriche.compactMap { k, v in Metrica(rawValue: k).map { ($0, v) } }),
+                 sonno: sonno.map { ScoringSleepSample(stage: $0.s, start: $0.a, end: $0.b, source: $0.f) }, allenamenti: allenamenti, eta: eta, maschio: maschio, altezza: altezza)
+        }
+    }
+
+    /// Quanti giorni rileggere: gli ultimi quattordici, perché un orologio può scaricare in ritardo, o di più se Perf è rimasta ferma.
+    static func daRileggere(ultimo: Date?, giorni: [Date]) -> [Date] {
+        guard let ultimo, let i = giorni.firstIndex(where: { $0 >= ultimo }) else { return giorni }
+        return Array(giorni.suffix(max(14, giorni.count - i + 7)))
+    }
+}

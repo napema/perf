@@ -34,7 +34,7 @@ struct VistaRegistra: View {
                     if mostraHRV {
                         Vetro {
                             Stepper(value: $hrv, in: 10...250, step: 1) { Text("\(Formati.numero(hrv)) ms").font(.title2.weight(.bold)).monospacedDigit() }
-                            Text("La trovi in Garmin Connect, stato HRV, media della notte. Dopo cinque notti entra nel recupero. Se un'altra app la scrive in Salute, vale quella.").font(.caption).foregroundStyle(.secondary)
+                            Text("La trovi nell'app dell'orologio, media della notte. Usa sempre lo stesso orologio: da uno all'altro il numero cambia. Dopo cinque notti entra nel recupero.").font(.caption).foregroundStyle(.secondary)
                             PulsantePieno(testo: "Salva la HRV") {
                                 d.segna(Diario.hrv, hrv, oggi)
                                 ok("HRV salvata")

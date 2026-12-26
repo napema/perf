@@ -386,6 +386,11 @@ struct Giornata: Codable, Hashable, Sendable {
     static let nottiPerTarare = 7
 
     var livello: Livello { Livello(recupero) }
+    /// Il giudizio del momento: chi ha già dato oltre l'obiettivo non deve leggere che può spingere.
+    var titolo: String {
+        guard livello == .misura || livello == .spingi, let a = obiettivoA, let sforzo, sforzo > a else { return livello.titolo }
+        return "Per oggi basta così"
+    }
     var inTaratura: Bool { notti < Self.nottiPerTarare }
     var vuota: Bool { sforzo == nil && recupero == nil && sonno == nil && valori.isEmpty }
     func valore(_ m: Metrica) -> Double? { valori[m.rawValue] }
@@ -440,7 +445,7 @@ struct Giornata: Codable, Hashable, Sendable {
     /// Che cosa ha mosso il recupero, in una frase.
     var motivo: String {
         guard recupero != nil else {
-            if notte == nil { return notti == 0 ? "Dormi con l'orologio: domattina trovi il primo recupero." : "Manca la notte appena passata, quindi oggi il recupero non c'è. Se hai dormito con l'orologio, apri Garmin Connect per sincronizzarlo." }
+            if notte == nil { return notti == 0 ? "Dormi con l'orologio: domattina trovi il primo recupero." : "Manca la notte appena passata, quindi oggi il recupero non c'è. Se hai dormito con l'orologio, apri \(Preferenze.appOrologio) per sincronizzarlo." }
             return "Manca il battito a riposo di oggi: arriva quando l'orologio si sincronizza."
         }
         let veri = termini.filter { $0.tipo != "rest" }
@@ -605,6 +610,12 @@ enum Preferenze {
     static var etaLetta: Double? {
         get { let v = d.double(forKey: "perf.etaLetta"); return v > 0 ? v : nil }
         set { d.set(newValue ?? 0, forKey: "perf.etaLetta") }
+    }
+
+    /// L'app dell'orologio che sta scrivendo in Salute: quella da aprire quando manca qualcosa.
+    static var appOrologio: String {
+        get { d.string(forKey: "perf.appOrologio") ?? "Garmin Connect" }
+        set { d.set(newValue, forKey: "perf.appOrologio") }
     }
 
     static var saluteChiesta: Bool {

@@ -60,7 +60,7 @@ final class Invio {
     static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, eta: EtaBiologica.Esito?, esami: [Esame: Double]) -> J {
         var o: [String: J] = [
             "modulo": "Perf",
-            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'orologio Garmin attraverso Garmin Connect; la palestra viene da Life. Se orologio.fermo è vero, Garmin Connect non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprire Garmin Connect. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato. HRV, respiro, ossigeno e VO2 max del Garmin non arrivano mai: Garmin Connect non li passa ad Apple Salute. La HRV c'è solo nei giorni in cui è stata scritta a mano.",
+            "nota": "Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'app dell'orologio (è in orologio.app); la palestra viene da Life. Se orologio.fermo è vero, quell'app non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprirla. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato. Garmin Connect non passa ad Apple Salute HRV, respiro, ossigeno e VO2 max; Google Health non passa la HRV. Se mancano è per questo, e la HRV c'è solo nei giorni in cui è stata scritta a mano.",
             "oggi": giorno(g),
             "ultimi_giorni": .arr(giorni(s, 60)),
             "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
@@ -126,7 +126,7 @@ final class Invio {
         var o: [String: J] = [
             "data": .str(Formati.iso(g.giorno)), "calcolato_alle": .str(Formati.ora(g.calcolata)),
             "recupero": intero(g.recupero), "sonno": intero(g.sonno), "sforzo": intero(g.sforzo), "energia": intero(g.energia), "stress": intero(g.stress),
-            "giudizio": .str(g.livello.titolo), "perche": .str(g.motivo), "sforzo_consiglio": .str(g.consiglioSforzo),
+            "giudizio": .str(g.titolo), "perche": .str(g.motivo), "sforzo_consiglio": .str(g.consiglioSforzo),
             "stress_da_sveglio": intero(g.stressVeglia), "stress_nel_sonno": intero(g.stressSonno), "obiettivo_stimato_dal_carico": .bool(g.obiettivoStimato),
             "obiettivo_sforzo": g.obiettivoDa == nil ? .null : .obj(["da": intero(g.obiettivoDa), "a": intero(g.obiettivoA)]),
             "in_taratura": .bool(g.inTaratura), "notti_registrate": .n(g.notti),
