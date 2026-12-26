@@ -2,7 +2,7 @@
 // Qui non si parla con nessuno: solo testi e controlli, così si provano senza rete.
 
 /** Quando cambiano le regole cambia il numero, e le pagine si riscrivono una volta. */
-export const VERSIONE = 8;
+export const VERSIONE = 9;
 
 export const REGOLE = `Sei Claude, l'allenatore personale di chi usa Perf, un'app iPhone di salute e allenamento. Scrivi in italiano e dai del tu.
 
@@ -45,6 +45,9 @@ export const SALUTE = ['sonno', 'recupero', 'sforzo', 'energia', 'stress', 'biol
 export const ALLENAMENTO = ['fitness', 'carico', 'corsa', 'palestra', 'mobilita', 'piano'];
 export const SCELTE = ['com\'è', 'più leggera', 'spostata', 'riposo', 'fatta'];
 
+/** I numeri che si muovono da soli: scritti da Claude sarebbero vecchi dopo un'ora, accanto a quelli veri. */
+const VIVI = `Sforzo, energia, stress, passi e calorie consumate di oggi cambiano di ora in ora, e lui li vede già aggiornati accanto alle tue parole: non scriverne il valore di adesso, nemmeno nei punti e nemmeno il carico di oggi. Se servono dillo a parole, per esempio "oggi hai già fatto molto più del previsto".`;
+
 const FORMA = `Ogni pagina è un oggetto: {"titolo": al massimo sette parole, che dicono la conclusione; "breve": una o due frasi intere con la conclusione e il motivo; "punti": da due a quattro oggetti {"nome", "valore": un numero preso dai dati con la sua unità, "nota": il confronto in poche parole, per esempio "di solito da 49 a 54", "segno": "bene" | "attenzione" | "neutro"}; "sezioni": una o due oggetti {"titolo": due o tre parole, "testo": due frasi intere al massimo, con una sola idea}; "domanda": una domanda breve che lui potrebbe farti leggendo questa pagina, in prima persona}.
 Ogni pagina spiega solo il proprio argomento, e lo spiega: che cosa si vede, da che cosa dipende, com'è rispetto al suo solito. Non dà ordini e non dice che cosa fare oggi: quello lo dice già la linea di oggi, e lui la legge da un'altra parte. Se una pagina tocca la seduta di oggi o l'ora di andare a letto, dice la stessa cosa della linea.
 Meglio poco e chiaro. Se per una pagina non hai niente di utile da dire, lasciala fuori.
@@ -58,6 +61,7 @@ export function chiediLinea({ fatti, prima, ieri, sedute, letto, rifiutata }) {
 Che cosa è successo dall'ultima volta: ${fatti.join(' ')}
 Sedute di oggi: ${JSON.stringify(sedute.oggi)}. Sedute di domani: ${JSON.stringify(sedute.domani)}.
 Ora di andare a letto stasera, già calcolata: ${letto ?? 'non c\'è, non parlarne'}.
+${VIVI}
 ${rifiutata ? `Oggi gli hai proposto di cambiare "${rifiutata.titolo}" (${rifiutata.dopo}) e ha scelto di lasciarla com'è: rispetta la sua scelta e non riproporlo.\n` : ''}${prima ? `La linea che gli hai già dato oggi: ${JSON.stringify(prima)}\nTienila, scelta e orari compresi, a meno che i fatti qui sopra non la rendano sbagliata o superata.\n` : ieri ? `La linea di ieri, per dare continuità: ${JSON.stringify(ieri)}\n` : ''}Rispondi solo con questo JSON, senza testo prima o dopo:
 {"scelta": ${SCELTE.map((x) => `"${x}"`).join(' | ')} (che cosa fare della seduta di oggi: "riposo" se oggi non ce n'è, "fatta" se è già andata);
 "titolo": al massimo sette parole, la decisione;
@@ -78,12 +82,12 @@ ${prima && Object.keys(prima).length ? `Quello che hai già scritto oggi in ques
 export const chiediSalute = `Scrivi le pagine della salute, usando la notte, l'andamento degli ultimi sessanta giorni e il diario.
 Forma: {"pagine": {${SALUTE.map((x) => `"${x}"`).join(', ')}}, "misure": {chiave: frase}}.
 Che cosa spiega ogni pagina: "sonno" com'è andata la notte, il debito di sonno e gli orari; "recupero" che cosa l'ha alzato o abbassato; "sforzo" quanto sono state pesanti le ultime giornate rispetto al solito; "energia" come si carica e come si consuma di solito; "stress" quando è alto e quando è basso; "biologia" l'età biologica e l'abitudine che pesa di più; "diario" che cosa si è visto dopo le cose che ha segnato, solo se ci sono almeno cinque giorni; "pasti" se quello che mangia regge il lavoro che fa: calorie e proteine contro i bersagli, e il peso se si pesa.
-Sforzo, energia, stress e passi di oggi cambiano di ora in ora: non citarne il valore di adesso, parla dei giorni già finiti.
+${VIVI} Nei confronti usa i giorni già finiti.
 In "misure" metti solo quelle che negli ultimi giorni sono cambiate o sono fuori dalla norma, al massimo cinque, con una frase intera ciascuna. Le chiavi sono quelle dei dati (hrv_ms, battito_riposo, passi, calorie_attive, minuti_esercizio, km, battito_medio_giorno, respiri_minuto, ossigeno_pct, peso_kg, massa_grassa_pct, vo2max, acqua_ml, caffeina_mg).
 ${FORMA}`;
 
 export function chiediAllenamento({ sedute, allenamenti }) {
-  return `Scrivi le pagine di Fitness, partendo da obiettivo, piano, sedute fatte e saltate, corse, palestra, recupero e calendario. Per le corse puoi leggere altri dettagli con lo strumento corse.
+  return `Scrivi le pagine di Fitness, partendo da obiettivo, piano, sedute fatte e saltate, corse, palestra, recupero e calendario. Per le corse puoi leggere altri dettagli con lo strumento corse. ${VIVI} I numeri di un allenamento finito invece non cambiano più.
 Forma: {"pagine": {${ALLENAMENTO.map((x) => `"${x}"`).join(', ')}}, "sedute": {id: seduta}, "allenamenti": {chiave: pagina}}.
 Che cosa spiega ogni pagina: "fitness" com'è andata la settimana e che cosa resta; "carico" se il lavoro degli ultimi sette giorni è adatto alla forma delle ultime sei settimane; "corsa" come stanno andando le corse rispetto alle precedenti; "palestra" che cosa ha fatto di recente e quali muscoli sono pronti; "mobilita" quanto è costante; "piano" quanto è vicino all'obiettivo e quali sedute perse contano davvero.
 "sedute": una voce per ognuno di questi id: ${JSON.stringify(sedute)}. Ogni voce è {"breve": una o due frasi intere, a che cosa serve questa seduta nel suo piano; "come": due o tre indicazioni in un elenco di testi, una frase intera l'una, su ritmo o carichi, battito e a che cosa stare attento, con i valori scritti nel piano; "salti": una frase intera, che cosa fare se non riesce a farla}. Per la seduta di oggi vale la linea di oggi. Non cambiare giorno, ora, durata o distanza scritti nel piano.
@@ -116,6 +120,7 @@ export function chiediMomenti({ quali, linea, gia, letto, sedute }) {
   return `${adesso ? `È cominciato un altro momento della giornata: scrivi che cosa gli dici adesso, con i dati di adesso.` : 'Scrivi che cosa gli dici in ogni momento che resta della giornata.'} Lo legge appena apre l'app a quell'ora.
 I momenti da scrivere: ${quali.map((k) => `"${k}" (dalle ${MOMENTI[k][0]} alle ${MOMENTI[k][1]}): ${A_CHE_SERVE[k]}`).join('; ')}.
 La linea di oggi, già decisa: ${JSON.stringify(linea)}. Non contraddirla e non ripeterla a ogni momento.
+${VIVI}
 Sedute di oggi: ${JSON.stringify(sedute.oggi)}. Sedute di domani: ${JSON.stringify(sedute.domani)}. A letto entro: ${letto ?? 'non si sa, non parlarne'}.
 ${gia && Object.keys(gia).length ? `Che cosa gli hai già detto oggi, da non ridire: ${JSON.stringify(Object.fromEntries(Object.entries(gia).map(([k, m]) => [k, [m.titolo, m.testo]])))}\n` : ''}Regole: ogni momento dice una cosa sola, diversa dagli altri e utile proprio a quell'ora. Scegli quella che pesa di più, anche se riguarda un pasto o un impegno e non l'allenamento. ${adesso ? 'Guarda che cosa è già stato fatto e che cosa no: seduta, passi, sforzo, energia, pasti, compiti, impegni che restano. I dati di Perf hanno l\'ora in cui sono stati letti in "calcolato_alle": se è di molte ore fa non dire "adesso".' : 'I momenti futuri non sono ancora successi: scrivi solo quello che resterà vero comunque, senza dare per fatte cose che non lo sono.'} Se non c'è niente che valga la pena dire, dillo in modo semplice ("Per ora non devi fare niente") invece di riempire. Quando c'è una seduta a un'ora precisa, i momenti seguono quell'ora.
 Ogni momento ha due versioni. Quella principale è per Perf e parla di corpo, allenamento e pasti. "vita" è per Life, l'app della sua giornata intera: la cosa che conta di più adesso fra impegni, compiti e corpo, detta in modo generale e senza numeri di allenamento.
@@ -373,6 +378,9 @@ const riga = (x) => [x.data, x.ora ?? x.ora_inizio, x.titolo, x.minuti ? `${x.mi
 /** L'obiettivo della dieta in poche parole, o null se i pasti non si sono letti. */
 const dieta = (c) => (c?.obiettivo ? `${c.obiettivo}, ${(c.obiettivo === 'deficit' ? c.kcalDeficit : c.kcalMantenimento) + (Number(c.correzione) || 0)} kcal di media e ${c.proteine} g di proteine` : null);
 
+/** Le calorie di oggi, menu compreso, dalla carta dei pasti di Life. */
+const mangiato = (o) => { const n = /(\d+) di \d+ kcal/.exec(o?.dettaglio ?? ''); return n ? Number(n[1]) : null; };
+
 /** Com'è la giornata adesso, in breve: serve a capire che cosa è cambiato davvero. */
 export function fotografia(perf, vita, impegni, a) {
   const o = perf?.oggi ?? {};
@@ -383,7 +391,7 @@ export function fotografia(perf, vita, impegni, a) {
     piano: (vita?.training?.piano ?? []).filter((x) => x.data >= a.giorno && x.data <= piu(a.giorno, 7)).map(riga),
     eventi: (vita?.eventi ?? []).filter((x) => x.data <= piu(a.giorno, 1)).map(riga),
     detti: impegni.map((x) => `${x.data} ${x.testo}`),
-    dieta: dieta(vita?.pasti?.coach?.impostazioni),
+    dieta: dieta(vita?.pasti?.coach?.impostazioni), sforzo: o.sforzo ?? null, peso: o.peso_kg ?? null, mangiato: mangiato(vita?.pasti?.oggi?.oggi),
     letta: Boolean(vita?.training && vita?.eventi),
   };
 }
@@ -398,6 +406,10 @@ export function fatti(prima, ora) {
   // L'ora di inizio non cambia: i minuti e i chilometri possono arrivare in due volte.
   const gia = (prima.allenamenti ?? []).map((x) => x.slice(0, 5));
   for (const x of ora.allenamenti) if (!gia.includes(x.slice(0, 5))) f.push(`Ha fatto un allenamento: ${x}.`);
+  // Lo sforzo sale anche senza un allenamento registrato: conta solo un salto vero, e una volta sola.
+  if (!f.length && prima.sforzo != null && ora.sforzo - prima.sforzo >= 12) f.push('Oggi si è mosso molto più di quanto risultava prima.');
+  if (ora.peso != null && ora.peso !== prima.peso) f.push(`Si è pesato: ${ora.peso} kg.`);
+  if (prima.mangiato != null && ora.mangiato != null && Math.abs(ora.mangiato - prima.mangiato) >= 250) f.push(`Ha cambiato quello che mangia oggi: da ${prima.mangiato} a ${ora.mangiato} kcal.`);
   if (prima.dieta && ora.dieta && prima.dieta !== ora.dieta) f.push(`L'obiettivo della dieta adesso è: ${ora.dieta}. Prima era: ${prima.dieta}.`);
   if (!ora.letta) return f;
   for (const [nome, nuovo, tolto] of [['piano', 'Nel piano adesso c\'è', 'Nel piano non c\'è più'], ['eventi', 'In calendario adesso c\'è', 'In calendario non c\'è più'], ['detti', 'Ti ha detto', 'Non vale più']]) {
@@ -418,8 +430,8 @@ export function daRifare(prima, nuovi, { ora, adesso, chiesta }) {
   return adesso - (prima?.quando ?? 0) > 5 * 60_000;
 }
 
-/** Un cambio solo nel piano non tocca le pagine della salute. */
-export const quali = (nuovi) => (nuovi.every((x) => /^(Nel piano|In calendario|Ti ha detto|Non vale più)/.test(x)) ? ['allenamento'] : ['salute', 'allenamento']);
+/** Un cambio solo nel piano non tocca le pagine della salute, e un pasto non tocca Fitness. */
+export const quali = (nuovi) => (nuovi.every((x) => /^(Si è pesato|Ha cambiato quello che mangia|L'obiettivo della dieta)/.test(x)) ? ['salute'] : nuovi.every((x) => /^(Nel piano|In calendario|Ti ha detto|Non vale più)/.test(x)) ? ['allenamento'] : ['salute', 'allenamento']);
 
 /** Il consiglio di una seduta si tiene finché la seduta resta quella. */
 export const firma = (s) => [s.data, s.ora, s.titolo, s.minuti, s.km].join('|');

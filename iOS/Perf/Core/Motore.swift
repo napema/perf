@@ -2,6 +2,7 @@ import BackgroundTasks
 import Foundation
 import HealthScoring
 import Observation
+import UIKit
 
 /// Il cuore di Perf: legge Salute, calcola i giorni, li tiene pronti per le
 /// pagine e li manda a Life, dove li legge Claude.
@@ -16,6 +17,8 @@ final class Motore {
     private(set) var storico = Storico()
     private(set) var giornate: [Date: Giornata] = [:]
     private(set) var letto: Date?
+    /// Sta rileggendo Salute e rifacendo i conti.
+    private(set) var ricalcola = false
     /// L'orologio visto in Salute e il suo ultimo dato.
     private(set) var orologio: Fonti.Orologio?
     /// Quello che si ricava solo leggendo il battito di ogni giorno: si riempie piano, in sottofondo.
@@ -82,7 +85,16 @@ final class Motore {
     /// Da chiamare a ogni apertura: ascolta Salute e legge quello che manca.
     func avvia() {
         guard Preferenze.saluteChiesta else { return }
-        Salute.osserva { await Motore.s.aggiorna() }
+        Salute.osserva { await Motore.s.arrivato() }
+    }
+
+    /// Salute ha un dato nuovo. In sottofondo iOS lascia pochi secondi: gli si chiede il tempo per finire.
+    private func arrivato() async {
+        let tempo = TempoInPiu()
+        await aggiorna()
+        while inAttesa, !tempo.finito { try? await Task.sleep(for: .seconds(1)) }
+        if let inCorso { await inCorso.value }
+        tempo.basta()
     }
 
     /// A ogni apertura: se Perf ha imparato a leggere cose nuove, iOS lo chiede una volta.
@@ -90,8 +102,8 @@ final class Motore {
         guard Preferenze.saluteChiesta else { return }
         if await Salute.daRichiedere() { try? await Salute.chiediPermesso() }
         avvia()
-        // Di solito si torna qui dopo aver sincronizzato l'orologio: si rilegge subito.
-        await aggiorna(subito: letturaBase.map { Date().timeIntervalSince($0) > 10 } ?? true)
+        // Di solito si torna qui dopo aver sincronizzato l'orologio: si rilegge. Se Salute ha già svegliato Perf non si fa due volte.
+        await aggiorna()
     }
 
     /// Rilegge tutto. Chiamate vicine aspettano la stessa lettura.
@@ -100,12 +112,12 @@ final class Motore {
         if let inCorso { await inCorso.value }
         if !subito, let letturaBase {
             let passati = Date().timeIntervalSince(letturaBase)
-            // Un dato arrivato subito dopo una lettura non si perde: si aspetta il minuto e si rilegge.
-            if passati < 60 {
+            // Garmin scrive a pezzi: un dato arrivato subito dopo una lettura non si perde, si aspetta un attimo e si rilegge.
+            if passati < 15 {
                 guard !inAttesa else { return }
                 inAttesa = true
                 Task {
-                    try? await Task.sleep(for: .seconds(61 - passati))
+                    try? await Task.sleep(for: .seconds(16 - passati))
                     inAttesa = false
                     await aggiorna()
                 }
@@ -120,6 +132,8 @@ final class Motore {
 
     private func leggiTutto() async {
         if oggi == nil { stato = .legge }
+        ricalcola = true
+        defer { ricalcola = false }
         let adesso = Date()
         var nuova = await Salute.leggi(adesso: adesso)
         // Con il telefono bloccato Salute non risponde: si tiene quello che c'era.
@@ -156,6 +170,8 @@ final class Motore {
             orologio = o
             Archivio.scrivi(o, "orologio")
         }
+        // I numeri sono pronti: il resto è Life e Claude, e non deve sembrare che si stia ancora calcolando.
+        ricalcola = false
         await LifeDati.s.aggiorna()
         await Moduli.s.attendi()
         await Invio.s.manda()
@@ -503,6 +519,24 @@ extension Base {
         for a in allenamenti where a.nome == "Forza" || a.nome == "Addominali" { minuti[c.startOfDay(for: a.inizio), default: 0] += a.minuti }
         l.forza = giorni.map { minuti[$0] ?? 0 }
         return l
+    }
+}
+
+/// Il permesso di finire un lavoro anche se l'app è in sottofondo. Dura una trentina di secondi, poi iOS lo toglie.
+@MainActor
+private final class TempoInPiu {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    private(set) var finito = false
+
+    init() {
+        id = UIApplication.shared.beginBackgroundTask(withName: "perf.salute") { MainActor.assumeIsolated { self.basta() } }
+    }
+
+    func basta() {
+        finito = true
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 

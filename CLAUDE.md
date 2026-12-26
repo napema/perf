@@ -70,6 +70,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   `SchedaTrend` la scheda, `ElencoTrend` l'elenco. Una misura nuova si aggiunge lì e basta.
 - **Mappe**: `Core/Percorso.swift` legge la strada da Salute (`HKWorkoutRoute`) o da un GPX o TCX condiviso con Perf. Garmin Connect
   non scrive la strada in Salute: per le sue attività serve il file.
+- **Un dato nuovo si vede subito**: Salute sveglia Perf anche da chiusa (`Motore.arrivato`), si ricalcola e si manda a Life; accanto alla data Oggi dice a che ora
+  sono i dati. Claude riscrive solo con i `fatti` (notte, allenamento, peso, pasti, un salto dello sforzo) e non scrive mai i numeri di oggi che si muovono da soli (`VIVI`).
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.

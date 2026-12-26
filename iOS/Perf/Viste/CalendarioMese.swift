@@ -13,6 +13,15 @@ struct TitoloGiorno: View {
         return m.giorno.formatted(.dateTime.weekday(.wide).locale(Formati.it)).primaMaiuscola
     }
 
+    /// A quando arrivano i dati dell'orologio: così si vede se la sincronizzazione è passata.
+    private var fresco: String? {
+        let c = Calendar.current
+        guard c.isDateInToday(m.giorno) else { return nil }
+        if m.ricalcola { return "aggiorno" }
+        guard let u = m.orologio?.ultimo else { return nil }
+        return c.isDateInToday(u) ? "dati delle \(Formati.ora(u))" : "dati del \(Formati.breve(u))"
+    }
+
     var body: some View {
         Button {
             tocco()
@@ -22,6 +31,7 @@ struct TitoloGiorno: View {
                 Text(nome).font(.system(size: 26, weight: .bold))
                 HStack(spacing: 4) {
                     Text(m.giorno.formatted(.dateTime.day().month(.wide).locale(Formati.it)))
+                    if let fresco { Text("· \(fresco)").monospacedDigit().contentTransition(.opacity) }
                     Image(systemName: "chevron.down").imageScale(.small).rotationEffect(.degrees(aperto ? 180 : 0))
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)

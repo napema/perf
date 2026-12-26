@@ -68,6 +68,10 @@ struct PaginaFonti: View {
                     }
                 }
             }
+            if let sveglia = UserDefaults.standard.object(forKey: Salute.sottofondo) as? Bool {
+                Text(sveglia ? "Perf si aggiorna anche da chiusa, quando a Salute arriva un dato." : "iOS non lascia aggiornare Perf da chiusa: i conti si rifanno quando la apri.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
             Text("Garmin non passa a Salute HRV, respiro, ossigeno e VO2 max. La HRV della notte puoi scriverla tu da Registra: entra nel recupero.")
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
         }

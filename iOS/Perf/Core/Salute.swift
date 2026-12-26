@@ -313,6 +313,8 @@ enum Salute {
     // MARK: Aggiornamenti senza aprire l'app
 
     private static var osservatori: [HKObserverQuery] = []
+    /// Se iOS sveglia Perf quando arriva un dato. Dipende anche da come è firmata l'app.
+    static let sottofondo = "perf.sottofondo"
 
     /// Quando Salute riceve dati nuovi dall'orologio, Perf li legge e li manda
     /// a Life anche in sottofondo.
@@ -322,15 +324,19 @@ enum Salute {
         for t in tipi {
             let q = HKObserverQuery(sampleType: t, predicate: nil) { @Sendable _, finito, errore in
                 guard errore == nil else { finito(); return }
+                // Si conferma subito: dopo tre conferme mancate iOS smette di svegliare l'app.
                 Task {
-                    await alCambio()
+                    async let lavoro: Void = alCambio()
                     finito()
+                    await lavoro
                 }
             }
             negozio.execute(q)
             osservatori.append(q)
             let spesso = t == tipo(.battito) || t == tipo(.passi)
-            negozio.enableBackgroundDelivery(for: t, frequency: spesso ? .hourly : .immediate) { @Sendable _, _ in }
+            negozio.enableBackgroundDelivery(for: t, frequency: spesso ? .hourly : .immediate) { @Sendable riuscito, _ in
+                if t == tipo(.riposo) { UserDefaults.standard.set(riuscito, forKey: sottofondo) }
+            }
         }
     }
 }

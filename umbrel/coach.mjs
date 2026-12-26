@@ -381,7 +381,7 @@ async function analizza(richiesta) {
   letture.errore = guasti.length ? spiega(guasti[0]) : null;
   // La linea c'è: le pagine mancate si rifanno al prossimo fatto nuovo, non ogni tre minuti.
   const vecchia = f.letta ? {} : { piano: prima?.piano ?? [], eventi: prima?.eventi ?? [], detti: prima?.detti ?? [] };
-  letture.prima = { ...f, ...vecchia, dieta: f.dieta ?? prima?.dieta ?? null, quando: Date.now(), oggi: (conta.oggi ?? 0) + 1 };
+  letture.prima = { ...f, ...vecchia, dieta: f.dieta ?? prima?.dieta ?? null, mangiato: f.mangiato ?? (prima?.giorno === f.giorno ? prima.mangiato : null) ?? null, quando: Date.now(), oggi: (conta.oggi ?? 0) + 1 };
   await scrivi(CHIAVI.letture, letture);
 }
 

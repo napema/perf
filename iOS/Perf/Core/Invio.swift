@@ -12,6 +12,7 @@ final class Invio {
     private(set) var stato: Stato = .mai
     @ObservationIgnored private var ultimo: Date?
     @ObservationIgnored private var ultimaImpronta = 0
+    @ObservationIgnored private var dopo: Task<Void, Never>?
 
     var attivo: Bool {
         get { UserDefaults.standard.object(forKey: "perf.invio") as? Bool ?? true }
@@ -20,7 +21,17 @@ final class Invio {
 
     func manda(subito: Bool = false) async {
         guard attivo, let utente = Rete.s.sessione?.userId, let oggi = Motore.s.oggi else { return }
-        if !subito, let ultimo, Date().timeIntervalSince(ultimo) < 300 { return }
+        if !subito, let ultimo, case let passati = Date().timeIntervalSince(ultimo), passati < 120 {
+            // Quello che è cambiato adesso parte appena si può: Claude deve vederlo.
+            if dopo == nil {
+                dopo = Task {
+                    try? await Task.sleep(for: .seconds(121 - passati))
+                    dopo = nil
+                    await manda()
+                }
+            }
+            return
+        }
         let storico = Motore.s.storico
         let dati = Self.riepilogo(oggi, storico, effetti: Diario.s.effetti(storico), diario: Diario.s.dati, eta: Motore.s.eta, esami: ArchivioEsami.valori)
         let copiaDiario = J.parse((try? JSONEncoder().encode(Diario.s.dati)) ?? Data())

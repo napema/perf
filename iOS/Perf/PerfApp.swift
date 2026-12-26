@@ -8,6 +8,8 @@ struct PerfApp: App {
     init() {
         Motore.registraCompito()
         Avvisi.prepara()
+        // Anche quando è Salute a svegliare Perf, senza nessuna pagina aperta: se qui non si ascolta, il dato nuovo si perde.
+        Motore.s.avvia()
     }
 
     var body: some Scene {

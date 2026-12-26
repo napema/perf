@@ -28,6 +28,8 @@ const foto=(o,x,i=[])=>L.fotografia({oggi:{data:g,...o}},x??vi([sd]),i,a(9)), ba
 assert.deepEqual(L.fatti(base,base),[]); assert.equal(L.fatti(null,base).length,1); assert.equal(L.fatti({...base,giorno:'2026-01-09'},base).length,1);
 assert.deepEqual(L.fatti(base,foto({notte:{},recupero:54,sforzo:80})),[]); assert.match(L.fatti(base,foto({notte:{},recupero:70}))[0],/da 50 a 70/);
 assert.deepEqual(L.fatti(foto({}),base),['È arrivata la notte.']); assert.match(L.fatti({...base,dieta:'massa, 3000'},{...base,dieta:'deficit, 2200'})[0],/dieta adesso è: deficit/); assert.deepEqual(L.fatti(base,{...base,dieta:'massa'}),[]);
+const mov=(x)=>({...base,sforzo:30,peso:70,mangiato:2000,...x}); assert.deepEqual(L.fatti(mov(),mov({sforzo:38,mangiato:2100})),[]); assert.match(L.fatti(mov(),mov({sforzo:45}))[0],/mosso molto/);
+const pes=L.fatti(mov(),mov({peso:71,mangiato:2600})); assert.equal(pes.length,2); assert.deepEqual(L.quali(pes),['salute']); assert.equal(L.fotografia({oggi:{data:g}},{...vi(),pasti:{oggi:{oggi:{dettaglio:'proteine a posto · 2326 di 3150 kcal'}}}},[],a(9)).mangiato,2326);
 const corso=foto({notte:{},recupero:50,allenamenti:[{ora:'08:00',tipo:'Corsa',minuti:30.2,km:5}]});
 assert.match(L.fatti(base,corso)[0],/Corsa, 30 minuti, 5 km/); assert.deepEqual(L.fatti(corso,foto({notte:{},recupero:50,allenamenti:[{ora:'08:00',tipo:'Corsa',minuti:31,km:5.1}]})),[]);
 assert.deepEqual(L.fatti(base,foto({notte:{},recupero:50},vi([{...sd,data:'2026-01-12'}]))),['Nel piano adesso c\'è: 2026-01-12 10:00 Lunga 50 min.']); assert.match(L.fatti(base,foto({notte:{},recupero:50},vi()))[0],/non c'è più: 2026-01-11/);
