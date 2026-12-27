@@ -24,7 +24,11 @@ trap 'kill $FINTA 2>/dev/null || true' EXIT
 
 # Su un Mac con l'SDK di iOS 26 si prova lì: meglio che niente.
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
-[ "${SDK%%.*}" -ge 27 ] || perl -pi -e 's/iOS: "27.0"/iOS: "26.0"/' iOS/project.yml
+if [ "${SDK%%.*}" -lt 27 ]; then
+  perl -pi -e 's/iOS: "27.0"/iOS: "26.0"/' iOS/project.yml
+  # Il tasto in evidenza nella barra c'è solo da iOS 27.
+  perl -pi -e 's/, role: \.prominent//' iOS/Perf/PerfApp.swift
+fi
 (cd iOS && xcodegen generate -q)
 # Senza questo iOS non lascia parlare con un indirizzo senza https.
 /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" iOS/Perf/Info.plist
@@ -40,7 +44,9 @@ xcrun simctl bootstatus "$UDID" -b > prova-accensione.log 2>&1 &
 ACCENDE=$!
 passo "Compilo"
 COMUNI=(-project iOS/Perf.xcodeproj -scheme Perf -configuration Debug -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build-prova
-  CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-)
+  CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-
+  # I Mac gratuiti sono lenti: senza più tempo il compilatore rinuncia sulle righe lunghe.
+  'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -solver-expression-time-threshold=900')
 xcodebuild "${COMUNI[@]}" -IDEBuildingContinueBuildingAfterErrors=YES build-for-testing > prova-compila.log 2>&1 || { grep -E "error:" prova-compila.log | sort -u | head -60; exit 1; }
 passo "Compilata, aspetto l'iPhone"
 wait $ACCENDE || true

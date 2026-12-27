@@ -88,7 +88,8 @@ struct ProveDati {
         }
         let garmin = fila("com.garmin.connect.mobile", 900, 10), fitbit = fila("com.fitbit.FitbitMobile", 60, 0.7)
         let uno = Polso.unoSolo(garmin + fitbit)
-        #expect(abs(uno.map(\.value).reduce(0, +) - 0.7 * 240) < 0.01)
+        let somma: Double = uno.reduce(0) { $0 + $1.value }
+        #expect(abs(somma - 168) < 0.01)
         #expect(uno == uno.sorted { $0.start < $1.start })
         #expect(Polso.unoSolo(garmin).count == garmin.count)
         #expect(Polso.unoSolo([]).isEmpty)

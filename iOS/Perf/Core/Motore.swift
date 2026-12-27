@@ -421,9 +421,12 @@ final class Motore {
 
     nonisolated static func sfoltisci(_ v: [ScoringTimedValue], minuti: Double) -> [Punto] {
         let passo = minuti * 60
-        return Dictionary(grouping: v) { ($0.start.timeIntervalSince1970 / passo).rounded(.down) }
-            .map { k, l in Punto(ora: Date(timeIntervalSince1970: k * passo), valore: l.map(\.value).reduce(0, +) / Double(l.count)) }
-            .sorted { $0.ora < $1.ora }
+        let gruppi: [Double: [ScoringTimedValue]] = Dictionary(grouping: v) { ($0.start.timeIntervalSince1970 / passo).rounded(.down) }
+        let punti: [Punto] = gruppi.map { k, l in
+            let somma: Double = l.reduce(0) { $0 + $1.value }
+            return Punto(ora: Date(timeIntervalSince1970: k * passo), valore: somma / Double(l.count))
+        }
+        return punti.sorted { $0.ora < $1.ora }
     }
 
     /// Ogni lettura vale fino alla successiva, al massimo cinque minuti.
