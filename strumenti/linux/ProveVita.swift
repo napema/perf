@@ -267,6 +267,11 @@ struct ProveVita {
             }
         }
         #expect(Tendenza.durata.serie().ultimo != nil && Tendenza.metrica(.hrv).serie().ultimo != nil && Tendenza.cardio.serie(lunga: true).giorni.count == Motore.s.storico.lungo?.giorni.count)
+        // Il grassetto di Claude non lascia asterischi in giro, nemmeno mentre scrive.
+        #expect(Formati.scritto("**Va bene.** Corri.\n\n- Uno\n* **Due**") == "**Va bene.** Corri.\n\n• Uno\n• **Due**")
+        #expect(Formati.scritto("## Domani\nOggi **ripo") == "**Domani**\nOggi **ripo**")
+        #expect(Formati.scritto("Oggi **") == "Oggi ")
+        #expect(Formati.scritto("3 * 8 min, -2 kg") == "3 * 8 min, -2 kg")
         // Chi si pesa una volta alla settimana deve comunque sapere dove sta andando.
         let oggi = Calendar.current.startOfDay(for: Date())
         var peso = Serie(giorni: (0..<90).map { i in Serie.Giorno(id: Calendar.current.date(byAdding: .day, value: i - 89, to: oggi) ?? oggi, valore: i % 7 == 0 ? 70 + Double(i) / 30 : nil) })

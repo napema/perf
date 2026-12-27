@@ -226,6 +226,7 @@ final class ProveUso: Prove {
         manda.tap()
         XCTAssertTrue(c("Risposta di prova", 25), "la risposta non arriva")
         XCTAssertTrue(c("Accorciala", 5), "i bottoni di risposta non ci sono")
+        XCTAssertFalse(testi.contains { $0.contains("**") }, "si leggono gli asterischi")
         guarda("chat")
     }
 

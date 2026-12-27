@@ -184,6 +184,11 @@ struct VistaChiedi: View {
         .disabled(!Rete.s.connesso)
     }
 
+    private static func ricco(_ testo: String) -> AttributedString {
+        let t = Formati.scritto(testo)
+        return (try? AttributedString(markdown: t, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(t)
+    }
+
     @ViewBuilder private func bolla(_ m: Riga) -> some View {
         if m.mio {
             Text(m.testo).font(.body)
@@ -199,7 +204,7 @@ struct VistaChiedi: View {
                         if chi == .claude { Text("Claude guarda i tuoi dati").font(.footnote).foregroundStyle(.secondary) }
                     }
                 } else {
-                    Text(m.testo).font(.body).textSelection(.enabled).foregroundStyle(m.errore ? Color.secondary : .primary)
+                    Text(Self.ricco(m.testo)).font(.body).textSelection(.enabled).foregroundStyle(m.errore ? Color.secondary : .primary)
                 }
                 // Solo sotto l'ultima risposta: quelle di prima sono già state decise.
                 if m.finita, !m.scelte.isEmpty, m.id == righe.last?.id { scelte(m.scelte) }

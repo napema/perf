@@ -533,6 +533,19 @@ struct Storico: Codable, Sendable {
 }
 
 enum Formati {
+    /// Quello che scrive Claude, pronto per il grassetto in riga: titoli ed elenchi diventano righe normali.
+    static func scritto(_ testo: String) -> String {
+        testo.components(separatedBy: "\n").map { riga in
+            let r = riga.trimmingCharacters(in: .whitespaces)
+            var v = riga
+            if let m = r.range(of: "^#{1,6} +", options: .regularExpression) { v = "**\(r[m.upperBound...].replacingOccurrences(of: "**", with: ""))**" }
+            else if let m = r.range(of: "^[-*] +", options: .regularExpression) { v = "• \(r[m.upperBound...])" }
+            // Mentre scrive il grassetto è aperto a metà: si chiude da solo.
+            let segni = v.components(separatedBy: "**").count - 1
+            return segni % 2 == 0 ? v : v.hasSuffix("**") ? String(v.dropLast(2)) : v.replacingOccurrences(of: " +$", with: "", options: .regularExpression) + "**"
+        }.joined(separator: "\n")
+    }
+
     static let it = Locale(identifier: "it_IT")
 
     static func numero(_ valore: Double, decimali: Int = 0) -> String {

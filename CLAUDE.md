@@ -68,7 +68,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Fitness ha quattro blocchi** sotto la striscia dei giorni: Oggi, Allenati, Carico, Andamento. Una cosa nuova va dentro una sottopagina, non lì.
   Ogni sottopagina segue lo stesso ordine: che cosa fare, com'è andata, i dati, il resto in un elenco.
 - **Ogni misura nel tempo passa da `Core/Tendenza.swift`**: valori, norma mobile, fasce e parole. `VistaTendenza` è la pagina,
-  `SchedaTrend` la scheda, `ElencoTrend` l'elenco. Una misura nuova si aggiunge lì e basta.
+  `SchedaTrend` la scheda, `ElencoTrend` l'elenco. Una misura nuova si aggiunge lì e basta. Peso, massa grassa e VO2 max, quando si misurano di rado,
+  si confrontano su tre settimane invece che su sette giorni (`Serie.rada`).
 - **Mappe**: `Core/Percorso.swift` legge la strada da Salute (`HKWorkoutRoute`) o da un GPX o TCX condiviso con Perf. Garmin Connect
   non scrive la strada in Salute: per le sue attività serve il file.
 - **Un dato nuovo si vede subito**: Salute sveglia Perf anche da chiusa (`Motore.arrivato`), si ricalcola e si manda a Life; accanto alla data Oggi dice a che ora
