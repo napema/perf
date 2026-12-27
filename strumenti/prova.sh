@@ -67,9 +67,17 @@ passo "Prove delle pagine"
 # MINUTI: dopo quanto smettere, tenendo le foto fatte fin lì. Dove i minuti si contano.
 if [ -n "${MINUTI:-}" ]; then (sleep $((MINUTI * 60)); echo "Tempo finito"; pkill -INT xcodebuild) & fi
 xcodebuild "${COMUNI[@]}" "${SOLO[@]}" -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath prova.xcresult test-without-building 2>&1 \
-  | tee prova-pagine.log | grep --line-buffered -E "error:|Test Case.*(passed|failed)|Executed|crash" | sed -l 's/^.*PerfUITests\///' || esito=1
+  | tee prova-pagine.log | grep --line-buffered -iE "error: -|test case.*(passed|failed)|Executed|crash" || esito=1
+# Con due iPhone insieme xcodebuild non dice perché una prova fallisce: lo sa solo il suo archivio.
+xcrun xcresulttool get test-results summary --path prova.xcresult --compact > prova-esiti.log 2>&1 || true
+python3 - <<'PY' || true
+import json
+d = json.load(open("prova-esiti.log"))
+print("Pagine:", d.get("passedTests"), "passate,", d.get("failedTests"), "fallite")
+for f in d.get("testFailures", []): print("✘", f.get("testName"), "|", f.get("failureText", "")[:600])
+PY
 curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo
 xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Perf" AND messageType >= 16' 2>/dev/null | tail -60 > prova-errori.log || true
 ls ~/Library/Logs/DiagnosticReports/*Perf* 2>/dev/null && cp ~/Library/Logs/DiagnosticReports/*Perf* . || true
-(cd foto-prova && zip -q0 ../foto-prova.zip ./*.png) || true
+(cd foto-prova && zip -q0r ../foto-prova.zip .) || true
 exit $esito

@@ -83,6 +83,9 @@ enum Salute {
     }
 
     static func chiediPermesso() async throws {
+        #if DEBUG
+        if Prova.inMemoria { await Prova.Memoria.s.pronta(); Preferenze.saluteChiesta = true; return }
+        #endif
         guard disponibile else { throw ErroreRete(messaggio: "Salute non è disponibile su questo dispositivo.") }
         try await negozio.requestAuthorization(toShare: daScrivere, read: daLeggere)
         #if DEBUG
@@ -93,6 +96,9 @@ enum Salute {
 
     /// Vero se c'è qualcosa che iOS non ha ancora mai chiesto alla persona.
     static func daRichiedere() async -> Bool {
+        #if DEBUG
+        if Prova.inMemoria { return false }
+        #endif
         guard disponibile else { return false }
         return (try? await negozio.statusForAuthorizationRequest(toShare: daScrivere, read: daLeggere)) == .shouldRequest
     }
@@ -107,6 +113,9 @@ enum Salute {
 
     /// Legge questi giorni. Una domanda senza risposta resta fuori dalla lettura.
     static func leggi(_ giorni: [Date], adesso: Date) async -> Lettura {
+        #if DEBUG
+        if Prova.inMemoria { return await Prova.Memoria.s.leggi(giorni, adesso) }
+        #endif
         let primo = giorni.first ?? adesso
         var l = Lettura(giorni: giorni)
         await withTaskGroup(of: (Metrica, [Double?]?).self) { gruppo in
@@ -161,6 +170,9 @@ enum Salute {
     static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { await campioniLetti(m, da: da, a: a) ?? [] }
 
     static func campioniLetti(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue]? {
+        #if DEBUG
+        if Prova.inMemoria { return await Prova.Memoria.s.campioni(m, da, a) }
+        #endif
         let filtro = HKQuery.predicateForSamples(withStart: da, end: a)
         let domanda = HKSampleQueryDescriptor(
             predicates: [HKSamplePredicate.quantitySample(type: tipo(m), predicate: filtro)],
@@ -272,6 +284,9 @@ enum Salute {
     /// Le letture dentro un allenamento, solo dall'app che l'ha registrato: il
     /// telefono in tasca conta gli stessi passi e li raddoppierebbe.
     static func dentro(_ a: Allenamento, _ tipo: HKQuantityType, _ unita: HKUnit) async -> [ScoringTimedValue] {
+        #if DEBUG
+        if Prova.inMemoria { return await Prova.Memoria.s.dentro(a, tipo) }
+        #endif
         let filtro = HKQuery.predicateForSamples(withStart: a.inizio.addingTimeInterval(-2), end: a.fine.addingTimeInterval(2))
         let q = HKSampleQueryDescriptor(predicates: [HKSamplePredicate.quantitySample(type: tipo, predicate: filtro)],
                                         sortDescriptors: [SortDescriptor(\HKQuantitySample.startDate)])
@@ -306,6 +321,9 @@ enum Salute {
     // MARK: Scrittura, solo quello che si registra a mano
 
     static func salva(_ m: Metrica, _ v: Double, quando: Date = Date()) async throws {
+        #if DEBUG
+        if Prova.inMemoria { await Prova.Memoria.s.salva(m, v, quando); return }
+        #endif
         let campione = HKQuantitySample(type: tipo(m), quantity: HKQuantity(unit: unita(m), doubleValue: v), start: quando, end: quando)
         try await negozio.save(campione)
     }
@@ -324,6 +342,9 @@ enum Salute {
     /// Quando Salute riceve dati nuovi dall'orologio, Perf li legge e li manda
     /// a Life anche in sottofondo.
     static func osserva(_ alCambio: @escaping @Sendable (String) async -> Void) {
+        #if DEBUG
+        if Prova.inMemoria { Task { await Prova.Memoria.s.ascolta(alCambio) }; return }
+        #endif
         guard disponibile, osservatori.isEmpty else { return }
         let tipi: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), tipo(.riposo), tipo(.hrv), tipo(.battito), tipo(.passi), tipo(.peso)]
         for t in tipi {

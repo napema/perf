@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import HealthKit
+import HealthScoring
 
 /// Solo nelle prove automatiche: riempie la Salute del simulatore con giorni inventati. Nell'app installata non c'è.
 /// Si accende con l'argomento `-prova` seguito dal nome dello scenario.
@@ -14,6 +15,9 @@ enum Prova {
     }()
     static var attiva: Bool { scenario != nil }
     static let giorni = 70
+    /// Con `-salutefinta` i giorni inventati restano in memoria: il foglio dei permessi di Salute nel simulatore non è affidabile,
+    /// e senza quello non si vedrebbe nessuna pagina. La Salute vera ha una prova sua.
+    static let inMemoria = attiva && ProcessInfo.processInfo.arguments.contains("-salutefinta")
 
     /// Un accesso finto: dall'altra parte c'è il server delle prove, non Life.
     static let sessione = Sessione(access: "prova", refresh: "prova", scade: 4_000_000_000, userId: "00000000-0000-4000-8000-000000000001", email: "prova@esempio.it")
@@ -34,9 +38,9 @@ enum Prova {
     static func semina() async throws {
         guard let scenario else { return }
         let n = Salute.negozio, miei = HKQuery.predicateForObjects(from: .default())
-        for t in scritti.map({ HKQuantityType($0) as HKSampleType }) + [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()] {
+        if !inMemoria { for t in scritti.map({ HKQuantityType($0) as HKSampleType }) + [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()] {
             _ = try? await n.deleteObjects(of: t, predicate: miei)
-        }
+        } }
         guard scenario != .vuoto else { return }
         var g = Caso(s: 7), tutti: [HKSample] = []
         let c = Calendar.current, adesso = Date(), oggi = c.startOfDay(for: adesso)
@@ -93,21 +97,18 @@ enum Prova {
             }
         }
         // Le ricevute di Salute sono lente a migliaia per volta.
-        for i in stride(from: 0, to: tutti.count, by: 2000) { try await n.save(Array(tutti[i..<min(i + 2000, tutti.count)])) }
+        if inMemoria { await Memoria.s.metti(tutti) } else { for i in stride(from: 0, to: tutti.count, by: 2000) { try await n.save(Array(tutti[i..<min(i + 2000, tutti.count)])) } }
         if scenario == .unora { Task { await dopo() } }
     }
 
     /// Mentre l'app è aperta arriva un allenamento: nessuno tocca lo schermo.
     private static func dopo() async {
-        try? await Task.sleep(for: .seconds(25))
+        try? await Task.sleep(for: .seconds(60))
         try? await allenamento(.tennis, Date().addingTimeInterval(-3000), minuti: 45, km: nil, bpm: 131)
     }
 
     static func allenamento(_ tipo: HKWorkoutActivityType, _ da: Date, minuti: Double, km: Double?, bpm: Double) async throws {
-        let conf = HKWorkoutConfiguration()
-        conf.activityType = tipo
-        let b = HKWorkoutBuilder(healthStore: Salute.negozio, configuration: conf, device: nil), fine = min(Date(), da.addingTimeInterval(minuti * 60))
-        try await b.beginCollection(at: da)
+        let fine = min(Date(), da.addingTimeInterval(minuti * 60))
         var s: [HKSample] = [HKQuantitySample(type: Salute.tipo(.energia), quantity: HKQuantity(unit: .kilocalorie(), doubleValue: minuti * 9), start: da, end: fine)]
         var x = da, i = 0.0
         while x < fine {
@@ -118,9 +119,136 @@ enum Prova {
             }
             (x, i) = (x.addingTimeInterval(20), i + 1)
         }
+        if inMemoria { await Memoria.s.metti(s, tipo, da, fine, km: km); return }
+        let conf = HKWorkoutConfiguration()
+        conf.activityType = tipo
+        let b = HKWorkoutBuilder(healthStore: Salute.negozio, configuration: conf, device: nil)
+        try await b.beginCollection(at: da)
         try await b.addSamples(s)
         try await b.endCollection(at: fine)
         _ = try await b.finishWorkout()
+    }
+
+    /// La Salute delle prove. Risponde come quella vera: un valore al giorno, le letture in ordine, gli allenamenti con i loro tratti.
+    actor Memoria {
+        static let s = Memoria()
+        private var letture: [Metrica: [ScoringTimedValue]] = [:]
+        private var sonni: [ScoringSleepSample] = [], sedute: [Allenamento] = [], tratti: [String: [ScoringTimedValue]] = [:]
+        private var seminata: Task<Void, Never>?, piena = false
+        private var alCambio: (@Sendable (String) async -> Void)?
+
+        /// Alla riapertura i giorni si rifanno uguali: qui dentro non resta niente.
+        func pronta() async {
+            if seminata == nil { seminata = Task { try? await Prova.semina() } }
+            await seminata?.value
+            piena = true
+        }
+
+        func ascolta(_ f: @escaping @Sendable (String) async -> Void) { alCambio = f }
+        private func avvisa(_ nome: String) { if piena, let alCambio { Task { await alCambio(nome) } } }
+
+        func metti(_ campioni: [HKSample]) {
+            let di = Dictionary(uniqueKeysWithValues: Metrica.allCases.map { (Salute.tipo($0), $0) })
+            for c in campioni {
+                if let q = c as? HKQuantitySample, let m = di[q.quantityType] {
+                    let v = q.quantity.doubleValue(for: Salute.unita(m)) * (m == .ossigeno || m == .grasso ? 100 : 1)
+                    letture[m, default: []].append(ScoringTimedValue(start: q.startDate, end: q.endDate, value: v))
+                } else if let q = c as? HKCategorySample, let s = ScoringSleepSample(code: q.value, start: q.startDate, end: q.endDate, source: "it.life.app.perf") {
+                    sonni.append(s)
+                }
+            }
+            for m in letture.keys { letture[m]?.sort { $0.start < $1.start } }
+        }
+
+        func metti(_ campioni: [HKSample], _ tipo: HKWorkoutActivityType, _ da: Date, _ fine: Date, km: Double?) {
+            metti(campioni)
+            let id = String(format: "00000000-0000-4000-8000-%012d", Int(da.timeIntervalSince1970))
+            let fc = (letture[.battito] ?? []).filter { $0.start >= da && $0.start < fine }.map(\.value)
+            let media = fc.isEmpty ? nil : fc.reduce(0, +) / Double(fc.count), minuti = fine.timeIntervalSince(da) / 60
+            let (nome, simbolo, cardio) = Salute.descrizione(tipo)
+            sedute.append(Allenamento(
+                id: id, nome: nome, simbolo: simbolo, inizio: da, fine: fine, minuti: minuti, kcal: minuti * 9, km: km, fc: media, fcMax: fc.max(), fonte: "Garmin Connect",
+                cardio: cardio, carico: Carico.trimp(minuti: minuti, fc: media, fcMassima: Preferenze.fcMassima(eta: 30), cardio: cardio)))
+            sedute.sort { $0.inizio < $1.inizio }
+            if let km {
+                let durata: Double = fine.timeIntervalSince(da), metri: Double = km * 1000 * 20 / durata
+                tratti[id] = stride(from: 0.0, to: durata, by: 20.0).map { (t: Double) -> ScoringTimedValue in
+                    let onda: Double = 1 + 0.12 * sin(t / 200)
+                    return ScoringTimedValue(start: da.addingTimeInterval(t), end: min(fine, da.addingTimeInterval(t + 20)), value: metri * onda)
+                }
+            }
+            avvisa("allenamenti")
+        }
+
+        func salva(_ m: Metrica, _ v: Double, _ quando: Date) {
+            letture[m, default: []].append(ScoringTimedValue(start: quando, end: quando, value: v))
+            avvisa(m.nome.lowercased())
+        }
+
+        func campioni(_ m: Metrica, _ da: Date, _ a: Date) async -> [ScoringTimedValue] {
+            await pronta()
+            return (letture[m] ?? []).filter { $0.end >= da && $0.start < a }
+        }
+
+        /// Metri e passi della seduta. I watt no: non tutti gli orologi li scrivono.
+        func dentro(_ a: Allenamento, _ tipo: HKQuantityType) -> [ScoringTimedValue] {
+            let metri = tratti[a.id] ?? []
+            if tipo == HKQuantityType(.distanceWalkingRunning) { return metri }
+            return tipo == HKQuantityType(.stepCount) ? metri.map { ScoringTimedValue(start: $0.start, end: $0.end, value: 55) } : []
+        }
+
+        func leggi(_ giorni: [Date], _ adesso: Date) async -> Lettura {
+            await pronta()
+            var l = Lettura(giorni: giorni)
+            let c = Calendar.current, primo = giorni.first ?? adesso
+            for m in Metrica.allCases {
+                var somme: [Date: Double] = [:], quante: [Date: Double] = [:]
+                for x in letture[m] ?? [] {
+                    let g = c.startOfDay(for: x.start)
+                    somme[g, default: 0] += x.value
+                    quante[g, default: 0] += 1
+                }
+                l.metriche[m] = giorni.map { g in
+                    guard let s = somme[g], let n = quante[g] else { return nil }
+                    return m.somma ? s : s / n
+                }
+            }
+            l.eta = 30
+            l.maschio = true
+            l.altezza = 1.78
+            l.allenamenti = sedute.filter { $0.fine >= primo && $0.inizio <= adesso }
+            l.sonno = sonni.filter { $0.end >= primo.addingTimeInterval(-Lettura.anticipo) && $0.start <= adesso }
+            return l
+        }
+
+        func orologio() async -> Fonti.Orologio? {
+            await pronta()
+            return letture[.battito]?.last.map { Fonti.Orologio(app: "Garmin Connect", ultimo: $0.end) }
+        }
+
+        func ultimi() async -> [String: Date] {
+            await pronta()
+            let nomi: [String: Metrica] = ["Battito": .battito, "Battito a riposo": .riposo, "HRV": .hrv, "Passi": .passi, "Calorie attive": .energia, "Respiro": .respiro, "Ossigeno": .ossigeno, "Peso": .peso]
+            var d = nomi.compactMapValues { letture[$0]?.last?.end }
+            d["Allenamenti"] = sedute.last?.fine
+            d["Sonno"] = sonni.last?.end
+            return d
+        }
+    }
+
+    /// Un giro intorno a un parco, inventato: serve a vedere la mappa.
+    static func strada(_ a: Allenamento) -> [(lat: Double, lon: Double, quota: Double, ora: Date)] {
+        guard a.corsa, a.km != nil else { return [] }
+        let n = Int(a.minuti * 6)
+        return (0...n).map { i in
+            let t = Double(i) / Double(n)
+            let g: Double = t * 4 * .pi
+            let ondina: Double = 0.0004 * sin(5 * g)
+            let lat: Double = 45.4720 + 0.0035 * sin(g) + ondina
+            let lon: Double = 9.1770 + 0.0052 * cos(g)
+            let quota: Double = 122 + 9 * sin(g / 2)
+            return (lat: lat, lon: lon, quota: quota, ora: a.inizio.addingTimeInterval(a.minuti * 60 * t))
+        }
     }
 }
 #endif

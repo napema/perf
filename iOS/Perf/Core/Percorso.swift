@@ -113,6 +113,9 @@ struct Percorso: Codable, Sendable {
     private static func nome(_ a: Allenamento) -> String { "percorso-\(Int(a.inizio.timeIntervalSince1970))" }
 
     private static func daSalute(_ a: Allenamento) async -> [Grezzo] {
+        #if DEBUG
+        if Prova.inMemoria { return Prova.strada(a).map { Grezzo(lat: $0.lat, lon: $0.lon, quota: $0.quota, ora: $0.ora) } }
+        #endif
         guard let uuid = UUID(uuidString: a.id) else { return [] }
         let chi = HKSampleQueryDescriptor(predicates: [HKSamplePredicate.workout(HKQuery.predicateForObject(with: uuid))], sortDescriptors: [SortDescriptor(\HKWorkout.startDate)], limit: 1)
         guard let w = try? await chi.result(for: Salute.negozio).first else { return [] }

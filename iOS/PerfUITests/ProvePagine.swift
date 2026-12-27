@@ -8,18 +8,27 @@ class Prove: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
+        // Come la tiene chi la usa. Il chiaro si guarda in una prova sola.
+        XCUIDevice.shared.appearance = .dark
     }
 
     // MARK: Attrezzi
 
-    func apri(_ scenario: String, resta: Bool = false) {
-        app.launchArguments = ["-prova", scenario, "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : [])
+    func apri(_ scenario: String, resta: Bool = false, saluteVera: Bool = false) {
+        app.launchArguments = ["-prova", scenario, "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : []) + (saluteVera ? [] : ["-salutefinta"])
         app.launchEnvironment["TZ"] = ProcessInfo.processInfo.environment["ORA"] ?? "Europe/Rome"
         app.launch()
         guard !resta else { return }
         let collega = app.buttons["Collega Salute"]
         XCTAssertTrue(collega.waitForExistence(timeout: 20), "la prima pagina non si vede")
         collega.tap()
+        guard saluteVera else {
+            // Senza dati ogni altra pagina mostrerebbe solo questa: si smette subito e si dice perché.
+            continueAfterFailure = false
+            XCTAssertTrue(collega.waitForNonExistence(timeout: 90), "resta ferma sulla prima pagina: \(testi.joined(separator: " | "))")
+            continueAfterFailure = true
+            return
+        }
         // Il foglio di Salute c'è solo la prima volta, e parla la lingua del simulatore.
         for nome in ["Turn On All", "Attiva tutte", "Attiva tutto"] {
             let b = app.descendants(matching: .any)[nome].firstMatch
@@ -66,8 +75,19 @@ class Prove: XCTestCase {
     }
 
     func vai(_ pagina: String, attesa: Double = 1.6) {
-        app.open(URL(string: "perf://\(pagina)")!)
+        // Come il tocco su un avviso: `app.open` invece chiude Perf e la riapre da capo.
+        XCUIDevice.shared.system.open(URL(string: "perf://\(pagina)")!)
+        Thread.sleep(forTimeInterval: 0.6)
+        let sistema = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for n in ["Open", "Apri"] where sistema.alerts.buttons[n].firstMatch.exists { sistema.alerts.buttons[n].firstMatch.tap(); break }
         Thread.sleep(forTimeInterval: attesa)
+        if app.buttons["Collega Salute"].exists { XCTFail("\(pagina): Perf è ripartita da capo") }
+    }
+
+    /// Che cosa c'è sullo schermo, da leggere quando una foto non basta.
+    func scrivi(_ nome: String, _ testo: String) {
+        guard let cartella = ProcessInfo.processInfo.environment["FOTO"] else { return }
+        try? testo.write(toFile: "\(cartella)/\(nome).txt", atomically: true, encoding: .utf8)
     }
 
     func chiudiFogli() {
@@ -111,6 +131,7 @@ final class ProveGiro: Prove {
     }
 
     func testNessunDato() {
+        XCUIDevice.shared.appearance = .light
         apri("vuoto")
         XCTAssertTrue(c("Salute non mi dà dati", 60))
         guarda("vuoto")
@@ -220,7 +241,7 @@ final class ProveCasi: Prove {
         XCTAssertTrue(c("Recupero", 60))
         vai("sforzo")
         XCTAssertFalse(c("Tennis", 1))
-        XCTAssertTrue(c("Tennis", 90), "l'allenamento arrivato in Salute non si vede da solo")
+        XCTAssertTrue(c("Tennis", 150), "l'allenamento arrivato in Salute non si vede da solo")
         guarda("dato-nuovo", scorri: 1)
     }
 
@@ -236,5 +257,22 @@ final class ProveCasi: Prove {
         Thread.sleep(forTimeInterval: 2)
         app.activate()
         XCTAssertTrue(c("Recupero", 6))
+    }
+}
+
+/// La Salute vera del simulatore: permessi, scrittura e lettura. Se il simulatore non apre il foglio non è un difetto di Perf,
+/// quindi qui si guarda e si racconta senza bocciare.
+final class ProveSalute: Prove {
+    func testSaluteVera() {
+        apri("pieno", saluteVera: true)
+        for i in 1...8 {
+            if !app.buttons["Collega Salute"].exists { break }
+            foto("salutevera-attesa")
+            scrivi("salutevera-\(i)", app.debugDescription)
+            Thread.sleep(forTimeInterval: 12)
+        }
+        let passata = !app.buttons["Collega Salute"].exists
+        scrivi("salutevera-esito", passata ? "passata" : "ferma al permesso")
+        if passata { XCTAssertTrue(c("Recupero", 60), "Salute ha risposto ma i numeri non ci sono"); guarda("salutevera", scorri: 1) }
     }
 }

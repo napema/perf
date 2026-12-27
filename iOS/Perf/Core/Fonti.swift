@@ -55,6 +55,9 @@ enum Fonti {
 
     /// Per ogni misura: chi l'ha scritta per ultimo, e quando.
     static func elenco() async -> [Arrivo] {
+        #if DEBUG
+        if Prova.inMemoria { let d = await Prova.Memoria.s.ultimi(); return tipi.map { Arrivo(id: $0.0, nome: $0.0, oggetto: $0.1, fonte: d[$0.0] == nil ? nil : "Garmin Connect", quando: d[$0.0]) } }
+        #endif
         var esito: [Arrivo] = []
         for (nome, oggetto, tipo) in tipi {
             let s = await ultimo(tipo)
@@ -64,6 +67,9 @@ enum Fonti {
     }
 
     static func orologio() async -> Orologio? {
+        #if DEBUG
+        if Prova.inMemoria { return await Prova.Memoria.s.orologio() }
+        #endif
         var trovato: Orologio?
         for tipo in [HKQuantityType(.heartRate), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()] as [HKSampleType] {
             for f in await fonti(tipo) {
