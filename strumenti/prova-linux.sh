@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 P=${1:-/tmp/perf-linux}
 rm -rf "$P"; mkdir -p "$P"/Sources/{Perf,CryptoKit,SwiftUI,HealthKit,Apple,UIKit,UserNotifications,WidgetKit,BackgroundTasks,LifeModuli} "$P/Tests/PerfTests"
 cp -R Packages/WellnessKit/Sources/HealthScoring "$P/Sources/"
-cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro,Tendenza}.swift "$P/Sources/Perf/"
-cp iOS/PerfTests/{Finti,ProveGoogle}.swift strumenti/linux/{ProveCambio,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
+cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro,Tendenza,Traccia}.swift "$P/Sources/Perf/"
+cp iOS/PerfTests/{Finti,ProveGoogle}.swift strumenti/linux/{ProveCambio,ProveTraccia,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
 cat > "$P/Package.swift" <<'S'
 // swift-tools-version: 6.2
 import PackageDescription
@@ -29,7 +29,15 @@ public enum SHA256 { public static func hash(data: Data) -> [UInt8] { Array(data
 S
 cp strumenti/linux/Apple.swift "$P/Sources/Apple/"
 for m in UIKit UserNotifications WidgetKit BackgroundTasks; do echo '@_exported import Apple' > "$P/Sources/$m/A.swift"; done
-echo 'import Foundation' > "$P/Sources/HealthKit/H.swift"
+cat > "$P/Sources/HealthKit/H.swift" <<'S'
+import Foundation
+public struct HKQuantityType: Hashable, Sendable {
+    public enum Nome: Sendable { case distanceWalkingRunning, stepCount, runningPower }
+    public var nome: Nome
+    public init(_ n: Nome) { nome = n }
+}
+public struct HKUnit: Sendable { public static func meter() -> HKUnit { .init() }; public static func count() -> HKUnit { .init() }; public static func watt() -> HKUnit { .init() } }
+S
 printf '@_exported import Foundation\npublic struct Color: Hashable, Sendable { public init() {} }\n' > "$P/Sources/SwiftUI/S.swift"
 python3 - "$P" <<'S'
 import re, sys
@@ -55,6 +63,12 @@ for a, b in pezzi.items():
     assert "//" + a in f, a
     f = f.replace("//" + a, b)
 (p / "Sources/Perf/Finta.swift").write_text(f, encoding="utf-8")
+# La strada: tutto tranne la domanda a Salute.
+v = leggi("iOS/Perf/Core/Percorso.swift")
+v = v.replace(pezzo(v, "    private static func daSalute(", "    /// Un file GPX"), "    private static func daSalute(_ a: Allenamento) async -> [Grezzo] { [] }\n\n")
+v = v.replace("import CoreLocation", "import FoundationXML").replace("import HealthKit\n", "").replace("file.startAccessingSecurityScopedResource()", "false").replace("if aperto { file.stopAccessingSecurityScopedResource() }", "_ = aperto")
+v = "\n".join(x for x in v.split("\n") if "CLLocationCoordinate2D" not in x)
+(p / "Sources/Perf/Percorso.swift").write_text(v, encoding="utf-8")
 for n in ("Google",):
     x = p / f"Sources/Perf/{n}.swift"; x.write_text(x.read_text(encoding="utf-8").replace("private(set) ", ""), encoding="utf-8")
 # Su Linux un vero o falso letto da JSON ha già il suo tipo.
@@ -85,7 +99,7 @@ def senza(t, *titoli):
         i = t.index('    @Test("' + x); f = t.find('\n    @Test("', i + 5); z = t.index("\n}\n", i) + 1
         t = t[:i] + (t[f + 1:] if f != -1 and f < z else t[z:])
     return t
-(p / "Tests/PerfTests/ProveGiornata.swift").write_text(senza(g, "Ogni indirizzo perf://", "Un file che non"), encoding="utf-8")
+(p / "Tests/PerfTests/ProveGiornata.swift").write_text(senza(g, "Ogni indirizzo perf://"), encoding="utf-8")
 (p / "Tests/PerfTests/ProveDati.swift").write_text(leggi("iOS/PerfTests/ProveDati.swift"), encoding="utf-8")
 S
 CASA=$PWD

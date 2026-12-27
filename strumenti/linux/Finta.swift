@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import HealthKit
 import HealthScoring
 import LifeModuli
 import Observation
@@ -74,6 +75,9 @@ final class Moduli {
 enum Salute {
     @TaskLocal static var minuti: @Sendable (Metrica, Date, Date) -> [ScoringTimedValue] = { _, _, _ in [] }
     static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { minuti(m, da, a) }
+    /// Metri, passi e watt scritti dentro un allenamento.
+    @TaskLocal static var tratti: @Sendable (HKQuantityType.Nome) -> [ScoringTimedValue] = { _ in [] }
+    static func dentro(_ a: Allenamento, _ tipo: HKQuantityType, _ unita: HKUnit) async -> [ScoringTimedValue] { tratti(tipo.nome) }
 
     @MainActor static var risponde: ([Date], Date) -> Lettura = { g, _ in Lettura(giorni: g) }
     /// Quanti giorni ha chiesto ogni lettura.
