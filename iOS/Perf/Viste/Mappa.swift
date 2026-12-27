@@ -76,9 +76,19 @@ struct StradaColorata {
             if g < 0 { return Color.white.opacity(0.7) }
             return strato == .fc ? ColoriZona.tutti[g] : Color.azzurro.mix(with: .corallo, by: Double(g) / 7)
         }
+        var gradi = p.tappe.indices.map { grado(valori.indices.contains($0) ? valori[$0] : nil) }
+        // Un battito che balla fra due zone farebbe centinaia di pezzetti, e la mappa si inchioda: quelli corti restano del colore di prima.
+        let corto = max(3, gradi.count / 100)
+        var da = 0
+        while da < gradi.count {
+            var a = da
+            while a < gradi.count, gradi[a] == gradi[da] { a += 1 }
+            if da > 0, a - da < corto { for k in da..<a { gradi[k] = gradi[da - 1] } }
+            da = a
+        }
         var ultimo = Int.min
         for (i, t) in p.tappe.enumerated() {
-            let g = grado(valori.indices.contains(i) ? valori[i] : nil)
+            let g = gradi[i]
             if g != ultimo {
                 // Il pezzo nuovo comincia dove finisce quello prima, senza buchi.
                 let attacco = pezzi.last?.punti.last
@@ -139,11 +149,14 @@ struct TestaMappa: View {
     let a: Allenamento
     let percorso: Percorso
     @Binding var intera: Bool
+    /// Si colora una volta sola: la pagina si ridisegna anche a ogni lettera scritta nella nota.
+    @State private var strada: StradaColorata?
 
     var body: some View {
         Map(initialPosition: .region(StradaColorata.regione(percorso, margine: 1.9)), interactionModes: []) {
-            DisegnoStrada(percorso: percorso, strada: StradaColorata(percorso, .fc, percorso.tappe.map(\.fc)))
+            if let strada { DisegnoStrada(percorso: percorso, strada: strada) }
         }
+        .task(id: percorso.tappe.count) { strada = StradaColorata(percorso, .fc, percorso.tappe.map(\.fc)) }
         .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
         .environment(\.colorScheme, .dark)
         .frame(height: 380)
