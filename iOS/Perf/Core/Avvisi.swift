@@ -312,8 +312,8 @@ final class Postino: NSObject, UNUserNotificationCenterDelegate {
         let azione = r.actionIdentifier, apri = info["apri"] as? String, seduta = info["seduta"] as? String ?? ""
         Task { @MainActor in
             switch azione {
-            case "corta": Giro.s.vai("corta", seduta)
-            case "sposta": Giro.s.vai("ricalibra")
+            case "corta": Giro.s.vai("corta", seduta, daFuori: true)
+            case "sposta": Giro.s.vai("ricalibra", daFuori: true)
             default: if let apri, let u = URL(string: apri) { Giro.s.apri(u) }
             }
         }

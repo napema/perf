@@ -51,7 +51,7 @@ enum Fonti {
 final class Giro {
     static let s = Giro()
     var ultimo = ""
-    func vai(_ pagina: String, _ id: String = "") { ultimo = "\(pagina)/\(id)" }
+    func vai(_ pagina: String, _ id: String = "", daFuori: Bool = false) { ultimo = "\(pagina)/\(id)" }
     func apri(_ u: URL) { ultimo = u.absoluteString }
 }
 

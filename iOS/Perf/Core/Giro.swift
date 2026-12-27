@@ -26,6 +26,8 @@ final class Giro {
     /// Le pagine aperte sopra Oggi e sopra Fitness.
     var percorso = NavigationPath()
     var percorsoFitness = NavigationPath()
+    /// Cambia quando si arriva da fuori, e le quattro tab ripartono dalla loro prima pagina.
+    private(set) var radici = 0
 
     /// Una traccia condivisa con Perf apre il suo allenamento.
     func traccia(_ file: URL) {
@@ -43,11 +45,25 @@ final class Giro {
     func apri(_ u: URL) {
         if u.isFileURL { return traccia(u) }
         guard u.scheme == "perf" else { return }
-        vai(u.host() ?? "", u.pathComponents.filter { $0 != "/" }.joined(separator: "/"))
+        vai(u.host() ?? "", u.pathComponents.filter { $0 != "/" }.joined(separator: "/"), daFuori: true)
     }
 
-    /// Una pagina per nome. `id` serve alle sedute e agli allenamenti.
-    func vai(_ pagina: String, _ id: String = "") {
+    /// Una pagina per nome. `id` serve alle sedute e agli allenamenti. Da un avviso o da un widget si riparte dalla radice:
+    /// le pagine aperte con un tocco non stanno nel percorso e resterebbero sopra quella nuova.
+    func vai(_ pagina: String, _ id: String = "", daFuori: Bool = false) {
+        if pagina == "chiedi", chiedi { return }
+        // Un foglio rimasto aperto coprirebbe la pagina nuova. Un allenamento in corso invece non si chiude mai da solo.
+        if !Regia.s.inCorso, let sotto = Self.radice, sotto.presentedViewController != nil {
+            sotto.dismiss(animated: false) { Task { self.porta(pagina, id, daFuori) } }
+        } else { porta(pagina, id, daFuori) }
+    }
+
+    private static var radice: UIViewController? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+    }
+
+    private func porta(_ pagina: String, _ id: String, _ daFuori: Bool) {
+        if daFuori, !["chiedi", "registra", "diario"].contains(pagina) { radici += 1 }
         (registra, chiedi, diario) = (false, false, false)
         switch pagina {
         case "chiedi": chiedi = true

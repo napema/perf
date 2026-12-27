@@ -35,6 +35,8 @@ public final class Regia: ObservableObject {
 
     @Published var piena: Piena? { didSet { if piena != nil { aperta = true } } }
     @Published var carta: Carta?
+    /// Un allenamento o una mobilità a tutto schermo.
+    public var inCorso: Bool { piena != nil }
     @Published public internal(set) var pronta = false
     private var avviata: String?
     private var dopo: String?

@@ -63,10 +63,10 @@ struct Schede: View {
                 if nuova == .registra { giro.registra = true } else { giro.scheda = nuova }
             })
         TabView(selection: scelta) {
-            Tab("Oggi", image: "soma.pulse", value: Giro.Scheda.oggi) { NavigationStack(path: $giro.percorso) { VistaOggi() } }
-            Tab("Fitness", systemImage: "figure.run", value: Giro.Scheda.fitness) { NavigationStack(path: $giro.percorsoFitness) { VistaFitness() } }
-            Tab("Pasti", systemImage: "fork.knife", value: Giro.Scheda.pasti) { NavigationStack { VistaPasti() } }
-            Tab("Biologia", image: "soma.longevity", value: Giro.Scheda.biologia) { NavigationStack { VistaBiologia() } }
+            Tab("Oggi", image: "soma.pulse", value: Giro.Scheda.oggi) { NavigationStack(path: $giro.percorso) { VistaOggi() }.id(giro.radici) }
+            Tab("Fitness", systemImage: "figure.run", value: Giro.Scheda.fitness) { NavigationStack(path: $giro.percorsoFitness) { VistaFitness() }.id(giro.radici) }
+            Tab("Pasti", systemImage: "fork.knife", value: Giro.Scheda.pasti) { NavigationStack { VistaPasti() }.id(giro.radici) }
+            Tab("Biologia", image: "soma.longevity", value: Giro.Scheda.biologia) { NavigationStack { VistaBiologia() }.id(giro.radici) }
             Tab("Registra", systemImage: "plus", value: Giro.Scheda.registra, role: .prominent) { Color.clear }
         }
         .tabBarMinimizeBehavior(.onScrollDown)

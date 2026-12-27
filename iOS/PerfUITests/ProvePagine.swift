@@ -145,6 +145,42 @@ final class ProveGiro: Prove {
     }
 }
 
+/// Le pagine a cui si arriva solo toccando: nessun avviso le apre.
+final class ProveDentro: Prove {
+    /// Da una pagina con un indirizzo si tocca una riga, scorrendo finché non si trova.
+    private func entra(_ pagina: String, _ riga: String, scorri: Int = 1) {
+        vai(pagina)
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", riga)).firstMatch
+        for _ in 0..<9 {
+            if b.exists, b.isHittable, b.frame.minY > 110, b.frame.maxY < app.frame.maxY - 150 { break }
+            if b.exists, b.frame.minY <= 110 { app.swipeDown(velocity: 700) } else { app.swipeUp(velocity: 700) }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        guard b.exists, b.isHittable else { return XCTFail("\(pagina): non trovo \(riga)") }
+        b.tap()
+        Thread.sleep(forTimeInterval: 1.6)
+        guarda("\(pagina)-\(riga.lowercased().replacingOccurrences(of: " ", with: "-"))", scorri: scorri)
+    }
+
+    func testDentroFitness() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("fitness", attesa: 5)
+        for r in ["Palestra", "Corsa", "Cardio e zone", "Muscoli", "Attività fatte", "Fitness, in breve", "Ricalibra"] { entra("fitness", r) }
+        entra("carico", "Come si legge", scorri: 0)
+    }
+
+    func testDentroPastiEOggi() {
+        apri("pieno")
+        XCTAssertTrue(c("Recupero", 60))
+        vai("pasti", attesa: 5)
+        for r in ["La settimana", "Peso", "I tuoi cibi", "Obiettivi", "Che cosa mangio", "Ho mangiato altro"] { entra("pasti", r) }
+        for r in ["Tutte le categorie", "Modifica Oggi", "Profilo e impostazioni"] { entra("oggi", r, scorri: r.hasPrefix("Tutte") ? 2 : 1) }
+        entra("biologia", "Biologia, in breve", scorri: 0)
+        entra("sonno", "Durata del sonno", scorri: 0)
+    }
+}
+
 /// Quello che si fa davvero: allenarsi, chiedere, segnare.
 final class ProveUso: Prove {
     func testAllenamentiEPiano() {
