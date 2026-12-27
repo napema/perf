@@ -140,10 +140,12 @@ struct PaginaCarico: View {
         }
         let giorni = Array(q.stati.suffix(periodo))
         let conti = Dictionary(grouping: giorni, by: \.rawValue).values.sorted { $0.count > $1.count }
-        Sezione(titolo: "I tuoi giorni", nota: "\(giorni.count) giorni") {
-            Vetro(spazio: 14) {
-                ForEach(conti.map { ($0[0], $0.count) }, id: \.0.rawValue) { stato, n in
-                    RigaQuota(nome: stato.rawValue, quota: Double(n) / Double(max(1, giorni.count)), coda: n == 1 ? "1 giorno" : "\(n) giorni", colore: stato.colore)
+        if !giorni.isEmpty {
+            Sezione(titolo: "I tuoi giorni", nota: "\(giorni.count) giorni") {
+                Vetro(spazio: 14) {
+                    ForEach(conti.map { ($0[0], $0.count) }, id: \.0.rawValue) { stato, n in
+                        RigaQuota(nome: stato.rawValue, quota: Double(n) / Double(giorni.count), coda: n == 1 ? "1 giorno" : "\(n) giorni", colore: stato.colore)
+                    }
                 }
             }
         }

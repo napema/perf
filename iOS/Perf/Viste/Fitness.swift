@@ -50,8 +50,8 @@ struct VistaFitness: View {
                 }
             }
         }
-        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0) }
-        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0) }
+        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0).id($0.id) }
+        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0).id($0) }
         .navigationDestination(for: PaginaFitness.self) { p in
             switch p {
             case .palestra: PaginaPalestra()
@@ -136,7 +136,8 @@ private struct OggiFitness: View {
             } else if let s = aperte.first {
                 SchedaSeduta(s: s)
             }
-            if !o.avvisi.isEmpty { SchedaAvvisi(oggi: o) }
+            let avvisi = o.avvisi.filter { !$0.hasPrefix("Ieri è saltata") || !aperte.isEmpty && ieriSaltata }
+            if !avvisi.isEmpty { SchedaAvvisi(oggi: o, avvisi: avvisi) }
             Elenco(rientro: 62) {
                 ForEach(aperte.dropFirst()) { RigaSeduta(s: $0) }
                 ForEach(fatti) { a in NavigationLink(value: a) { RigaAttivita(a: a) } }
@@ -147,6 +148,12 @@ private struct OggiFitness: View {
             }
             SchedaClaude(pagina: .fitness)
         }
+    }
+
+    /// Life non sa delle corse che Perf ha già trovato in Salute, e oggi può non esserci niente da fare.
+    private var ieriSaltata: Bool {
+        guard let ieri = Calendar.current.date(byAdding: .day, value: -1, to: Date()) else { return false }
+        return Moduli.s.piano[Formati.iso(ieri)]?.contains { !$0.finita() } == true
     }
 
     private func quando(_ s: PonteLife.Seduta) -> String {
@@ -204,9 +211,10 @@ struct SchedaRipresa: View {
 
 private struct SchedaAvvisi: View {
     let oggi: PonteLife.Oggi
+    let avvisi: [String]
     var body: some View {
         Vetro(tinta: .ambra) {
-            ForEach(oggi.avvisi, id: \.self) { a in
+            ForEach(avvisi, id: \.self) { a in
                 Label { Text(a).font(.subheadline).lineLimit(2) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.ambra) }
             }
             ForEach(oggi.proposte) { p in

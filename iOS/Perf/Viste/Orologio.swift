@@ -51,7 +51,7 @@ struct OrologioNotte: View {
                     if let n = g.notte { disegna(Arco(da: Self.ore(n.inizio), a: Self.ore(n.fine), raggio: r - 52, spessore: 5, colore: Color.azzurro.opacity(0.75))) }
                     if Calendar.current.isDateInToday(g.giorno) {
                         let p = punto(Self.ore(Date()), r)
-                        contesto.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(.white))
+                        contesto.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(.primary))
                     }
                 }
                 VStack(spacing: 1) {
@@ -71,7 +71,7 @@ struct OrologioNotte: View {
             HStack(spacing: 14) {
                 Label("Stanotte", systemImage: "circle.fill").foregroundStyle(Color.lilla)
                 if g.notte != nil { Label("La notte passata", systemImage: "circle.fill").foregroundStyle(Color.azzurro) }
-                Label("Adesso", systemImage: "circle.fill").foregroundStyle(.white)
+                Label("Adesso", systemImage: "circle.fill").foregroundStyle(.primary)
             }
             .font(.caption2)
         }
@@ -188,9 +188,9 @@ struct GraficoRiserva: View {
     }
 
     @AxisContentBuilder private var assi: some AxisContent {
-        AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+        AxisMarks(values: .stride(by: .hour, count: 6)) { v in
             AxisGridLine()
-            AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Formati.it))
+            AxisValueLabel { EtichettaOra(v) }
         }
     }
 }

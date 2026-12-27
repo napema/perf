@@ -11,6 +11,7 @@ struct PerfApp: App {
             UserDefaults.standard.removePersistentDomain(forName: id)
             try? FileManager.default.removeItem(at: URL.applicationSupportDirectory)
         }
+        Prova.sorveglia()
         #endif
         Motore.registraCompito()
         Avvisi.prepara()
@@ -23,6 +24,9 @@ struct PerfApp: App {
             Radice()
                 .tint(.corallo)
                 .environment(\.locale, Formati.it)
+            #if DEBUG
+                .preferredColorScheme(Prova.aspetto)
+            #endif
         }
         .onChange(of: fase) { _, nuova in
             switch nuova {

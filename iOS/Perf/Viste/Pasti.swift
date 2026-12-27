@@ -97,7 +97,7 @@ struct VistaPasti: View {
                 NavigationLink { PaginaSettimanaPasti() } label: { RigaPorta(simbolo: "calendar", tinta: .corallo, titolo: "La settimana", sotto: "Che cosa mangi ogni giorno") }
                 NavigationLink { PaginaPeso() } label: { RigaPorta(simbolo: "scalemass.fill", tinta: .lilla, titolo: "Peso", sotto: f.peso.correzione == nil ? "Media della settimana" : "C'è una correzione da guardare", coda: f.peso.media.map { "\(Formati.numero($0, decimali: 1)) kg" }) }
                 NavigationLink { PaginaCibi() } label: { RigaPorta(simbolo: "refrigerator.fill", tinta: .verde, titolo: "I tuoi cibi", sotto: "Quelli da cui nasce il menu") }
-                NavigationLink { PaginaProfiloPasti() } label: { RigaPorta(simbolo: "target", tinta: .ambra, titolo: "Obiettivi e settimana tipo", coda: "\(f.oggi.bersaglio.kcalTesto) kcal") }
+                NavigationLink { PaginaProfiloPasti() } label: { RigaPorta(simbolo: "target", tinta: .ambra, titolo: "Obiettivi", sotto: "Calorie e settimana tipo", coda: "\(f.oggi.bersaglio.kcalTesto) kcal") }
             }
         }
     }

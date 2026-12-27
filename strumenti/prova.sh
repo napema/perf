@@ -66,9 +66,9 @@ if [ "${QUALI:-}" = logica ]; then exit $esito; fi
 passo "Prove delle pagine"
 # MINUTI: dopo quanto smettere, tenendo le foto fatte fin lì. Dove i minuti si contano.
 if [ -n "${MINUTI:-}" ]; then (sleep $((MINUTI * 60)); echo "Tempo finito"; pkill -INT xcodebuild) & fi
-xcodebuild "${COMUNI[@]}" "${SOLO[@]}" -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath prova.xcresult test-without-building 2>&1 \
+xcodebuild "${COMUNI[@]}" "${SOLO[@]}" -parallel-testing-enabled NO -resultBundlePath prova.xcresult test-without-building 2>&1 \
   | tee prova-pagine.log | grep --line-buffered -iE "error: -|test case.*(passed|failed)|Executed|crash" || esito=1
-# Con due iPhone insieme xcodebuild non dice perché una prova fallisce: lo sa solo il suo archivio.
+# Il motivo e la riga di una prova che non passa: li sa solo l'archivio.
 xcrun xcresulttool get test-results summary --path prova.xcresult --compact > prova-esiti.log 2>&1 || true
 python3 - <<'PY' || true
 import json
@@ -76,8 +76,12 @@ d = json.load(open("prova-esiti.log"))
 print("Pagine:", d.get("passedTests"), "passate,", d.get("failedTests"), "fallite")
 for f in d.get("testFailures", []): print("✘", f.get("testName"), "|", f.get("failureText", "")[:600])
 PY
+xcrun xcresulttool get test-results tests --path prova.xcresult --compact 2>/dev/null | grep -oE '"name":"[^"]*\.swift:[0-9]+:[^"]*"' | tee -a prova-esiti.log || true
 curl -s "http://127.0.0.1:$PORTA/rest/v1/stato"; echo
-xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Perf" AND messageType >= 16' 2>/dev/null | tail -60 > prova-errori.log || true
+xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Perf" AND messageType >= 16' 2>/dev/null | grep -vE "CoreAnalytics|WebKit" | tail -200 > prova-errori.log || true
+# Le volte che le pagine non hanno risposto, con l'ora: si confronta con quella delle foto.
+xcrun simctl spawn "$UDID" log show --last 70m --style compact --predicate 'subsystem == "perf.prova"' 2>/dev/null | grep FERMA > prova-ferma.log || true
+echo "Pagine ferme: $(wc -l < prova-ferma.log) secondi"; tail -40 prova-ferma.log
 ls ~/Library/Logs/DiagnosticReports/*Perf* 2>/dev/null && cp ~/Library/Logs/DiagnosticReports/*Perf* . || true
 (cd foto-prova && zip -q0r ../foto-prova.zip .) || true
 exit $esito

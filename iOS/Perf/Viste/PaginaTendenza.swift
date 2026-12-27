@@ -47,7 +47,7 @@ struct VistaTendenza: View {
                 }
                 barra(s)
             }
-            if case .metrica(let m) = voce, let t = Letture.s.misura(m, Date()) { FraseClaude(testo: t) }
+            if !s.vuota, case .metrica(let m) = voce, let t = Letture.s.misura(m, Date()) { FraseClaude(testo: t) }
             riassunto(f)
             if !voce.fette.isEmpty { ripartizione(f) }
             if voce.perSettimana, f.count(where: { $0.valore != nil }) > 10 { settimana(f) }
@@ -385,6 +385,7 @@ struct LineaTrend: View {
 
     var body: some View {
         let segni = GraficoTendenza.tratti(giorni)
+        let soli: [GraficoTendenza.Segno] = Dictionary(grouping: segni, by: \.tratto).values.filter { $0.count == 1 }.flatMap { $0 }
         let saldo = voce == .banca || voce == .obiettivo
         let norma = saldo ? [] : giorni.filter { $0.basso != nil }
         let v = segni.map(\.valore) + norma.compactMap(\.basso) + norma.compactMap(\.alto) + (saldo ? [0] : [])
@@ -400,6 +401,8 @@ struct LineaTrend: View {
                     LineMark(x: .value("Giorno", x.id), y: .value("Valore", x.valore), series: .value("Serie", "tratto \(x.tratto)"))
                         .foregroundStyle(voce.colore).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
+                // Un giorno fra due buchi non fa linea: resta un puntino.
+                ForEach(soli) { x in PointMark(x: .value("Giorno", x.id), y: .value("Valore", x.valore)).foregroundStyle(voce.colore).symbolSize(14) }
                 if let u = segni.last {
                     PointMark(x: .value("Giorno", u.id), y: .value("Valore", u.valore))
                         .symbol { Circle().fill(voce.stato(giorni.last { $0.valore != nil })?.colore ?? voce.colore).frame(width: 9, height: 9).overlay { Circle().strokeBorder(Color("Scheda"), lineWidth: 2) } }
@@ -422,8 +425,8 @@ struct ElencoTrend: View {
 
     var body: some View {
         let piene = voci.filter(\.haDati)
-        Sezione(titolo: titolo, nota: piene.isEmpty ? nil : "ultimi 30 giorni") {
-            ForEach(piene) { SchedaTrend(voce: $0) }
+        if !piene.isEmpty {
+            Sezione(titolo: titolo, nota: "ultimi 30 giorni") { ForEach(piene) { SchedaTrend(voce: $0) } }
         }
     }
 }

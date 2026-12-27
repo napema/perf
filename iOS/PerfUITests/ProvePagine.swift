@@ -8,14 +8,18 @@ class Prove: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        // Come la tiene chi la usa. Il chiaro si guarda in una prova sola.
-        XCUIDevice.shared.appearance = .dark
+    }
+
+    /// Che cosa c'era sullo schermo quando una prova non passa.
+    override func tearDown() {
+        if let e = testRun, e.failureCount + e.unexpectedExceptionCount > 0 { foto("NON-PASSATA") }
     }
 
     // MARK: Attrezzi
 
-    func apri(_ scenario: String, resta: Bool = false, saluteVera: Bool = false) {
-        app.launchArguments = ["-prova", scenario, "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : []) + (saluteVera ? [] : ["-salutefinta"])
+    /// Scura, come la tiene chi la usa. Il chiaro si guarda in una prova sola.
+    func apri(_ scenario: String, resta: Bool = false, saluteVera: Bool = false, chiara: Bool = false) {
+        app.launchArguments = ["-prova", scenario, chiara ? "-chiara" : "-scura", "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"] + (resta ? ["-resta"] : []) + (saluteVera ? [] : ["-salutefinta"])
         app.launchEnvironment["TZ"] = ProcessInfo.processInfo.environment["ORA"] ?? "Europe/Rome"
         app.launch()
         guard !resta else { return }
@@ -131,8 +135,7 @@ final class ProveGiro: Prove {
     }
 
     func testNessunDato() {
-        XCUIDevice.shared.appearance = .light
-        apri("vuoto")
+        apri("vuoto", chiara: true)
         XCTAssertTrue(c("Salute non mi dà dati", 60))
         guarda("vuoto")
         for p in ["recupero", "sonno", "sforzo", "energia", "stress", "hrv", "carico", "fitness", "biologia", "pasti"] {

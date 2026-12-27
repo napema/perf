@@ -22,6 +22,8 @@ struct VistaOggi: View {
                 GiornoFuturo(giorno: m.giorno)
             } else {
                 Attesa()
+                // Gli impegni non dipendono dall'orologio.
+                if m.stato == .pronto { GiornoFuturo(giorno: m.giorno) }
             }
         }
         .refreshable { await m.aggiorna(subito: true) }
@@ -40,9 +42,10 @@ struct VistaOggi: View {
                     .accessibilityLabel("Profilo e impostazioni")
             }
         }
-        .navigationDestination(for: Punteggio.self) { VistaPunteggio(punteggio: $0) }
-        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0) }
-        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0) }
+        // Un avviso può aprire una misura mentre se ne guarda un'altra: senza identità resterebbe la prima.
+        .navigationDestination(for: Punteggio.self) { VistaPunteggio(punteggio: $0).id($0) }
+        .navigationDestination(for: Metrica.self) { VistaMetrica(metrica: $0).id($0) }
+        .navigationDestination(for: Allenamento.self) { VistaAllenamento(a: $0).id($0.id) }
         .task(id: m.giorno) { await m.carica(m.giorno) }
     }
 }

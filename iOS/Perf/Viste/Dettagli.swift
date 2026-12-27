@@ -24,6 +24,8 @@ struct VistaPunteggio: View {
                 case .energia: DettaglioEnergia(g: g)
                 case .stress: DettaglioStress(g: g)
                 }
+            } else {
+                Vetro { Text("Per questo giorno non c'è nessun dato.").font(.subheadline).foregroundStyle(.secondary) }
             }
             switch punteggio {
             // La banca del sonno ha già la sua scheda più in alto.
@@ -252,9 +254,9 @@ struct Ipnogramma: View {
         .chartYScale(domain: 0...4)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 2)) { _ in
+            AxisMarks(values: .stride(by: .hour, count: 2)) { v in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).locale(Formati.it))
+                AxisValueLabel { EtichettaOra(v, corta: true) }
             }
         }
         .frame(height: 130)

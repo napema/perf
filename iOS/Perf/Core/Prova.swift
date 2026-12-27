@@ -2,6 +2,8 @@
 import Foundation
 import HealthKit
 import HealthScoring
+import os
+import SwiftUI
 
 /// Solo nelle prove automatiche: riempie la Salute del simulatore con giorni inventati. Nell'app installata non c'è.
 /// Si accende con l'argomento `-prova` seguito dal nome dello scenario.
@@ -18,6 +20,28 @@ enum Prova {
     /// Con `-salutefinta` i giorni inventati restano in memoria: il foglio dei permessi di Salute nel simulatore non è affidabile,
     /// e senza quello non si vedrebbe nessuna pagina. La Salute vera ha una prova sua.
     static let inMemoria = attiva && ProcessInfo.processInfo.arguments.contains("-salutefinta")
+
+    /// Il simulatore non sempre ascolta chi gli chiede di essere scuro.
+    static var aspetto: ColorScheme? {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-scura") ? .dark : a.contains("-chiara") ? .light : nil
+    }
+
+    /// Si accorge se le pagine smettono di rispondere, e per quanto: una prova lenta e un'app bloccata da fuori sembrano uguali.
+    static func sorveglia() {
+        guard attiva else { return }
+        let vista = OSAllocatedUnfairLock(initialState: Date())
+        let coda = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "perf.prova"))
+        coda.schedule(deadline: .now() + 1, repeating: 1)
+        coda.setEventHandler {
+            let da = Date().timeIntervalSince(vista.withLock { $0 })
+            if da > 3 { Logger(subsystem: "perf.prova", category: "ferma").error("FERMA da \(Int(da), privacy: .public) secondi") }
+            DispatchQueue.main.async { vista.withLock { $0 = Date() } }
+        }
+        coda.resume()
+        sentinella = coda
+    }
+    nonisolated(unsafe) private static var sentinella: (any DispatchSourceTimer)?
 
     /// Un accesso finto: dall'altra parte c'è il server delle prove, non Life.
     static let sessione = Sessione(access: "prova", refresh: "prova", scade: 4_000_000_000, userId: "00000000-0000-4000-8000-000000000001", email: "prova@esempio.it")

@@ -439,9 +439,9 @@ struct GraficoZone: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            AxisMarks(values: .automatic(desiredCount: 4)) { v in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Formati.it))
+                AxisValueLabel { EtichettaOra(v) }
             }
         }
         .frame(height: 180)

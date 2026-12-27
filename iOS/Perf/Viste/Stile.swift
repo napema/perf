@@ -405,10 +405,10 @@ struct GraficoLinea: View {
                     }
                 }
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                    AxisMarks(values: .automatic(desiredCount: 4)) { v in
                         AxisGridLine()
                         if aOre {
-                            AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Formati.it))
+                            AxisValueLabel { EtichettaOra(v) }
                         } else {
                             AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Formati.it))
                         }
@@ -417,6 +417,18 @@ struct GraficoLinea: View {
                 .frame(height: altezza)
             }
         }
+    }
+}
+
+/// L'ora sotto un grafico. Con la misura scelta dal grafico l'ultima cifra a volte sparisce.
+struct EtichettaOra: View {
+    let valore: AxisValue
+    var corta = false
+
+    init(_ valore: AxisValue, corta: Bool = false) { (self.valore, self.corta) = (valore, corta) }
+
+    var body: some View {
+        if let d = valore.as(Date.self) { Text(corta ? String(Formati.ora(d).prefix(2)) : Formati.ora(d)).fixedSize() }
     }
 }
 
