@@ -164,6 +164,15 @@ struct ProveTesti {
         let regolare = Carico.quadro((0..<90).map { $0 % 2 == 0 ? 60 : 0 })
         #expect([.mantieni, .produttivo].contains(regolare.stato))
         #expect(Carico.quadro((0..<90).map { $0 < 80 ? ($0 % 2 == 0 ? 40 : 0) : 180 }).stato == .troppo)
+        // La parola non contraddice mai i numeri che le stanno accanto.
+        for ultimi in stride(from: 0.0, through: 160, by: 4) {
+            let q = Carico.quadro((0..<90).map { $0 < 83 ? ($0 % 2 == 0 ? 60 : 0) : ultimi })
+            guard let o = q.ottimale else { continue }
+            let v = q.faticaOggi.rounded()
+            if v > o.upperBound.rounded() { #expect([.affaticato, .troppo].contains(q.stato), "\(v), \(o)") }
+            else if v < o.lowerBound.rounded() { #expect([.picco, .calo].contains(q.stato), "\(v), \(o)") }
+            else { #expect([.mantieni, .produttivo].contains(q.stato), "\(v), \(o), \(q.stato)") }
+        }
         #expect(Carico.trimp(minuti: 40, fc: 40, fcMassima: 200, cardio: true) == 0)
         #expect(Carico.sforzo(0, forma: 0) == 0 && Carico.sforzo(5000, forma: 10) <= 100)
     }

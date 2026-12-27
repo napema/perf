@@ -425,7 +425,10 @@ enum Carico {
             let da = max(0, i - 41)
             guard carico[da...i].filter({ $0 > 5 }).count >= 10 else { return .taratura }
             let massima = forma[da...i].max() ?? 0
-            switch forma[i] > 1 ? fatica[i] / forma[i] : 1 {
+            // Si giudica con i numeri che si leggono: 26 con ottimale da 16 a 26 è dentro, anche se dietro c'è un 26,3.
+            let letta = fatica[i].rounded(), dentro = letta >= (forma[i] * 0.8).rounded() && letta <= (forma[i] * 1.3).rounded()
+            let rapporto = forma[i] > 1 ? fatica[i] / forma[i] : 1
+            switch dentro ? min(1.29, max(0.8, rapporto)) : rapporto {
             case ..<0.8: return forma[i] > massima * 0.92 ? .picco : .calo
             case ..<1.0: return .mantieni
             case ..<1.3: return .produttivo
