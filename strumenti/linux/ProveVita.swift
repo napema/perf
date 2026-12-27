@@ -267,6 +267,13 @@ struct ProveVita {
             }
         }
         #expect(Tendenza.durata.serie().ultimo != nil && Tendenza.metrica(.hrv).serie().ultimo != nil && Tendenza.cardio.serie(lunga: true).giorni.count == Motore.s.storico.lungo?.giorni.count)
+        // Chi si pesa una volta alla settimana deve comunque sapere dove sta andando.
+        let oggi = Calendar.current.startOfDay(for: Date())
+        var peso = Serie(giorni: (0..<90).map { i in Serie.Giorno(id: Calendar.current.date(byAdding: .day, value: i - 89, to: oggi) ?? oggi, valore: i % 7 == 0 ? 70 + Double(i) / 30 : nil) })
+        #expect(peso.cambio(30) == nil)
+        peso.rada = true
+        let salito = try #require(peso.cambio(30))
+        #expect(abs(salito - 1) < 0.25, "\(salito)")
     }
 
     @Test("Un numero rotto non fa cadere niente")

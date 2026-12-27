@@ -224,26 +224,29 @@ struct Serie {
     }
 
     var giorni: [Giorno] = []
+    /// Una misura che si prende ogni tanto, come il peso: in sette giorni non ce n'è abbastanza, la media ne guarda ventuno.
+    var rada = false
+    var finestra: Int { rada ? 21 : 7 }
     var valori: [Double?] { giorni.map(\.valore) }
     var ultimo: Giorno? { giorni.last { $0.valore != nil } }
     var vuota: Bool { ultimo == nil }
 
-    /// La media dei sette giorni che finiscono in quel punto.
-    func media7(_ i: Int) -> Double? {
+    /// La media dei giorni che finiscono in quel punto.
+    func media(_ i: Int) -> Double? {
         guard giorni.indices.contains(i) else { return nil }
-        let v = giorni[max(0, i - 6)...i].compactMap(\.valore)
-        return v.count >= 3 ? v.reduce(0, +) / Double(v.count) : nil
+        let v = giorni[max(0, i - finestra + 1)...i].compactMap(\.valore)
+        return v.count >= (rada ? 2 : 3) ? v.reduce(0, +) / Double(v.count) : nil
     }
 
     /// Quanto è cambiata la media in tanti giorni.
     func cambio(_ n: Int) -> Double? {
         let fine = giorni.count - 1
-        guard let a = media7(fine), let b = media7(fine - n) else { return nil }
+        guard let a = media(fine), let b = media(fine - n) else { return nil }
         return a - b
     }
 
     func medie(ultimi n: Int) -> [Punto] {
-        (max(0, giorni.count - n - 1)..<giorni.count).compactMap { i in media7(i).map { Punto(ora: giorni[i].id, valore: $0) } }
+        (max(0, giorni.count - n - 1)..<giorni.count).compactMap { i in media(i).map { Punto(ora: giorni[i].id, valore: $0) } }
     }
 }
 
@@ -254,13 +257,21 @@ extension Tendenza {
         let s = Motore.s.storico
         if lunga, let l = s.lungo {
             switch self {
-            case .metrica(let m): if let v = l.metriche[m.rawValue] { return Self.con(v, l.giorni, margine) }
+            case .metrica(let m): if let v = l.metriche[m.rawValue] { return conRada(Self.con(v, l.giorni, margine)) }
             case .durata: return Self.con(l.dormite, l.giorni, margine)
             case .cardio: return Self.con(Self.fatica(l.giorni.count), l.giorni, margine)
             default: break
             }
         }
-        return Self.con(valori(s), s.giorni, margine)
+        return conRada(Self.con(valori(s), s.giorni, margine))
+    }
+
+    /// Chi si pesa quasi ogni giorno ha la media di sette giorni come per tutto il resto.
+    private func conRada(_ s: Serie) -> Serie {
+        guard case .metrica(let m) = self, [.peso, .grasso, .vo2].contains(m) else { return s }
+        var s = s
+        s.rada = s.valori.suffix(21).compactMap { $0 }.count < 10
+        return s
     }
 
     /// Senza calcolare la norma: serve solo a sapere se c'è qualcosa.

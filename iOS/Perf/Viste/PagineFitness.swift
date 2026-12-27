@@ -387,8 +387,8 @@ struct PaginaPiano: View {
             if let s {
                 Vetro(spazio: 14) {
                     HStack {
-                        Dato(nome: "Sedute", valore: "\(s.giorni.flatMap(\.sedute).filter { $0.finita() }.count) di \(s.previste)")
-                        Dato(nome: "Chilometri", valore: "\(Formati.numero(km(s))) di \(Formati.numero(s.kmPrevisti))")
+                        Dato(nome: "Sedute", valore: "\(s.giorni.flatMap(\.sedute).filter { $0.finita() }.count)\(s.previste > 0 ? " di \(s.previste)" : "")")
+                        Dato(nome: "Chilometri", valore: "\(Formati.numero(km(s)))\(s.kmPrevisti > 0 ? " di \(Formati.numero(s.kmPrevisti))" : "")")
                         if let g = s.giorniGara { Dato(nome: "Alla gara", valore: "\(g)", unita: "giorni") }
                     }
                     if s.kmPrevisti > 0 { Barra(quota: km(s) / s.kmPrevisti, colore: .arancio) }

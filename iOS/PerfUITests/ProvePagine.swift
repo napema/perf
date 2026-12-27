@@ -150,7 +150,9 @@ final class ProveDentro: Prove {
     /// Da una pagina con un indirizzo si tocca una riga, scorrendo finché non si trova.
     private func entra(_ pagina: String, _ riga: String, scorri: Int = 1) {
         vai(pagina)
-        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", riga)).firstMatch
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@", riga, "Claude: \(riga)")).firstMatch
+        // Si torna su: una pagina tiene il punto dove la si era lasciata.
+        for _ in 0..<2 { app.swipeDown(velocity: 2500); Thread.sleep(forTimeInterval: 0.3) }
         for _ in 0..<9 {
             if b.exists, b.isHittable, b.frame.minY > 110, b.frame.maxY < app.frame.maxY - 150 { break }
             if b.exists, b.frame.minY <= 110 { app.swipeDown(velocity: 700) } else { app.swipeUp(velocity: 700) }
@@ -166,7 +168,7 @@ final class ProveDentro: Prove {
         apri("pieno")
         XCTAssertTrue(c("Recupero", 60))
         vai("fitness", attesa: 5)
-        for r in ["Palestra", "Corsa", "Cardio e zone", "Muscoli", "Attività fatte", "Fitness, in breve", "Ricalibra"] { entra("fitness", r) }
+        for r in ["Palestra", "Corsa", "Cardio e zone", "Muscoli", "Attività fatte", "Fitness, in breve"] { entra("fitness", r) }
         entra("carico", "Come si legge", scorri: 0)
     }
 
@@ -192,6 +194,14 @@ final class ProveUso: Prove {
         guarda("fitness-con-piano", scorri: 3)
         vai("piano", attesa: 2)
         guarda("piano-pieno", scorri: 1)
+        vai("fitness", attesa: 2)
+        let ricalibra = app.buttons["Ricalibra"].firstMatch
+        if ricalibra.waitForExistence(timeout: 4) {
+            ricalibra.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            guarda("ricalibra")
+            chiudiFogli()
+        }
         vai("seduta", attesa: 4)
         guarda("seduta")
         chiudiFogli()

@@ -205,7 +205,7 @@ struct VistaTendenza: View {
     private func analisi(_ s: Serie) -> some View {
         Sezione(titolo: "Dove sta andando") {
             Vetro(spazio: 0) {
-                ForEach([3, 7, 14, 30, 90].filter { $0 < s.giorni.count - 3 }, id: \.self) { n in
+                ForEach([3, 7, 14, 30, 90].filter { $0 < s.giorni.count - 3 && (!s.rada || $0 >= 14) }, id: \.self) { n in
                     let d = s.cambio(n), punti = s.medie(ultimi: n)
                     let fermo = d.map { abs($0) < voce.margine * 0.25 } ?? true
                     let colore: Color = fermo || voce.su == nil ? .azzurro : ((d ?? 0) > 0) == voce.su ? .verde : .arancio
@@ -224,7 +224,7 @@ struct VistaTendenza: View {
                     .accessibilityElement(children: .combine)
                     if n != 90, n < s.giorni.count - 3 { Divider().opacity(0.35) }
                 }
-                Text("Media degli ultimi 7 giorni, confrontata con quella di allora.").font(.caption).foregroundStyle(.secondary).padding(.top, 10)
+                Text("Media degli ultimi \(s.finestra) giorni, confrontata con quella di allora.").font(.caption).foregroundStyle(.secondary).padding(.top, 10)
             }
         }
     }
