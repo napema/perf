@@ -245,6 +245,12 @@ struct VistaChiedi: View {
             TextField(chi == .claude ? "Scrivi a Claude" : "Chiedi ai tuoi dati", text: $testo, axis: .vertical)
                 .lineLimit(1...4).focused($attivo).submitLabel(.send)
                 .onSubmit(manda)
+                // In un campo che cresce il tasto della tastiera va a capo e basta: qui deve mandare.
+                .onChange(of: testo) { prima, ora in
+                    guard ora == prima + "\n" else { return }
+                    testo = prima
+                    if !prima.isEmpty { manda() }
+                }
             Button {
                 if scrive { ferma() } else { manda() }
             } label: {
