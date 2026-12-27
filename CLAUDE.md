@@ -76,7 +76,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   che Salute non ha risposto (telefono bloccato) e il valore di prima resta; vuoto vuol dire che il dato non c'è più. Mai confondere i due.
 - **Da chiusa** prima partono i numeri e il widget, poi il resto. `Core/Registro.swift` tiene le ultime sveglie e si vede in Fonti dei dati. `Core/Azione.swift` dà a
   Comandi rapidi l'azione Aggiorna Perf. Decide iOS quando svegliare l'app: mai promettere che sia immediato.
-- **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato.
+- **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato, anche se i due non hanno giorni insieme (`Polso.salto`).
   L'app Google Health scrive in Salute sonno, battito, passi e allenamenti (si accende lì, di norma è spenta), non la HRV. Con il bracciale vicino
   scrive da sola circa ogni quarto d'ora, e questo sveglia Perf: Garmin invece va aperto.
 - **Fitbit da Google** (`Core/Google.swift`): Perf legge la Google Health API dal telefono, sola lettura, con PKCE e il codice cliente iOS che l'utente scrive in Fonti dei dati.
@@ -146,10 +146,11 @@ Sul PC (Windows) non c'è Swift: si compila su GitHub.
   riguarda ancora la vecchia. Si avviano a mano dal sito. Gli artifact lì sono privati.
 - **Prima di una build si lanciano le prove**: Codemagic, `Prove di Perf` (`strumenti/prova.sh`). `iOS/PerfTests` è la logica, `iOS/PerfUITests` apre ogni pagina con
   giorni inventati (`Core/Prova.swift`, solo in Debug) e una Life finta (`strumenti/life-finta.py`): mai il database vero. Le foto hanno le icone di Gaal, restano negli artifact privati.
-- **Gratis e subito, su Linux**: `gh workflow run prova.yml --ref <ramo> -f mac=no` prova le formule e i conti dell'app (`strumenti/prova-linux.sh`: i file veri di
-  `Core`, con le poche parti di iOS imitate in `strumenti/linux`), compreso il Fitbit contro un Google finto e giorni a caso. Si lancia a ogni modifica dei conti.
-- Lo stesso workflow con `mac=xcode-27` chiede un Mac gratuito di GitHub per le pagine: può restare in fila per ore. Le foto escono cifrate con `strumenti/foto.crt`,
-  la chiave privata non sta nella repo.
+- **Gratis e subito, su Linux**: `gh workflow run prova.yml --ref <ramo> -f mac=no` (`strumenti/prova-linux.sh`, circa sette minuti). Girano i file veri di `Core`: motore, Life, chat,
+  lavori, momenti, avvisi, widget, andamenti e Fitbit. Solo iOS e Salute sono imitati (`strumenti/linux`), Life, Claude e Google sono `life-finta.py`. Quello che cambia con l'ora si rifà
+  in sette momenti del giorno, e il registro stampa gli avvisi come si leggeranno (`ALLE`). Si lancia a ogni modifica della logica: una prova nuova va in `ProveVita.swift`.
+- Lo stesso workflow con `mac=xcode-27`, `macos-26` o `macos-latest` chiede un Mac gratuito di GitHub per le pagine. Se in 15 minuti non se ne libera uno GitHub annulla: si rilancia con
+  `gh run rerun <id> --failed`. Le foto escono cifrate con `strumenti/foto.crt`, la chiave privata non sta nella repo.
 - **Codemagic ha 250 minuti gratis al mese**: una build ne costa circa 4, le prove delle pagine più di 15. Prima di lanciarle si guarda quanti ne restano. Mai il pagamento a consumo.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
