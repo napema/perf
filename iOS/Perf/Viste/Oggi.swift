@@ -250,11 +250,11 @@ private struct Monitor: View {
 
     var body: some View {
         let s = Motore.s.storico
-        let letti = g.parametri.compactMap(\.posizione)
         // Le ore dormite si confrontano come le altre misure.
         let fine = s.indice(g.giorno) ?? s.dormite.count
         let fascia = Parametro.fascia(Array(s.dormite.prefix(fine).suffix(30)), margine: 0.5)
         let sonno = Parametro(metrica: .esercizio, valore: g.notte?.dormite, basso: fascia?.0, alto: fascia?.1)
+        let letti = ([sonno] + g.parametri).compactMap(\.posizione)
         Sezione(titolo: "Monitor della salute", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) in norma") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 NavigationLink(value: Punteggio.sonno) {
