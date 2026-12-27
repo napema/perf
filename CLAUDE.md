@@ -37,6 +37,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Avvisi, un solo proprietario per argomento**: Life manda task, impegni e Rank; Perf corpo, allenamento e pasti (`Core/Avvisi.swift`). Locali, in italiano, tre o quattro
   al giorno, lontani fra loro e dai promemoria di Life. Ognuno apre la sua pagina con un indirizzo `perf://`, che passa sempre da `Core/Giro.swift`.
   Gli id cominciano con `perf.`: tutto il resto in coda è della vecchia app e si toglie a ogni avvio.
+  Da avvisi e widget (`daFuori`) si chiudono i fogli aperti e le tab ripartono dalla radice; un allenamento in corso non si chiude mai da solo.
 - **Widget**: `iOS/PerfWidget` (uno per misura, più La giornata, Riserva di energia e Claude) legge il file che scrive `Core/Riquadro.swift` nel gruppo in comune.
 - **Claude ha la precedenza ovunque**, deciso dall'utente: `perf_letture` ha l'analisi di ogni pagina, le frasi delle
   misure e i consigli per seduta; `perf_piano` il risultato di Ricalibra; `perf_memoria` quello che l'utente vuole
@@ -151,6 +152,8 @@ Sul PC (Windows) non c'è Swift: si compila su GitHub.
   in sette momenti del giorno, e il registro stampa gli avvisi come si leggeranno (`ALLE`). Si lancia a ogni modifica della logica: una prova nuova va in `ProveVita.swift`.
 - Lo stesso workflow con `mac=xcode-27`, `macos-26` o `macos-latest` chiede un Mac gratuito di GitHub per le pagine. Se in 15 minuti non se ne libera uno GitHub annulla: si rilancia con
   `gh run rerun <id> --failed`. Le foto escono cifrate con `strumenti/foto.crt`, la chiave privata non sta nella repo.
+- Nelle prove delle pagine Salute sta in memoria (`-salutefinta`, `Prova.Memoria`): il foglio dei permessi del simulatore non è affidabile. La Salute vera ha una prova sua, `ProveSalute`.
+  Perché una prova non passa sta in `prova-esiti.log`, con file e riga; `prova-ferma.log` dice quando le pagine non hanno risposto. Un giro è verde solo se `conclusion` è `success`.
 - **Codemagic ha 250 minuti gratis al mese**: una build ne costa circa 4, le prove delle pagine più di 15. Prima di lanciarle si guarda quanti ne restano. Mai il pagamento a consumo.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
