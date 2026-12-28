@@ -239,6 +239,7 @@ struct ProveVita {
         for (i, g) in s.giorni.suffix(40).enumerated() { d.segna("lettura", i % 2 == 0 ? 1 : 0, g) }
         let e = try #require(d.effetti(s).first { $0.id == "lettura" })
         #expect(e.pronto && e.si >= 15 && e.no >= 15 && (e.recupero?.valore.isFinite ?? false) && (e.recupero?.margine ?? -1) >= 0)
+        #expect((e.recupero?.mediaSi.isFinite ?? false) && (e.recupero?.mediaNo.isFinite ?? false))
         await Invio.s.manda(subito: true)
         if case .errore(let x) = Invio.s.stato { Issue.record("\(x)") }
         let p = try await Rete.s.righe("riepiloghi", "select=dati&modulo=eq.perf", da: 0, a: 0)

@@ -60,7 +60,7 @@ final class Invio {
     static func riepilogo(_ g: Giornata, _ s: Storico, effetti: [Effetto], diario: Diario.Dati, eta: EtaBiologica.Esito?, esami: [Esame: Double]) -> J {
         var o: [String: J] = [
             "modulo": "Perf",
-            "nota": .str("Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'app dell'orologio (è in orologio.app); la palestra viene da Life. Se orologio.fermo è vero, quell'app non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprirla. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato. Garmin Connect non passa ad Apple Salute HRV, respiro, ossigeno e VO2 max; Google Health non passa la HRV. Se mancano è per questo. \(Google.s.collegato ? "La HRV arriva dal Fitbit, letta da Google: conta solo quella, e nei primi giorni non c'è ancora una fascia abituale." : "La HRV c'è solo nei giorni in cui è stata scritta a mano.") In effetti_sul_giorno_dopo usa come effetto vero solo le voci con chiaro vero (e solo la misura con recupero_chiaro o sonno_chiaro vero): gli altri scarti possono essere un caso e non vanno presentati come fatti."),
+            "nota": .str("Salute e prestazione, calcolate dall'app Perf dai dati di Apple Salute, dove li scrive l'app dell'orologio (è in orologio.app); la palestra viene da Life. Se orologio.fermo è vero, quell'app non sincronizza e i giorni recenti sono incompleti: dillo, e di' di aprirla. Punteggi da 0 a 100: recupero 0-33 basso, 34-66 medio, 67-100 alto; sforzo quanto è stata pesante la giornata; energia quanta ne resta adesso; stress più basso è meglio. Un dato assente non è zero: non è stato misurato. Garmin Connect non passa ad Apple Salute HRV, respiro, ossigeno e VO2 max; Google Health non passa la HRV. Se mancano è per questo. \(Google.s.collegato ? "La HRV arriva dal Fitbit, letta da Google: conta solo quella, e nei primi giorni non c'è ancora una fascia abituale." : "La HRV c'è solo nei giorni in cui è stata scritta a mano.") In effetti_sul_giorno_dopo usa come effetto vero solo le voci con chiaro vero (e solo la misura con recupero_chiaro, sonno_chiaro, hrv_chiaro o riposo_chiaro vero): gli altri scarti possono essere un caso e non vanno presentati come fatti."),
             "oggi": giorno(g),
             "ultimi_giorni": .arr(giorni(s, 60)),
             "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
@@ -118,6 +118,16 @@ final class Invio {
                 r["sonno_punti"] = tondo(x.valore, 1)
                 r["sonno_margine"] = tondo(x.margine, 1)
                 r["sonno_chiaro"] = .bool(x.chiaro)
+            }
+            if let x = e.hrv {
+                r["hrv_ms"] = tondo(x.valore, 1)
+                r["hrv_margine"] = tondo(x.margine, 1)
+                r["hrv_chiaro"] = .bool(x.chiaro)
+            }
+            if let x = e.riposo {
+                r["riposo_bpm"] = tondo(x.valore, 1)
+                r["riposo_margine"] = tondo(x.margine, 1)
+                r["riposo_chiaro"] = .bool(x.chiaro)
             }
             return .obj(r)
         })

@@ -14,6 +14,8 @@ final class Giro {
     var registra = false
     var chiedi = false
     var diario = false
+    /// Quale scheda aprire nel diario: 0 Oggi, 1 Effetti.
+    var paginaDiario = 0
     /// Una domanda da mandare subito, o l'inizio di una frase da completare.
     var domanda: String?
     var bozza: String?
@@ -42,6 +44,11 @@ final class Giro {
         chiedi = true
     }
 
+    func apriDiario(effetti: Bool = false) {
+        paginaDiario = effetti ? 1 : 0
+        diario = true
+    }
+
     func apri(_ u: URL) {
         if u.isFileURL { return traccia(u) }
         guard u.scheme == "perf" else { return }
@@ -63,12 +70,13 @@ final class Giro {
     }
 
     private func porta(_ pagina: String, _ id: String, _ daFuori: Bool) {
-        if daFuori, !["chiedi", "registra", "diario"].contains(pagina) { radici += 1 }
+        if daFuori, !["chiedi", "registra", "diario", "effetti"].contains(pagina) { radici += 1 }
         (registra, chiedi, diario) = (false, false, false)
         switch pagina {
         case "chiedi": chiedi = true
         case "registra": registra = true
-        case "diario": diario = true
+        case "diario": paginaDiario = 0; diario = true
+        case "effetti": paginaDiario = 1; diario = true
         case "biologia": scheda = .biologia
         case "pasti": scheda = .pasti
         case "fitness": sopraFitness(nil)

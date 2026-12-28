@@ -37,16 +37,27 @@ struct Voce: Codable, Hashable, Identifiable {
     ]
 }
 
-/// Quanto una voce sposta il recupero o il sonno del giorno dopo.
+/// Quanto una voce sposta recupero, sonno, HRV o battito a riposo del giorno dopo.
 struct Effetto: Identifiable, Hashable {
     /// Differenza media tra giorni sì e giorni no, con margine di incertezza al 95 per cento (intervallo di Welch).
     struct Scarto: Hashable {
         var valore: Double
         var margine: Double
+        var mediaSi: Double
+        var mediaNo: Double
         var da: Double { valore - margine }
         var a: Double { valore + margine }
         /// Vero quando l'intervallo non tocca lo zero.
         var chiaro: Bool { da > 0 || a < 0 }
+    }
+
+    struct Segnale: Hashable, Identifiable {
+        var nome: String
+        var scarto: Scarto
+        var unita: String
+        var meglioSu: Bool
+        var sogliaPiccolo: Double
+        var id: String { nome }
     }
 
     var id: String
@@ -54,11 +65,28 @@ struct Effetto: Identifiable, Hashable {
     var simbolo: String
     var recupero: Scarto?
     var sonno: Scarto?
+    var hrv: Scarto? = nil
+    var riposo: Scarto? = nil
     var si: Int
     var no: Int
     static let minimo = 5
-    var pronto: Bool { si >= Self.minimo && no >= Self.minimo && (recupero != nil || sonno != nil) }
-    var chiaro: Bool { (recupero?.chiaro ?? false) || (sonno?.chiaro ?? false) }
+    var pronto: Bool { si >= Self.minimo && no >= Self.minimo && (recupero != nil || sonno != nil || hrv != nil || riposo != nil) }
+    var chiaro: Bool { [recupero, sonno, hrv, riposo].contains { $0?.chiaro == true } }
+
+    var segnali: [Segnale] {
+        var l: [Segnale] = []
+        if let r = recupero { l.append(Segnale(nome: "Recupero", scarto: r, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
+        if let s = sonno { l.append(Segnale(nome: "Sonno", scarto: s, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
+        if let h = hrv { l.append(Segnale(nome: "HRV", scarto: h, unita: " ms", meglioSu: true, sogliaPiccolo: 1)) }
+        if let b = riposo { l.append(Segnale(nome: "A riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5)) }
+        return l
+    }
+
+    /// Il segnale più forte fra quelli chiari (o fra tutti se nessuno è chiaro).
+    var principale: Segnale? {
+        let pool = chiaro ? segnali.filter(\.scarto.chiaro) : segnali
+        return pool.max { abs($0.scarto.valore) * ($0.meglioSu ? 1 : 3) < abs($1.scarto.valore) * ($1.meglioSu ? 1 : 3) }
+    }
 
     static func scarto(_ a: [Double], _ b: [Double]) -> Scarto? {
         guard a.count >= minimo, b.count >= minimo else { return nil }
@@ -68,12 +96,12 @@ struct Effetto: Identifiable, Hashable {
         let v2 = b.reduce(0) { $0 + ($1 - m2) * ($1 - m2) } / (n2 - 1)
         let e1 = v1 / n1, e2 = v2 / n2, se2 = e1 + e2, diff = m1 - m2
         guard diff.isFinite, se2.isFinite else { return nil }
-        if se2 <= 0 { return Scarto(valore: diff, margine: 0) }
+        if se2 <= 0 { return Scarto(valore: diff, margine: 0, mediaSi: m1, mediaNo: m2) }
         let denom = (e1 * e1) / (n1 - 1) + (e2 * e2) / (n2 - 1)
         let gradi = denom > 0 ? (se2 * se2) / denom : min(n1, n2) - 1
         let margine = t95(gradi) * se2.squareRoot()
         guard margine.isFinite else { return nil }
-        return Scarto(valore: diff, margine: margine)
+        return Scarto(valore: diff, margine: margine, mediaSi: m1, mediaNo: m2)
     }
 
     /// Valore critico bilaterale della t di Student al 95 per cento.
@@ -150,8 +178,10 @@ final class Diario {
         salva()
     }
 
-    func crea(_ nome: String, momento: Voce.Momento) {
-        dati.voci.append(Voce(id: UUID().uuidString, nome: nome, simbolo: "circle.hexagongrid.fill", tipo: .siNo, momento: momento))
+    func crea(_ nome: String, momento: Voce.Momento, simbolo: String = "sparkles", tipo: Voce.Tipo = .siNo, unita: String = "", passo: Double = 1, soglia: Double = 1) {
+        let p = tipo == .quantita ? max(0.5, passo) : 1
+        let s = tipo == .siNo ? 1 : tipo == .scala ? min(5, max(1, soglia)) : max(0.5, soglia)
+        dati.voci.append(Voce(id: UUID().uuidString, nome: nome, simbolo: simbolo, tipo: tipo, momento: momento, unita: tipo == .quantita ? unita : "", passo: p, soglia: s))
         salva()
     }
 
@@ -196,15 +226,21 @@ final class Diario {
     func effetti(_ storico: Storico) -> [Effetto] {
         let giorni = storico.giorni.map { Formati.iso($0) }
         let recupero = storico.serie(.recupero), sonno = storico.serie(.sonno)
+        let hrv = storico.serie(.hrv), riposo = storico.serie(.riposo)
+        let haHrv = hrv.count == giorni.count, haRiposo = riposo.count == giorni.count
         guard giorni.count == recupero.count, giorni.count == sonno.count, giorni.count > 1 else { return [] }
 
         func confronta(_ id: String, _ nome: String, _ simbolo: String, _ si: (Int) -> Bool?) -> Effetto {
-            var r: [Bool: [Double]] = [:], s: [Bool: [Double]] = [:], quanti = [true: 0, false: 0]
+            var r: [Bool: [Double]] = [:], s: [Bool: [Double]] = [:], h: [Bool: [Double]] = [:], b: [Bool: [Double]] = [:], quanti = [true: 0, false: 0]
             for i in 0..<(giorni.count - 1) {
-                guard let v = si(i), recupero[i + 1] != nil || sonno[i + 1] != nil else { continue }
+                let rh = haHrv ? hrv[i + 1] : nil
+                let rb = haRiposo ? riposo[i + 1] : nil
+                guard let v = si(i), recupero[i + 1] != nil || sonno[i + 1] != nil || rh != nil || rb != nil else { continue }
                 quanti[v, default: 0] += 1
                 if let x = recupero[i + 1] { r[v, default: []].append(x) }
                 if let x = sonno[i + 1] { s[v, default: []].append(x) }
+                if let x = rh { h[v, default: []].append(x) }
+                if let x = rb { b[v, default: []].append(x) }
             }
             return Effetto(
                 id: id,
@@ -212,6 +248,8 @@ final class Diario {
                 simbolo: simbolo,
                 recupero: Effetto.scarto(r[true] ?? [], r[false] ?? []),
                 sonno: Effetto.scarto(s[true] ?? [], s[false] ?? []),
+                hrv: Effetto.scarto(h[true] ?? [], h[false] ?? []),
+                riposo: Effetto.scarto(b[true] ?? [], b[false] ?? []),
                 si: quanti[true] ?? 0,
                 no: quanti[false] ?? 0
             )
@@ -222,9 +260,11 @@ final class Diario {
         }
         // Quello che si sa già senza segnarlo.
         let passi = storico.serie(.passi)
-        let allenati = Set(storico.allenamenti.map { Formati.iso($0.inizio) })
-        esito.append(confronta("auto.passi", "Più di 8.000 passi", "shoeprints.fill") { i in passi[i].map { $0 >= 8000 } })
-        esito.append(confronta("auto.allenamento", "Giorno di allenamento", "figure.run") { i in passi[i] == nil ? nil : allenati.contains(giorni[i]) })
+        if passi.count == giorni.count {
+            let allenati = Set(storico.allenamenti.map { Formati.iso($0.inizio) })
+            esito.append(confronta("auto.passi", "Più di 8.000 passi", "shoeprints.fill") { i in passi[i].map { $0 >= 8000 } })
+            esito.append(confronta("auto.allenamento", "Giorno di allenamento", "figure.run") { i in passi[i] == nil ? nil : allenati.contains(giorni[i]) })
+        }
         let letto = storico.letto
         if letto.count == giorni.count {
             esito.append(confronta("auto.letto", "A letto prima di mezzanotte", "bed.double.fill") { i in letto[i + 1].map { $0 < 24 } })
@@ -235,12 +275,17 @@ final class Diario {
             guard let prima = fatte.filter({ $0.value.contains(id) }).keys.min() else { continue }
             esito.append(confronta("life.\(id)", nome, "checkmark.seal.fill") { i in giorni[i] < prima ? nil : fatte[giorni[i]]?.contains(id) ?? false })
         }
+        func forza(_ s: Effetto.Scarto?, fattore: Double = 1, soloChiari: Bool) -> Double {
+            guard let s, !soloChiari || s.chiaro else { return 0 }
+            return abs(s.valore) * fattore
+        }
         func peso(_ e: Effetto) -> Double {
-            let r = e.recupero, s = e.sonno
-            if e.chiaro {
-                return max(r?.chiaro == true ? abs(r!.valore) : 0, s?.chiaro == true ? abs(s!.valore) : 0)
-            }
-            return max(abs(r?.valore ?? 0), abs(s?.valore ?? 0))
+            max(
+                forza(e.recupero, soloChiari: e.chiaro),
+                forza(e.sonno, soloChiari: e.chiaro),
+                forza(e.hrv, soloChiari: e.chiaro),
+                forza(e.riposo, fattore: 3, soloChiari: e.chiaro)
+            )
         }
         return esito.sorted {
             if $0.chiaro != $1.chiaro { return $0.chiaro }

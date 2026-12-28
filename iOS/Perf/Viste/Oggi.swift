@@ -140,7 +140,9 @@ private struct Corpo: View {
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         ForEach(ordine.visibili) { pezzo($0) }
         VStack(spacing: 12) {
-            Button { tocco(); Giro.s.diario = true } label: { porta("Diario", "book") }
+            if ordine.nascosti.contains(.abitudini) {
+                Button { tocco(); Giro.s.apriDiario() } label: { porta("Diario", "book") }
+            }
             NavigationLink { TutteLeMisure() } label: { porta("Tutte le categorie", "square.grid.2x2") }
             Button { tocco(); modifica = true } label: { porta("Modifica Oggi", "slider.horizontal.3") }
         }
@@ -157,6 +159,7 @@ private struct Corpo: View {
                 NavigationLink(value: Punteggio.stress) { Mezza(p: .stress, v: g.stress, punti: g.curvaStress) }
             }
             .buttonStyle(.plain)
+        case .abitudini: SchedaAbitudini(giorno: g.giorno)
         case .stasera: if oggi, g.ritmo != nil { Stasera(g: g) }
         case .monitor: Monitor(g: g)
         case .carico: if oggi { Sezione(titolo: "Carico") { SchedaCarico() } }
@@ -182,11 +185,12 @@ final class OrdineOggi {
     static let s = OrdineOggi()
 
     enum Pezzo: String, CaseIterable, Identifiable {
-        case energia, stasera, monitor, carico, sequenza, movimento
+        case energia, abitudini, stasera, monitor, carico, sequenza, movimento
         var id: String { rawValue }
         var nome: String {
             switch self {
             case .energia: "Energia e stress"
+            case .abitudini: "Abitudini ed effetti"
             case .stasera: "Per dormire bene stanotte"
             case .monitor: "Monitor della salute"
             case .carico: "Carico"
@@ -203,7 +207,19 @@ final class OrdineOggi {
     private init() {
         let d = UserDefaults.standard
         let letti = (d.stringArray(forKey: "perf.oggi.ordine") ?? []).compactMap(Pezzo.init)
-        ordine = letti + Pezzo.allCases.filter { !letti.contains($0) }
+        if letti.isEmpty {
+            ordine = Pezzo.allCases
+        } else {
+            var completo = letti
+            for p in Pezzo.allCases where !completo.contains(p) {
+                if p == .abitudini, let i = completo.firstIndex(of: .energia) {
+                    completo.insert(p, at: i + 1)
+                } else {
+                    completo.append(p)
+                }
+            }
+            ordine = completo
+        }
         nascosti = Set((d.stringArray(forKey: "perf.oggi.nascosti") ?? []).compactMap(Pezzo.init))
     }
 
@@ -245,6 +261,141 @@ private func porta(_ nome: String, _ simbolo: String) -> some View {
     .padding(16)
     .contentShape(Rectangle())
     .scheda(viva: true)
+}
+
+/// Le abitudini e i loro effetti più evidenti, subito in Home.
+private struct SchedaAbitudini: View {
+    let giorno: Date
+
+    var body: some View {
+        let tutti = Diario.s.effetti(Motore.s.storico)
+        let pronti = tutti.filter(\.pronto)
+        let chiari = pronti.filter(\.chiaro)
+        let incerti = pronti.filter { !$0.chiaro }
+        let inArrivo = tutti.filter { !$0.pronto && $0.si + $0.no > 0 }.sorted { min($0.si, 5) + min($0.no, 5) > min($1.si, 5) + min($1.no, 5) }
+        let segnate = Diario.s.segnate(giorno)
+        let oggi = Calendar.current.isDateInToday(giorno)
+        let nota = chiari.isEmpty ? nil : chiari.count == 1 ? "1 effetto chiaro" : "\(chiari.count) effetti chiari"
+
+        Sezione(titolo: "Abitudini ed effetti", nota: nota) {
+            Vetro(spazio: 14) {
+                Button {
+                    tocco()
+                    Giro.s.apriDiario(effetti: true)
+                } label: {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Intestazione(
+                            oggetto: .natura,
+                            titolo: !chiari.isEmpty ? "Che cosa sposta i tuoi dati" : !incerti.isEmpty ? "Effetti ancora incerti" : "Effetti in arrivo",
+                            freccia: true
+                        )
+                        if !chiari.isEmpty {
+                            ForEach(chiari.prefix(3)) { rigaChiara($0) }
+                        } else if !incerti.isEmpty {
+                            ForEach(incerti.prefix(2)) { rigaIncerta($0) }
+                            Text("Gli scarti finora possono essere un caso.").font(.caption).foregroundStyle(.secondary)
+                        } else if !inArrivo.isEmpty {
+                            ForEach(inArrivo.prefix(2)) { rigaArrivo($0) }
+                        } else {
+                            Text("Segna le tue abitudini ogni giorno per vedere come spostano recupero, sonno, HRV e battito.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Divider().opacity(0.45)
+
+                HStack(spacing: 10) {
+                    Text(oggi ? (segnate == 0 ? "Oggi non hai segnato nulla" : segnate == 1 ? "Oggi: 1 abitudine segnata" : "Oggi: \(segnate) abitudini segnate") : "Segnate: \(segnate)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 6)
+                    Button {
+                        tocco()
+                        Giro.s.apriDiario(effetti: false)
+                    } label: {
+                        Label(oggi ? (segnate == 0 ? "Segna oggi" : "Segna") : "Apri", systemImage: "checklist")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.verde)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color.verde.opacity(0.16), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func rigaChiara(_ e: Effetto) -> some View {
+        let p = e.principale
+        let tinta = p.map { colore($0) } ?? Color.verde
+        return HStack(spacing: 10) {
+            Image(systemName: e.simbolo).font(.caption.weight(.semibold)).foregroundStyle(tinta)
+                .frame(width: 30, height: 30).background(tinta.opacity(0.14), in: .circle)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(e.nome).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text("\(e.si) sì, \(e.no) no").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 6)
+            if let p { pillola(p, tinta: tinta) }
+        }
+    }
+
+    private func rigaIncerta(_ e: Effetto) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: e.simbolo).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .frame(width: 30, height: 30).background(Color.primary.opacity(0.08), in: .circle)
+            Text(e.nome).font(.subheadline.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 6)
+            if let p = e.principale { pillola(p, tinta: .secondary) }
+        }
+    }
+
+    private func rigaArrivo(_ e: Effetto) -> some View {
+        let si = min(e.si, Effetto.minimo), no = min(e.no, Effetto.minimo)
+        let frazione = Double(si + no) / Double(Effetto.minimo * 2)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(e.nome, systemImage: e.simbolo).font(.subheadline).lineLimit(1)
+                Spacer(minLength: 6)
+                Text("\(si)/5 sì, \(no)/5 no").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.10))
+                    Capsule().fill(Color.verde.opacity(0.85)).frame(width: max(4, g.size.width * frazione))
+                }
+            }
+            .frame(height: 5)
+        }
+    }
+
+    private func colore(_ s: Effetto.Segnale) -> Color {
+        let v = s.scarto.valore
+        guard s.scarto.chiaro, abs(v) >= s.sogliaPiccolo else { return .secondary }
+        let buono = s.meglioSu ? (v > 0) : (v < 0)
+        return buono ? .verde : .arancio
+    }
+
+    private func pillola(_ s: Effetto.Segnale, tinta: Color) -> some View {
+        let v = s.scarto.valore
+        let icona = !s.scarto.chiaro ? "plusminus" : abs(v) < s.sogliaPiccolo ? "equal" : v > 0 ? "arrow.up.right" : "arrow.down.right"
+        let dec = s.meglioSu ? 0 : 1
+        return HStack(spacing: 4) {
+            Image(systemName: icona).font(.caption2.weight(.bold))
+            Text("\(s.nome) \(v > 0 ? "+" : "")\(Formati.numero(v, decimali: dec))\(s.unita)").font(.caption.weight(.semibold)).monospacedDigit()
+        }
+        .foregroundStyle(tinta)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(tinta.opacity(0.14), in: .capsule)
+        .lineLimit(1)
+    }
 }
 
 /// Il monitor della salute: ogni misura della notte contro la sua norma.

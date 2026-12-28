@@ -66,8 +66,10 @@ const st=L.LAVORI.stima.leggi({voci:[{nome:'Pasta',porzione:'100 g',kcal:'355.4'
 assert.equal(L.LAVORI.idee.leggi({idee:[{nome:'x',voci:[{nome:'a'}]},{nome:'y',voci:[]}]}).idee.length,1);
 const nu=L.LAVORI.seduta.leggi({seduta:{tipo:'corsa',titolo:'Facile',minuti:30,passi:[{nome:'a'}],versioneMinima:{titolo:'m',minuti:15}}},{id:'q',data:g,ora:'18:00'}).seduta; assert.equal(nu.uid,'perf-q'); assert.equal(nu.data,g); assert.equal(nu.versioneMinima.minuti,15); assert.throws(()=>L.LAVORI.seduta.leggi({seduta:{tipo:'corsa',titolo:'x',minuti:30}},{id:'q',data:g}));
 // Gli effetti del diario: solo quelli chiari vanno usati come fatti.
-assert.equal(L.VERSIONE, 10);
+assert.equal(L.VERSIONE, 11);
 assert.match(L.REGOLE, /effetti_sul_giorno_dopo/);
+assert.match(L.REGOLE, /hrv_chiaro/);
+assert.match(L.REGOLE, /riposo_chiaro/);
 assert.match(L.REGOLE, /chiaro/);
 assert.match(L.chiediSalute, /"diario".*chiaro/);
 console.log('ok letture, piano, momenti e memoria');

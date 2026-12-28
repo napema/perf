@@ -73,7 +73,7 @@ struct Schede: View {
         .tabViewBottomAccessory { BarraChiedi() }
         .sheet(isPresented: $giro.registra) { VistaRegistra().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $giro.chiedi) { VistaChiedi() }
-        .sheet(isPresented: $giro.diario) { NavigationStack { VistaDiario() } }
+        .sheet(isPresented: $giro.diario) { NavigationStack { VistaDiario(iniziale: giro.paginaDiario) } }
         .alert("Traccia non aggiunta", isPresented: Binding(get: { giro.erroreTraccia != nil }, set: { if !$0 { giro.erroreTraccia = nil } })) {} message: { Text(giro.erroreTraccia ?? "") }
         .onOpenURL { giro.apri($0) }
     }

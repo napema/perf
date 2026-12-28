@@ -233,6 +233,8 @@ enum Contesto {
             var t = x.nome + ":"
             if let r = x.recupero, r.chiaro { t += " recupero del giorno dopo \(Formati.numero(r.valore, decimali: 1)) punti" }
             if let s = x.sonno, s.chiaro { t += " sonno \(Formati.numero(s.valore, decimali: 1)) punti" }
+            if let h = x.hrv, h.chiaro { t += " HRV \(Formati.numero(h.valore, decimali: 1)) ms" }
+            if let b = x.riposo, b.chiaro { t += " battito a riposo \(Formati.numero(b.valore, decimali: 1)) bpm" }
             return t + " (\(x.si) giorni sì, \(x.no) no)."
         }.joined(separator: " ")
     }

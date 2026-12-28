@@ -184,6 +184,7 @@ struct ProveTesti {
         // Scarto netto positivo: l'intervallo non tocca lo zero.
         let netto = try #require(Effetto.scarto([80, 82, 79, 81, 78], [60, 62, 59, 61, 58]))
         #expect(netto.chiaro && netto.da > 0 && abs(netto.valore - 20) < 0.01)
+        #expect(abs(netto.mediaSi - 80) < 0.01 && abs(netto.mediaNo - 60) < 0.01)
         // Media +9 ma molto dispersa: l'intervallo tocca lo zero.
         let caso = try #require(Effetto.scarto([92, 38, 86, 34, 70], [52, 58, 54, 56, 55]))
         #expect(!caso.chiaro && caso.da <= 0 && caso.a >= 0)
@@ -215,16 +216,26 @@ struct ProveTesti {
         for i in 0..<5 { rec[16 + i] = 60 }
         s.punteggi[Punteggio.recupero.rawValue] = rec
         s.punteggi[Punteggio.sonno.rawValue] = son
+        var hrv = Array<Double?>(repeating: 60, count: 21)
+        var riposo = Array<Double?>(repeating: 55, count: 21)
+        for i in 1...5 {
+            hrv[i] = 72
+            riposo[i] = 51
+        }
+        s.metriche[Metrica.hrv.rawValue] = hrv
+        s.metriche[Metrica.riposo.rawValue] = riposo
         s.metriche[Metrica.passi.rawValue] = Array(repeating: nil, count: 21)
 
         // Crea e pulisce le voci temporanee dopo il controllo.
-        d.crea(primaChiara, momento: .sera)
+        d.crea(primaChiara, momento: .sera, simbolo: "snowflake", tipo: .quantita, unita: "min", passo: 1, soglia: 1)
         d.crea(primaIncerta, momento: .sera)
-        guard let idChiara = d.dati.voci.last(where: { $0.nome == primaChiara })?.id,
+        guard let voceChiara = d.dati.voci.last(where: { $0.nome == primaChiara }),
               let idIncerta = d.dati.voci.last(where: { $0.nome == primaIncerta })?.id else {
             Issue.record("Voci di prova non create")
             return
         }
+        let idChiara = voceChiara.id
+        #expect(voceChiara.simbolo == "snowflake" && voceChiara.tipo == .quantita && voceChiara.unita == "min")
         defer {
             for i in 0..<20 {
                 d.segna(idChiara, nil, base[i])
@@ -238,6 +249,9 @@ struct ProveTesti {
         let eC = try #require(effetti.first { $0.id == idChiara })
         let eI = try #require(effetti.first { $0.id == idIncerta })
         #expect(eC.chiaro && !eI.chiaro)
+        #expect(eC.hrv?.chiaro == true && abs((eC.hrv?.valore ?? 0) - 12) < 0.01)
+        #expect(eC.riposo?.chiaro == true && abs((eC.riposo?.valore ?? 0) + 4) < 0.01)
+        #expect(eC.principale != nil && eC.segnali.count == 4)
         let idxC = try #require(effetti.firstIndex { $0.id == idChiara })
         let idxI = try #require(effetti.firstIndex { $0.id == idIncerta })
         #expect(idxC < idxI)
@@ -249,6 +263,8 @@ struct ProveTesti {
         let testi = j.testoJSON
         #expect(testi.contains("\"chiaro\":true") && testi.contains("\"chiaro\":false"))
         #expect(testi.contains("\"recupero_chiaro\"") && testi.contains("\"recupero_margine\""))
+        #expect(testi.contains("\"hrv_ms\"") && testi.contains("\"hrv_chiaro\""))
+        #expect(testi.contains("\"riposo_bpm\"") && testi.contains("\"riposo_chiaro\""))
         for x in ["nan", "inf", "Optional"] { #expect(!testi.contains(x)) }
     }
 
@@ -279,6 +295,10 @@ struct ProveTesti {
         #expect(g.percorso.count == 1)
         g.apri(try #require(URL(string: "perf://chiedi")))
         #expect(g.chiedi && !g.diario)
+        g.apri(try #require(URL(string: "perf://effetti")))
+        #expect(g.diario && g.paginaDiario == 1)
+        g.apri(try #require(URL(string: "perf://diario")))
+        #expect(g.diario && g.paginaDiario == 0)
         g.apri(try #require(URL(string: "perf://oggi")))
         #expect(!g.chiedi && g.percorso.isEmpty)
     }
