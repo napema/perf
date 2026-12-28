@@ -157,6 +157,7 @@ final class Motore {
         }
         await fitbit
         var nuova = Google.s.dati.sopra(grezza)
+        nuova.unaNotteSola()
         nuova.ricavaEsercizio()
         nuova.togliRiposiImpossibili(adesso: adesso)
         nuova.stimaVO2()

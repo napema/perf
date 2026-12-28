@@ -80,19 +80,23 @@ enum Polso: Int, Sendable, Comparable {
         // Nelle prove i giorni inventati li scrive Perf: fa la parte dell'orologio.
         if Prova.attiva, f.contains("it.life.app") { self = .garmin; return }
         #endif
-        self = f.contains("garmin") ? .garmin : f.contains("fitbit") || f.contains("com.google") ? .fitbit : .altro
+        // Il nome che si legge in Salute vale come l'identificativo: "Connect" è il Garmin, "Google Health" il Fitbit.
+        self = f.contains("garmin") || f == "connect" ? .garmin : f.contains("fitbit") || f.contains("google") ? .fitbit : .altro
     }
 
     /// Due orologi insieme conterebbero due volte le stesse calorie e mescolerebbero due battiti: ogni ora ne parla
     /// uno solo, quello che ha visto più minuti. A pari merito resta quello dell'ora prima.
-    static func unoSolo(_ v: [(ScoringTimedValue, String)]) -> [ScoringTimedValue] {
+    /// Durante un allenamento vale chi l'ha registrato (`primo`), se non ha perso troppi minuti.
+    static func unoSolo(_ v: [(ScoringTimedValue, String)], primo: Polso? = nil) -> [ScoringTimedValue] {
         guard Set(v.map(\.1)).count > 1 else { return v.map(\.0) }
         var esito: [ScoringTimedValue] = []
         var ultimo: String?
         for (_, ora) in Dictionary(grouping: v, by: { Int($0.0.start.timeIntervalSince1970 / 3600) }).sorted(by: { $0.key < $1.key }) {
             let fonti = Dictionary(grouping: ora, by: \.1)
             let coperto = fonti.mapValues { l in Set(l.map { Int($0.0.start.timeIntervalSince1970 / 300) }).count }
-            let scelta = fonti.keys.max { a, b in
+            let massimo = coperto.values.max() ?? 0
+            let suo = primo.flatMap { p in p == .altro ? nil : fonti.keys.filter { Polso($0) == p && (coperto[$0] ?? 0) * 3 >= massimo * 2 }.max() }
+            let scelta = suo ?? fonti.keys.max { a, b in
                 (coperto[a] ?? 0, a == ultimo ? 1 : 0, Polso(a), a) < (coperto[b] ?? 0, b == ultimo ? 1 : 0, Polso(b), b)
             }
             ultimo = scelta
@@ -103,11 +107,14 @@ enum Polso: Int, Sendable, Comparable {
 
     /// Una misura al giorno letta da più orologi: vale quella del più importante, e il passato dell'altro si allinea.
     /// Senza, il giorno in cui si cambia orologio il battito a riposo sembrerebbe salito o sceso da solo.
+    /// Un orologio nuovo comanda dal terzo giorno: prima non si sa ancora di quanto è diverso.
     static func unaSerie(_ fonti: [String: [Double?]], giorni: Int) -> [Double?] {
-        let ordine = fonti.filter { $0.value.contains { $0 != nil } }.sorted { (Polso($0.key), $0.key) > (Polso($1.key), $1.key) }
+        func posto(_ f: (key: String, value: [Double?])) -> (Int, Polso, String) { (f.value.count { $0 != nil } >= 3 ? 1 : 0, Polso(f.key), f.key) }
+        let ordine = fonti.filter { $0.value.contains { $0 != nil } }.sorted { posto($0) > posto($1) }
         guard var esito = ordine.first?.value else { return Array(repeating: nil, count: giorni) }
         for (_, serie) in ordine.dropFirst() {
-            let scarti = zip(esito, serie).compactMap { a, b in a.flatMap { a in b.map { a - $0 } } }.sorted()
+            // Solo i primi giorni insieme: dopo, l'orologio vecchio al polso soltanto per correre misura un riposo che non lo è.
+            let scarti = zip(esito, serie).compactMap { a, b in a.flatMap { a in b.map { a - $0 } } }.prefix(14).sorted()
             // Meno di tre giorni insieme non dicono di quanto sono diversi: si confrontano le due settimane attorno al cambio.
             let sfasamento = scarti.count >= 3 ? scarti[scarti.count / 2] : Self.salto(da: serie, a: esito)
             for i in esito.indices where esito[i] == nil && serie.indices.contains(i) { esito[i] = serie[i].map { $0 + sfasamento } }
@@ -123,6 +130,24 @@ enum Polso: Int, Sendable, Comparable {
         guard prima.count >= 5, dopo.count >= 3 else { return 0 }
         let centro = prima[prima.count / 2], scarto = dopo[dopo.count / 2] - centro
         return abs(scarto) <= centro / 5 ? scarto : 0
+    }
+}
+
+extension Base {
+    /// Una notte vista da due orologi è una notte sola, e vale quella del bracciale: la HRV è la sua.
+    /// Se il bracciale ne ha perso un pezzo grosso, per esempio perché si è scaricato, resta quella dell'altro.
+    mutating func unaNotteSola() {
+        guard Set(sonno.map(\.source)).count > 1 else { return }
+        var gruppi: [[ScoringSleepSample]] = [], fine = Date.distantPast
+        for s in sonno.sorted(by: { $0.start < $1.start }) {
+            if gruppi.isEmpty || s.start.timeIntervalSince(fine) > 7200 { gruppi.append([s]) } else { gruppi[gruppi.count - 1].append(s) }
+            fine = max(fine, s.end)
+        }
+        sonno = gruppi.flatMap { g in
+            let dormite = Dictionary(grouping: g, by: { Polso($0.source) }).mapValues { l in l.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) } }
+            guard let sua = dormite[.fitbit], let altra = dormite.filter({ $0.key != .fitbit }).values.max(), sua >= altra * 0.7 else { return g }
+            return g.filter { Polso($0.source) == .fitbit }
+        }
     }
 }
 

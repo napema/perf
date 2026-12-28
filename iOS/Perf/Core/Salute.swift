@@ -167,9 +167,10 @@ enum Salute {
     }
 
     /// Le letture una per una, in ordine, un orologio alla volta. Vuote anche se Salute non risponde.
-    static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { await campioniLetti(m, da: da, a: a) ?? [] }
+    /// `di` è chi ha registrato l'allenamento, quando si guarda quello.
+    static func campioni(_ m: Metrica, da: Date, a: Date, di primo: Polso? = nil) async -> [ScoringTimedValue] { await campioniLetti(m, da: da, a: a, di: primo) ?? [] }
 
-    static func campioniLetti(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue]? {
+    static func campioniLetti(_ m: Metrica, da: Date, a: Date, di primo: Polso? = nil) async -> [ScoringTimedValue]? {
         #if DEBUG
         if Prova.inMemoria { return await Prova.Memoria.s.campioni(m, da, a) }
         #endif
@@ -180,7 +181,7 @@ enum Salute {
         return await chiedi(vuota: []) {
             Polso.unoSolo(try await domanda.result(for: negozio).compactMap { s in
                 valore(s.quantity, m).map { (ScoringTimedValue(start: s.startDate, end: s.endDate, value: $0), s.sourceRevision.source.bundleIdentifier) }
-            })
+            }, primo: primo)
         }
     }
 
@@ -213,10 +214,11 @@ enum Salute {
                 let f = HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate)
                 let q = HKStatisticsQueryDescriptor(
                     predicate: HKSamplePredicate.quantitySample(type: tipo(.battito), predicate: f),
-                    options: [.discreteAverage, .discreteMax])
-                let s = try? await q.result(for: negozio)
-                fc = valore(s?.averageQuantity(), .battito)
-                massima = valore(s?.maximumQuantity(), .battito)
+                    options: [.discreteAverage, .discreteMax, .separateBySource])
+                // Con due orologi al polso vale il battito di chi ha registrato, non la media dei due.
+                let s = try? await q.result(for: negozio), sua = w.sourceRevision.source
+                fc = valore(s?.averageQuantity(for: sua) ?? s?.averageQuantity(), .battito)
+                massima = valore(s?.maximumQuantity(for: sua) ?? s?.maximumQuantity(), .battito)
             }
             var (nome, simbolo, cardio) = descrizione(w.workoutActivityType)
             if w.workoutActivityType == .running, w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true {

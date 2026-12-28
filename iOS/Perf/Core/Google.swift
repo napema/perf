@@ -331,13 +331,16 @@ extension Google.Dati {
     }
 
     /// Mette i dati di Google dove servono. La HRV è solo sua: quella di due orologi non si mescola mai.
-    /// Per il resto comanda Salute, e Google riempie i buchi.
+    /// Per le altre misure della notte vale il bracciale e il passato del Garmin si allinea: in Salute il Fitbit non le
+    /// scrive, e un Garmin messo solo per correre darebbe un battito a riposo che non lo è.
     func sopra(_ base: Base) -> Base {
         var b = base
         let chiavi = b.giorni.map(Formati.iso)
         func serie(_ m: Metrica) -> [Double?] { chiavi.map { giorni[m.rawValue]?[$0] } }
         if serie(.hrv).contains(where: { $0 != nil }) { b.metriche[.hrv] = serie(.hrv) }
-        for m in [Metrica.riposo, .respiro, .ossigeno, .polso] { b.metriche[m] = zip(b.serie(m), serie(m)).map { $0 ?? $1 } }
+        for m in [Metrica.riposo, .respiro, .ossigeno, .polso] where serie(m).contains(where: { $0 != nil }) {
+            b.metriche[m] = Polso.unaSerie([Google.fonte: serie(m), "salute": b.serie(m)], giorni: chiavi.count)
+        }
         guard let primo = b.giorni.first, let ultimo = b.giorni.last else { return b }
         // La stessa notte può essere già in Salute, scritta da Google Health: allora vale quella.
         let sue = b.sonno.filter { Polso($0.source) == .fitbit }.map { ($0.start, $0.end) }.sorted { $0.0 < $1.0 }

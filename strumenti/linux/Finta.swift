@@ -74,7 +74,7 @@ final class Moduli {
 /// La Salute del telefono, inventata: risponde quello che dicono le prove, o niente se il telefono è bloccato.
 enum Salute {
     @TaskLocal static var minuti: @Sendable (Metrica, Date, Date) -> [ScoringTimedValue] = { _, _, _ in [] }
-    static func campioni(_ m: Metrica, da: Date, a: Date) async -> [ScoringTimedValue] { minuti(m, da, a) }
+    static func campioni(_ m: Metrica, da: Date, a: Date, di primo: Polso? = nil) async -> [ScoringTimedValue] { minuti(m, da, a) }
     /// Metri, passi e watt scritti dentro un allenamento.
     @TaskLocal static var tratti: @Sendable (HKQuantityType.Nome) -> [ScoringTimedValue] = { _ in [] }
     static func dentro(_ a: Allenamento, _ tipo: HKQuantityType, _ unita: HKUnit) async -> [ScoringTimedValue] { tratti(tipo.nome) }

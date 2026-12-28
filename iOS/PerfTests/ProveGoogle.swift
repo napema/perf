@@ -62,7 +62,7 @@ struct ProveGoogle {
         #expect(d.sopra(b).sonno.count == b.sonno.count)
     }
 
-    @Test("La HRV è di un orologio solo; le altre misure riempiono solo i buchi")
+    @Test("La HRV è di un orologio solo; le altre misure aspettano tre notti, poi vale il bracciale")
     func senzaMescolare() {
         var b = Finti.base(adesso: adesso)
         b.metriche[.riposo]?[99] = nil
@@ -72,6 +72,12 @@ struct ProveGoogle {
         let u = d.sopra(b)
         #expect(u.serie(.hrv).compactMap { $0 } == [40])
         #expect(u.serie(.riposo)[99] == 48 && u.serie(.riposo)[98] == b.serie(.riposo)[98])
+        // Quattro notti con tutti e due: il numero è del Fitbit e il passato si sposta di quanto sono diversi.
+        b = Finti.base(adesso: adesso)
+        for (i, g) in ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"].enumerated() { d.giorni["riposo"]?[g] = (b.serie(.riposo)[96 + i] ?? 0) + 4 }
+        let v = d.sopra(b).serie(.riposo)
+        #expect(v[99] == d.giorni["riposo"]?["2026-12-10"])
+        #expect(abs((v[50] ?? 0) - (b.serie(.riposo)[50] ?? 0) - 4) < 0.01)
     }
 
     @Test("Il codice cliente e il ritorno da Google")

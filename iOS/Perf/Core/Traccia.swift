@@ -47,15 +47,15 @@ struct Traccia: Sendable {
     static func recuperi(_ v: [Allenamento]) async -> [(quando: Date, valore: RecuperoFC)] {
         var esito: [(quando: Date, valore: RecuperoFC)] = []
         for a in v.filter(\.cardio).prefix(12) {
-            let fc = await Salute.campioni(.battito, da: a.fine.addingTimeInterval(-40), a: a.fine.addingTimeInterval(80))
+            let fc = await Salute.campioni(.battito, da: a.fine.addingTimeInterval(-40), a: a.fine.addingTimeInterval(80), di: Polso(a.fonte))
             if let r = recupero(a, fc, dopo: fc) { esito.append((a.inizio, r)) }
         }
         return esito.reversed()
     }
 
     static func leggi(_ a: Allenamento) async -> Traccia {
-        async let cuore = Salute.campioni(.battito, da: a.inizio, a: a.fine)
-        async let dopoLetto = Salute.campioni(.battito, da: a.fine, a: a.fine.addingTimeInterval(80))
+        async let cuore = Salute.campioni(.battito, da: a.inizio, a: a.fine, di: Polso(a.fonte))
+        async let dopoLetto = Salute.campioni(.battito, da: a.fine, a: a.fine.addingTimeInterval(80), di: Polso(a.fonte))
         async let metri = Salute.dentro(a, HKQuantityType(.distanceWalkingRunning), .meter())
         async let passi = Salute.dentro(a, HKQuantityType(.stepCount), .count())
         async let watt = Salute.dentro(a, HKQuantityType(.runningPower), .watt())

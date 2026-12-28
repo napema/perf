@@ -96,6 +96,36 @@ struct ProveDati {
         // Tolto il bracciale a metà mattina, l'altro continua.
         let misto = Polso.unoSolo(garmin + fila("com.fitbit.FitbitMobile", 60, 0.7, a: 10))
         #expect(misto.last?.value == 10)
+        // Durante la corsa vale chi l'ha registrata; se ha perso mezza corsa, l'altro.
+        #expect(Polso.unoSolo(fila("com.garmin.connect.mobile", 60, 150, da: 7, a: 8) + fila("com.fitbit.FitbitMobile", 60, 140, da: 7, a: 8), primo: .garmin).allSatisfy { $0.value == 150 })
+        #expect(Polso.unoSolo(fila("com.garmin.connect.mobile", 60, 150, da: 7, a: 7.3) + fila("com.fitbit.FitbitMobile", 60, 140, da: 7, a: 8), primo: .garmin).allSatisfy { $0.value == 140 })
+        #expect(Polso("Connect") == .garmin && Polso("Google Health") == .fitbit && Polso("com.apple.health.x") == .altro)
+    }
+
+    @Test("Il Garmin messo solo per correre non sposta il battito a riposo")
+    func soloPerCorrere() {
+        // Dieci giorni insieme, poi il Garmin misura solo la corsa e scrive un riposo troppo alto.
+        let garmin: [Double?] = (0..<90).map { $0 < 40 ? 52 : $0 % 2 == 0 ? 75 : nil }
+        let fitbit: [Double?] = (0..<90).map { $0 >= 30 && $0 != 70 ? 55 : nil }
+        let s = Polso.unaSerie(["com.garmin.connect.mobile": garmin, "com.fitbit.FitbitMobile": fitbit], giorni: 90)
+        #expect(s[10] == 55 && s[80] == 55)
+    }
+
+    @Test("Una notte vista da due orologi vale una volta, ed è quella del bracciale")
+    func unaNotte() {
+        var b = Finti.base(adesso: adesso)
+        let oggi = b.giorni[b.giorni.count - 1], prima = b.sonno
+        b.unaNotteSola()
+        #expect(b.sonno.count == prima.count, "con un orologio solo non cambia niente")
+        b.sonno += Finti.notte(oggi, fonte: "com.fitbit.FitbitMobile", da: -0.5, a: 7)
+        b.unaNotteSola()
+        let ultima = b.sonno.filter { $0.end > oggi }
+        #expect(!ultima.isEmpty && ultima.allSatisfy { Polso($0.source) == .fitbit })
+        #expect(b.sonno.contains { Polso($0.source) == .garmin }, "le notti di prima restano")
+        // Bracciale scarico dopo un'ora: vale il Garmin.
+        b.sonno = prima + [ScoringSleepSample(stage: "core", start: oggi, end: oggi.addingTimeInterval(3600), source: "com.fitbit.FitbitMobile")]
+        b.unaNotteSola()
+        #expect(b.sonno.contains { $0.end > oggi && Polso($0.source) == .garmin })
     }
 
     @Test("Cambiando orologio il battito a riposo non fa un salto")
