@@ -245,6 +245,12 @@ final class ProveUso: Prove {
         vai("diario")
         app.buttons["Sì"].firstMatch.tap()
         guarda("diario-segnato")
+        let effetti = app.buttons["Effetti"].firstMatch
+        if effetti.exists {
+            effetti.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            guarda("diario-effetti", scorri: 1)
+        }
     }
 }
 

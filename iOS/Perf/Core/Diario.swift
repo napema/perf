@@ -39,15 +39,61 @@ struct Voce: Codable, Hashable, Identifiable {
 
 /// Quanto una voce sposta il recupero o il sonno del giorno dopo.
 struct Effetto: Identifiable, Hashable {
+    /// Differenza media tra giorni sì e giorni no, con margine di incertezza al 95 per cento (intervallo di Welch).
+    struct Scarto: Hashable {
+        var valore: Double
+        var margine: Double
+        var da: Double { valore - margine }
+        var a: Double { valore + margine }
+        /// Vero quando l'intervallo non tocca lo zero.
+        var chiaro: Bool { da > 0 || a < 0 }
+    }
+
     var id: String
     var nome: String
     var simbolo: String
-    var recupero: Double?
-    var sonno: Double?
+    var recupero: Scarto?
+    var sonno: Scarto?
     var si: Int
     var no: Int
     static let minimo = 5
     var pronto: Bool { si >= Self.minimo && no >= Self.minimo && (recupero != nil || sonno != nil) }
+    var chiaro: Bool { (recupero?.chiaro ?? false) || (sonno?.chiaro ?? false) }
+
+    static func scarto(_ a: [Double], _ b: [Double]) -> Scarto? {
+        guard a.count >= minimo, b.count >= minimo else { return nil }
+        let n1 = Double(a.count), n2 = Double(b.count)
+        let m1 = a.reduce(0, +) / n1, m2 = b.reduce(0, +) / n2
+        let v1 = a.reduce(0) { $0 + ($1 - m1) * ($1 - m1) } / (n1 - 1)
+        let v2 = b.reduce(0) { $0 + ($1 - m2) * ($1 - m2) } / (n2 - 1)
+        let e1 = v1 / n1, e2 = v2 / n2, se2 = e1 + e2, diff = m1 - m2
+        guard diff.isFinite, se2.isFinite else { return nil }
+        if se2 <= 0 { return Scarto(valore: diff, margine: 0) }
+        let denom = (e1 * e1) / (n1 - 1) + (e2 * e2) / (n2 - 1)
+        let gradi = denom > 0 ? (se2 * se2) / denom : min(n1, n2) - 1
+        let margine = t95(gradi) * se2.squareRoot()
+        guard margine.isFinite else { return nil }
+        return Scarto(valore: diff, margine: margine)
+    }
+
+    /// Valore critico bilaterale della t di Student al 95 per cento.
+    static func t95(_ gradi: Double) -> Double {
+        let tabella: [Double] = [
+            12.7062, 4.3027, 3.1824, 2.7764, 2.5706, 2.4469, 2.3646, 2.3060, 2.2622, 2.2281,
+            2.2010, 2.1788, 2.1604, 2.1448, 2.1314, 2.1199, 2.1098, 2.1009, 2.0930, 2.0860,
+            2.0796, 2.0739, 2.0687, 2.0639, 2.0595, 2.0555, 2.0518, 2.0484, 2.0452, 2.0423,
+        ]
+        let g = max(1, gradi)
+        if g <= Double(tabella.count) {
+            let lo = Int(g.rounded(.down))
+            let hi = min(tabella.count, lo + 1)
+            let f = g - Double(lo)
+            return tabella[lo - 1] + f * (tabella[hi - 1] - tabella[lo - 1])
+        }
+        let z = 1.95996398454
+        let z3 = z * z * z, z5 = z3 * z * z
+        return z + (z3 + z) / (4 * g) + (5 * z5 + 16 * z3 + 3 * z) / (96 * g * g)
+    }
 }
 
 /// Il diario. Vive sul telefono e una copia sta in Life, così una nuova
@@ -160,11 +206,15 @@ final class Diario {
                 if let x = recupero[i + 1] { r[v, default: []].append(x) }
                 if let x = sonno[i + 1] { s[v, default: []].append(x) }
             }
-            func scarto(_ d: [Bool: [Double]]) -> Double? {
-                guard let a = d[true], let b = d[false], a.count >= Effetto.minimo, b.count >= Effetto.minimo else { return nil }
-                return a.reduce(0, +) / Double(a.count) - b.reduce(0, +) / Double(b.count)
-            }
-            return Effetto(id: id, nome: nome, simbolo: simbolo, recupero: scarto(r), sonno: scarto(s), si: quanti[true] ?? 0, no: quanti[false] ?? 0)
+            return Effetto(
+                id: id,
+                nome: nome,
+                simbolo: simbolo,
+                recupero: Effetto.scarto(r[true] ?? [], r[false] ?? []),
+                sonno: Effetto.scarto(s[true] ?? [], s[false] ?? []),
+                si: quanti[true] ?? 0,
+                no: quanti[false] ?? 0
+            )
         }
 
         var esito = dati.voci.map { v in
@@ -185,8 +235,17 @@ final class Diario {
             guard let prima = fatte.filter({ $0.value.contains(id) }).keys.min() else { continue }
             esito.append(confronta("life.\(id)", nome, "checkmark.seal.fill") { i in giorni[i] < prima ? nil : fatte[giorni[i]]?.contains(id) ?? false })
         }
+        func peso(_ e: Effetto) -> Double {
+            let r = e.recupero, s = e.sonno
+            if e.chiaro {
+                return max(r?.chiaro == true ? abs(r!.valore) : 0, s?.chiaro == true ? abs(s!.valore) : 0)
+            }
+            return max(abs(r?.valore ?? 0), abs(s?.valore ?? 0))
+        }
         return esito.sorted {
-            let a = max(abs($0.recupero ?? 0), abs($0.sonno ?? 0)), b = max(abs($1.recupero ?? 0), abs($1.sonno ?? 0))
+            if $0.chiaro != $1.chiaro { return $0.chiaro }
+            if $0.pronto != $1.pronto { return $0.pronto }
+            let a = peso($0), b = peso($1)
             return a == b ? $0.nome < $1.nome : a > b
         }
     }

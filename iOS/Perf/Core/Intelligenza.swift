@@ -225,12 +225,14 @@ enum Contesto {
     }
 
     static func diario() -> String {
-        let e = Diario.s.effetti(Motore.s.storico).filter(\.pronto)
-        guard !e.isEmpty else { return "Nessun effetto ancora: servono almeno cinque giorni sì e cinque no per ogni voce." }
-        return e.prefix(12).map { x in
+        let pronti = Diario.s.effetti(Motore.s.storico).filter(\.pronto)
+        guard !pronti.isEmpty else { return "Nessun effetto ancora: servono almeno cinque giorni sì e cinque no per ogni voce." }
+        let chiari = pronti.filter(\.chiaro)
+        guard !chiari.isEmpty else { return "Ci sono voci con almeno cinque giorni per parte, ma nessuna mostra ancora un effetto chiaro: gli scarti osservati possono essere un caso." }
+        return chiari.prefix(12).map { x in
             var t = x.nome + ":"
-            if let r = x.recupero { t += " recupero del giorno dopo \(Formati.numero(r, decimali: 1)) punti" }
-            if let s = x.sonno { t += " sonno \(Formati.numero(s, decimali: 1)) punti" }
+            if let r = x.recupero, r.chiaro { t += " recupero del giorno dopo \(Formati.numero(r.valore, decimali: 1)) punti" }
+            if let s = x.sonno, s.chiaro { t += " sonno \(Formati.numero(s.valore, decimali: 1)) punti" }
             return t + " (\(x.si) giorni sì, \(x.no) no)."
         }.joined(separator: " ")
     }

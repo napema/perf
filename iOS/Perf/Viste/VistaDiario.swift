@@ -173,14 +173,22 @@ private struct Effetti: View {
     var body: some View {
         let tutti = Diario.s.effetti(Motore.s.storico)
         let pronti = tutti.filter(\.pronto), altri = tutti.filter { !$0.pronto && $0.si + $0.no > 0 }
+        let chiari = pronti.filter(\.chiaro), incerti = pronti.filter { !$0.chiaro }
         if pronti.isEmpty {
             Vetro {
                 Intestazione(oggetto: .natura, titolo: "Servono ancora un po' di giorni")
                 Text("Quando una voce ha almeno cinque sì e cinque no, qui vedi di quanto sposta recupero e sonno del giorno dopo.").font(.subheadline)
             }
         } else {
-            Sezione(titolo: "Il giorno dopo", nota: "ultimi 90 giorni") {
-                Vetro(spazio: 16) { ForEach(pronti) { riga($0) } }
+            if !chiari.isEmpty {
+                Sezione(titolo: "Il giorno dopo", nota: "ultimi 90 giorni") {
+                    Vetro(spazio: 16) { ForEach(chiari) { riga($0) } }
+                }
+            }
+            if !incerti.isEmpty {
+                Sezione(titolo: "Effetto non chiaro", nota: chiari.isEmpty ? "ultimi 90 giorni" : "può essere un caso") {
+                    Vetro(spazio: 16) { ForEach(incerti) { riga($0) } }
+                }
             }
             Text("È un confronto tra i tuoi giorni, non una prova che una cosa causi l'altra.").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
         }
@@ -210,19 +218,28 @@ private struct Effetti: View {
                 if let r = e.recupero { scarto("Recupero", r) }
                 if let s = e.sonno { scarto("Sonno", s) }
             }
+            if !e.chiaro {
+                Text("Nessun effetto chiaro").font(.caption).foregroundStyle(.secondary)
+            } else if let r = e.recupero, let s = e.sonno, r.chiaro != s.chiaro {
+                Text("\(r.chiaro ? "Sonno" : "Recupero"): effetto non chiaro").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func scarto(_ nome: String, _ v: Double) -> some View {
-        let piccolo = abs(v) < 1
+    private func scarto(_ nome: String, _ s: Effetto.Scarto) -> some View {
+        let v = s.valore, debole = !s.chiaro || abs(v) < 1
+        let tinta: Color = debole ? .secondary : v > 0 ? .verde : .arancio
+        let icona = !s.chiaro ? "plusminus" : abs(v) < 1 ? "equal" : v > 0 ? "arrow.up.right" : "arrow.down.right"
+        let testo = "\(nome) \(v > 0 ? "+" : "")\(Formati.numero(v, decimali: 1))"
         return HStack(spacing: 6) {
-            Image(systemName: piccolo ? "equal" : v > 0 ? "arrow.up.right" : "arrow.down.right").font(.caption.weight(.bold))
-            Text("\(nome) \(v > 0 ? "+" : "")\(Formati.numero(v, decimali: 1))").font(.footnote.weight(.semibold)).monospacedDigit()
+            Image(systemName: icona).font(.caption.weight(.bold))
+            Text(testo).font(.footnote.weight(.semibold)).monospacedDigit()
         }
-        .foregroundStyle(piccolo ? Color.secondary : v > 0 ? .verde : .arancio)
+        .foregroundStyle(tinta)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background((piccolo ? Color.secondary : v > 0 ? .verde : .arancio).opacity(0.14), in: .capsule)
+        .background(tinta.opacity(0.14), in: .capsule)
+        .accessibilityLabel("\(testo)\(s.chiaro ? "" : ", effetto non chiaro")")
     }
 }

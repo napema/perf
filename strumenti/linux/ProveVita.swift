@@ -238,9 +238,12 @@ struct ProveVita {
         let s = Motore.s.storico
         for (i, g) in s.giorni.suffix(40).enumerated() { d.segna("lettura", i % 2 == 0 ? 1 : 0, g) }
         let e = try #require(d.effetti(s).first { $0.id == "lettura" })
-        #expect(e.pronto && e.si >= 15 && e.no >= 15 && (e.recupero?.isFinite ?? false))
+        #expect(e.pronto && e.si >= 15 && e.no >= 15 && (e.recupero?.valore.isFinite ?? false) && (e.recupero?.margine ?? -1) >= 0)
         await Invio.s.manda(subito: true)
         if case .errore(let x) = Invio.s.stato { Issue.record("\(x)") }
+        let p = try await Rete.s.righe("riepiloghi", "select=dati&modulo=eq.perf", da: 0, a: 0)
+        let effJSON = try #require(p.first).dati.effetti_sul_giorno_dopo.testoJSON
+        #expect(effJSON.contains("recupero_margine") && effJSON.contains("recupero_chiaro") && effJSON.contains("chiaro"))
         let r = try await Rete.s.righe("riepiloghi", "select=dati&modulo=eq.perf_diario", da: 0, a: 0)
         let copia = try JSONDecoder().decode(Diario.Dati.self, from: try #require(r.first).dati.copia.codificato)
         #expect(copia.giorni.count == d.dati.giorni.count && copia.voci == d.voci)

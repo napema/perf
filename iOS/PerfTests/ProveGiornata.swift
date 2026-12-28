@@ -177,6 +177,81 @@ struct ProveTesti {
         #expect(Carico.sforzo(0, forma: 0) == 0 && Carico.sforzo(5000, forma: 10) <= 100)
     }
 
+    @Test("Gli effetti del diario distinguono uno scarto chiaro da un caso")
+    func effettiDiario() throws {
+        // Meno di cinque giorni per parte non produce risultato.
+        #expect(Effetto.scarto([80, 81, 82, 83], [60, 61, 62, 63, 64]) == nil)
+        // Scarto netto positivo: l'intervallo non tocca lo zero.
+        let netto = try #require(Effetto.scarto([80, 82, 79, 81, 78], [60, 62, 59, 61, 58]))
+        #expect(netto.chiaro && netto.da > 0 && abs(netto.valore - 20) < 0.01)
+        // Media +9 ma molto dispersa: l'intervallo tocca lo zero.
+        let caso = try #require(Effetto.scarto([92, 38, 86, 34, 70], [52, 58, 54, 56, 55]))
+        #expect(!caso.chiaro && caso.da <= 0 && caso.a >= 0)
+        // Varianza zero: uguale non è chiaro, diverso è chiaro.
+        let pari = try #require(Effetto.scarto([70, 70, 70, 70, 70], [70, 70, 70, 70, 70]))
+        #expect(!pari.chiaro && pari.margine == 0)
+        let fisso = try #require(Effetto.scarto([80, 80, 80, 80, 80], [60, 60, 60, 60, 60]))
+        #expect(fisso.chiaro && fisso.margine == 0)
+        // Valori critici della t di Student: calano al crescere dei gradi di libertà.
+        let t4 = Effetto.t95(4), t10 = Effetto.t95(10), t30 = Effetto.t95(30), t60 = Effetto.t95(60)
+        #expect(t4 > t10 && t10 > t30 && t30 > t60)
+        #expect(abs(t4 - 2.7764) < 0.001 && abs(t10 - 2.2281) < 0.001 && abs(t30 - 2.0423) < 0.001 && abs(t60 - 2.0003) < 0.01)
+
+        // Ordinamento: un effetto chiaro +8 viene prima di uno incerto +12.
+        let d = Diario.s
+        let primaChiara = "prova.chiara", primaIncerta = "prova.incerta"
+        let vecchieVoci = d.dati.voci.map(\.id)
+        var s = Storico()
+        let base = Finti.giorni(21, fino: Finti.giorno("2026-12-10", 12))
+        s.giorni = base
+        var rec = Array<Double?>(repeating: 60, count: 21)
+        let son = Array<Double?>(repeating: 70, count: 21)
+        // Giorni 0..9 per "prova.chiara" (sì 0..4 -> giorno dopo 68, no 5..9 -> giorno dopo 60).
+        for i in 1...5 { rec[i] = 68 }
+        for i in 6...10 { rec[i] = 60 }
+        // Giorni 10..19 per "prova.incerta" (sì 10..14 -> +12 medio ma rumore alto, no 15..19 -> 60).
+        let rumore: [Double] = [100, 40, 96, 44, 80]
+        for i in 0..<5 { rec[11 + i] = rumore[i] }
+        for i in 0..<5 { rec[16 + i] = 60 }
+        s.punteggi[Punteggio.recupero.rawValue] = rec
+        s.punteggi[Punteggio.sonno.rawValue] = son
+        s.metriche[Metrica.passi.rawValue] = Array(repeating: nil, count: 21)
+
+        // Crea e pulisce le voci temporanee dopo il controllo.
+        d.crea(primaChiara, momento: .sera)
+        d.crea(primaIncerta, momento: .sera)
+        guard let idChiara = d.dati.voci.last(where: { $0.nome == primaChiara })?.id,
+              let idIncerta = d.dati.voci.last(where: { $0.nome == primaIncerta })?.id else {
+            Issue.record("Voci di prova non create")
+            return
+        }
+        defer {
+            for i in 0..<20 {
+                d.segna(idChiara, nil, base[i])
+                d.segna(idIncerta, nil, base[i])
+            }
+            for id in d.dati.voci.map(\.id) where !vecchieVoci.contains(id) { d.togli(id) }
+        }
+        for i in 0..<10 { d.segna(idChiara, i < 5 ? 1 : 0, base[i]) }
+        for i in 10..<20 { d.segna(idIncerta, i < 15 ? 1 : 0, base[i]) }
+        let effetti = d.effetti(s)
+        let eC = try #require(effetti.first { $0.id == idChiara })
+        let eI = try #require(effetti.first { $0.id == idIncerta })
+        #expect(eC.chiaro && !eI.chiaro)
+        let idxC = try #require(effetti.firstIndex { $0.id == idChiara })
+        let idxI = try #require(effetti.firstIndex { $0.id == idIncerta })
+        #expect(idxC < idxI)
+
+        // Il riepilogo per Claude espone chiaro e margine senza valori rotti.
+        let g = Giornata(giorno: base[20], calcolata: base[20], sforzo: 20, recupero: 60, sonno: 70, energia: 70, stress: 30, obiettivoDa: nil, obiettivoA: nil, notti: 20, termini: [], notte: nil, bisognoStanotte: 8, curvaEnergia: [], curvaStress: [], battito: [], zone: [], parametri: [], valori: [:], allenamenti: [], ritmo: nil, stressVeglia: nil, stressSonno: nil)
+        let riepilogo = Invio.riepilogo(g, s, effetti: effetti, diario: d.dati, eta: nil, esami: [:])
+        let j = riepilogo.effetti_sul_giorno_dopo
+        let testi = j.testoJSON
+        #expect(testi.contains("\"chiaro\":true") && testi.contains("\"chiaro\":false"))
+        #expect(testi.contains("\"recupero_chiaro\"") && testi.contains("\"recupero_margine\""))
+        for x in ["nan", "inf", "Optional"] { #expect(!testi.contains(x)) }
+    }
+
     @Test("L'età regge senza dati")
     func eta() { #expect(EtaBiologica.calcola(Storico(), zone: [:]) == nil) }
 
