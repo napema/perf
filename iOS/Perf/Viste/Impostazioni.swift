@@ -39,6 +39,11 @@ struct VistaImpostazioni: View {
     var body: some View {
         Form {
             Group {
+            Section {
+                SchedaFitbitProfilo()
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
             Section("Claude e Life") {
                 if Rete.s.connesso {
                     LabeledContent("Life", value: Rete.s.daRifare ? "Accesso scaduto" : "Collegata")
@@ -244,5 +249,260 @@ struct Accesso: View {
 private struct Casella: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(.horizontal, 14).frame(height: 48).background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14))
+    }
+}
+
+/// La scheda del Fitbit Air in cima al Profilo: batteria, stato e azioni rapide.
+private struct SchedaFitbitProfilo: View {
+    @State private var aggiorna = false
+
+    private var g: Google { .s }
+    private var ble: Bracciale { .s }
+
+    var body: some View {
+        let d = g.dati.dispositivo
+        let batteria = ble.batteria ?? d?.batteria
+        let statoRaw = d?.statoBatteria?.lowercased() ?? ""
+        let inCarica = statoRaw.contains("charg")
+        let bpm = ble.battito
+        let tinta = coloreBatteria(batteria, inCarica: inCarica)
+        let statoTesto = testoStato(batteria: batteria, statoRaw: statoRaw, inCarica: inCarica)
+
+        Vetro(spazio: 14) {
+            NavigationLink { PaginaFonti() } label: {
+                HStack(spacing: 16) {
+                    IllustrazioneFitbitAir(batteria: batteria, inCarica: inCarica, live: bpm != nil)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(d?.nome ?? "Fitbit Air").font(.headline).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(batteria.map { "\($0)%" } ?? "-")
+                                .font(.title2.weight(.bold)).fontDesign(.rounded).monospacedDigit()
+                                .foregroundStyle(batteria == nil ? Color.secondary : tinta)
+                            if let statoTesto {
+                                HStack(spacing: 4) {
+                                    if inCarica { Image(systemName: "bolt.fill").font(.caption2) }
+                                    Text(statoTesto).font(.caption.weight(.medium))
+                                }
+                                .foregroundStyle(tinta)
+                            }
+                        }
+                        if let batteria {
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.primary.opacity(0.10))
+                                    Capsule().fill(tinta).frame(width: max(6, geo.size.width * min(1, max(0, Double(batteria) / 100))))
+                                }
+                            }
+                            .frame(height: 6)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let bpm {
+                                Label("\(bpm) bpm live", systemImage: "heart.fill")
+                                    .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Color.verde)
+                            }
+                            if let u = d?.ultimaSync {
+                                Text("Ultima sync: \(Formati.breve(u)), \(Formati.ora(u))")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            } else if let q = g.dati.quando {
+                                Text("Controllato: \(Formati.breve(q)), \(Formati.ora(q))")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            } else if g.collegato {
+                                Text("In attesa della prima sync").font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text("Collega Google per batteria e HRV").font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let fw = ble.firmware ?? d?.firmware {
+                                Text("FW \(fw)").font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 10) {
+                if !g.collegato {
+                    NavigationLink { PaginaFonti() } label: {
+                        Label("Collega Fitbit", systemImage: "link")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                } else if g.daRifare {
+                    NavigationLink { PaginaFonti() } label: {
+                        Label("Rifai accesso", systemImage: "exclamationmark.triangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                } else if g.daAmpliare {
+                    NavigationLink { PaginaFonti() } label: {
+                        Label("Aggiorna permessi", systemImage: "checkmark.shield")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                } else {
+                    Button {
+                        tocco()
+                        aggiorna = true
+                        Task {
+                            defer { aggiorna = false }
+                            await g.aggiorna(subito: true)
+                            await Motore.s.aggiorna(subito: true)
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if aggiorna {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            Text("Aggiorna")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(aggiorna)
+
+                    Button {
+                        tocco()
+                        AppOrologio.google.apri()
+                    } label: {
+                        Label("Google Health", systemImage: "arrow.up.right")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+        }
+    }
+
+    private func coloreBatteria(_ b: Int?, inCarica: Bool) -> Color {
+        if inCarica { return .verde }
+        guard let b else { return .secondary }
+        if b <= 20 { return .corallo }
+        if b <= 44 { return .ambra }
+        return .verde
+    }
+
+    private func testoStato(batteria: Int?, statoRaw: String, inCarica: Bool) -> String? {
+        if inCarica { return "In carica" }
+        if let batteria {
+            if batteria <= 20 { return "Batteria bassa" }
+            if batteria <= 44 { return "Carica media" }
+            return "Carica alta"
+        }
+        if statoRaw == "low" || statoRaw == "empty" { return "Batteria bassa" }
+        if statoRaw == "medium" { return "Carica media" }
+        if statoRaw == "high" || statoRaw == "full" { return "Carica alta" }
+        return nil
+    }
+}
+
+/// Silhouette vettoriale del bracciale Fitbit Air senza schermo.
+private struct IllustrazioneFitbitAir: View {
+    let batteria: Int?
+    let inCarica: Bool
+    let live: Bool
+    @Environment(\.accessibilityReduceMotion) private var riduciMovimento
+    @State private var pulsa = false
+
+    private var luce: Color {
+        if inCarica || live { return .verde }
+        guard let batteria else { return .azzurro }
+        if batteria <= 20 { return .corallo }
+        if batteria <= 44 { return .ambra }
+        return .verde
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [luce.opacity(0.32), .clear], center: .center, startRadius: 6, endRadius: 42))
+                .frame(width: 82, height: 82)
+            VStack(spacing: -2) {
+                cinturino(inAlto: true)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(esadecimale: 0x353942), Color(esadecimale: 0x181B21), Color(esadecimale: 0x262A33)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 30, height: 48)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.42), Color.white.opacity(0.08), Color.white.opacity(0.20)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.1
+                            )
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.black.opacity(0.36))
+                            .frame(width: 18, height: 34)
+                    }
+                    .overlay(alignment: .top) {
+                        Circle()
+                            .fill(luce)
+                            .frame(width: 4.5, height: 4.5)
+                            .shadow(color: luce.opacity(0.9), radius: 3)
+                            .scaleEffect((live || inCarica) && pulsa && !riduciMovimento ? 1.35 : 1.0)
+                            .opacity((live || inCarica) && pulsa && !riduciMovimento ? 1.0 : 0.85)
+                            .padding(.top, 9)
+                    }
+                    .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+                    .zIndex(1)
+                cinturino(inAlto: false)
+            }
+        }
+        .frame(width: 72, height: 108)
+        .accessibilityHidden(true)
+        .task(id: live || inCarica) {
+            guard (live || inCarica), !riduciMovimento else { pulsa = false; return }
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulsa = true }
+        }
+    }
+
+    private func cinturino(inAlto: Bool) -> some View {
+        UnevenRoundedRectangle(
+            topLeadingRadius: inAlto ? 6 : 2,
+            bottomLeadingRadius: inAlto ? 2 : 6,
+            bottomTrailingRadius: inAlto ? 2 : 6,
+            topTrailingRadius: inAlto ? 6 : 2
+        )
+        .fill(
+            LinearGradient(
+                colors: [Color(esadecimale: 0x20242C), Color(esadecimale: 0x13161B)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        )
+        .frame(width: 24, height: 28)
+        .overlay {
+            VStack(spacing: 3.5) {
+                ForEach(0..<5, id: \.self) { _ in
+                    Capsule().fill(Color.white.opacity(0.06)).frame(width: 18, height: 1)
+                }
+            }
+        }
+        .overlay {
+            UnevenRoundedRectangle(
+                topLeadingRadius: inAlto ? 6 : 2,
+                bottomLeadingRadius: inAlto ? 2 : 6,
+                bottomTrailingRadius: inAlto ? 2 : 6,
+                topTrailingRadius: inAlto ? 6 : 2
+            )
+            .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.7)
+        }
     }
 }

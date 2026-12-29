@@ -15,31 +15,6 @@ struct VistaOggi: View {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if Rete.s.daRifare { AvvisoAccesso() }
             if Google.s.daRifare { AvvisoGoogle() }
-            if let b = Bracciale.s.batteria ?? Google.s.dati.dispositivo?.batteria, b <= 20 {
-                NavigationLink { PaginaFonti() } label: {
-                    Vetro {
-                        HStack {
-                            Label("Batteria Fitbit al \(b)%", systemImage: "battery.25percent").font(.subheadline.weight(.semibold)).foregroundStyle(Color.arancio)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-            if let bpm = Bracciale.s.battito {
-                NavigationLink { PaginaFonti() } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "heart.fill").foregroundStyle(Color.verde)
-                        Text("\(bpm) bpm in diretta").font(.subheadline.weight(.semibold)).monospacedDigit()
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .scheda(viva: true)
-                }
-                .buttonStyle(.plain)
-            }
             if m.orologio?.app == AppOrologio.google.rawValue, !Google.s.collegato, !hrvRimandata { InvitoFitbit(rimandata: $hrvRimandata) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)
@@ -63,8 +38,16 @@ struct VistaOggi: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { VistaImpostazioni() } label: { Image(systemName: "person.crop.circle") }
-                    .accessibilityLabel("Profilo e impostazioni")
+                let batteriaBassa = (Bracciale.s.batteria ?? Google.s.dati.dispositivo?.batteria).map { $0 <= 20 } == true
+                NavigationLink { VistaImpostazioni() } label: {
+                    Image(systemName: "person.crop.circle")
+                        .overlay(alignment: .topTrailing) {
+                            if batteriaBassa {
+                                Circle().fill(Color.arancio).frame(width: 7, height: 7).offset(x: 2, y: -1)
+                            }
+                        }
+                }
+                .accessibilityLabel("Profilo e impostazioni")
             }
         }
         // Un avviso può aprire una misura mentre se ne guarda un'altra: senza identità resterebbe la prima.
@@ -164,14 +147,19 @@ private struct Corpo: View {
         Anelli(g: g)
         if Calendar.current.isDateInToday(g.giorno), !avvisiChiesti { InvitoAvvisi(chiesti: $avvisiChiesti) }
         ForEach(ordine.visibili) { pezzo($0) }
-        VStack(spacing: 12) {
+        Elenco(rientro: 48) {
             if ordine.nascosti.contains(.abitudini) {
-                Button { tocco(); Giro.s.apriDiario() } label: { porta("Diario", "book") }
+                Button { tocco(); Giro.s.apriDiario() } label: {
+                    RigaPorta(simbolo: "book", tinta: .verde, titolo: "Diario")
+                }
             }
-            NavigationLink { TutteLeMisure() } label: { porta("Tutte le categorie", "square.grid.2x2") }
-            Button { tocco(); modifica = true } label: { porta("Modifica Oggi", "slider.horizontal.3") }
+            NavigationLink { TutteLeMisure() } label: {
+                RigaPorta(simbolo: "square.grid.2x2", tinta: .azzurro, titolo: "Tutte le categorie")
+            }
+            Button { tocco(); modifica = true } label: {
+                RigaPorta(simbolo: "slider.horizontal.3", tinta: .secondary, titolo: "Modifica Oggi")
+            }
         }
-        .buttonStyle(.plain)
         .sheet(isPresented: $modifica) { ModificaOggi() }
     }
 
@@ -245,7 +233,11 @@ final class OrdineOggi {
             }
             ordine = completo
         }
-        nascosti = Set((d.stringArray(forKey: "perf.oggi.nascosti") ?? []).compactMap(Pezzo.init))
+        if d.object(forKey: "perf.oggi.nascosti") == nil {
+            nascosti = [.carico]
+        } else {
+            nascosti = Set((d.stringArray(forKey: "perf.oggi.nascosti") ?? []).compactMap(Pezzo.init))
+        }
     }
 
     private func salva() {
@@ -277,17 +269,6 @@ private struct ModificaOggi: View {
     }
 }
 
-private func porta(_ nome: String, _ simbolo: String) -> some View {
-    HStack {
-        Label(nome, systemImage: simbolo).font(.subheadline.weight(.semibold))
-        Spacer()
-        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-    }
-    .padding(16)
-    .contentShape(Rectangle())
-    .scheda(viva: true)
-}
-
 /// Le abitudini e i loro effetti più evidenti, subito in Home.
 private struct SchedaAbitudini: View {
     let giorno: Date
@@ -303,26 +284,50 @@ private struct SchedaAbitudini: View {
         let nota = chiari.isEmpty ? nil : chiari.count == 1 ? "1 effetto chiaro" : "\(chiari.count) effetti chiari"
 
         Sezione(titolo: "Abitudini ed effetti", nota: nota) {
-            Vetro(spazio: 14) {
+            Vetro(spazio: 12) {
+                HStack(spacing: 10) {
+                    Button {
+                        tocco()
+                        Giro.s.apriDiario(effetti: true)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Icona3D(oggetto: .natura, misura: 24)
+                            Text(!chiari.isEmpty ? "Che cosa sposta i dati" : !incerti.isEmpty ? "Effetti ancora incerti" : "Effetti in arrivo")
+                                .font(.headline)
+                                .lineLimit(1)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 6)
+                    Button {
+                        tocco()
+                        Giro.s.apriDiario(effetti: false)
+                    } label: {
+                        Label(oggi ? (segnate == 0 ? "Segna" : "Segna (\(segnate))") : "Apri", systemImage: "checklist")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.verde)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(Color.verde.opacity(0.16), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 Button {
                     tocco()
                     Giro.s.apriDiario(effetti: true)
                 } label: {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Intestazione(
-                            oggetto: .natura,
-                            titolo: !chiari.isEmpty ? "Che cosa sposta i tuoi dati" : !incerti.isEmpty ? "Effetti ancora incerti" : "Effetti in arrivo",
-                            freccia: true
-                        )
+                    VStack(alignment: .leading, spacing: 10) {
                         if !chiari.isEmpty {
-                            ForEach(chiari.prefix(3)) { rigaChiara($0) }
+                            ForEach(chiari.prefix(2)) { rigaChiara($0) }
                         } else if !incerti.isEmpty {
                             ForEach(incerti.prefix(2)) { rigaIncerta($0) }
                             Text("Gli scarti finora possono essere un caso.").font(.caption).foregroundStyle(.secondary)
                         } else if !inArrivo.isEmpty {
                             ForEach(inArrivo.prefix(2)) { rigaArrivo($0) }
                         } else {
-                            Text("Segna le tue abitudini ogni giorno per vedere come spostano recupero, sonno, HRV e battito.")
+                            Text("Segna le tue abitudini per vedere come spostano recupero, sonno, HRV e battito.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -331,27 +336,6 @@ private struct SchedaAbitudini: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-
-                Divider().opacity(0.45)
-
-                HStack(spacing: 10) {
-                    Text(oggi ? (segnate == 0 ? "Oggi non hai segnato nulla" : segnate == 1 ? "Oggi: 1 abitudine segnata" : "Oggi: \(segnate) abitudini segnate") : "Segnate: \(segnate)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 6)
-                    Button {
-                        tocco()
-                        Giro.s.apriDiario(effetti: false)
-                    } label: {
-                        Label(oggi ? (segnate == 0 ? "Segna oggi" : "Segna") : "Apri", systemImage: "checklist")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.verde)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(Color.verde.opacity(0.16), in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
         }
     }
@@ -457,7 +441,7 @@ private struct Anelli: View {
     let g: Giornata
 
     var body: some View {
-        Vetro(spazio: 16) {
+        Vetro(spazio: 14) {
             HStack(alignment: .top) {
                 anello(.sforzo)
                 Spacer(minLength: 4)

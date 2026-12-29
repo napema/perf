@@ -227,9 +227,9 @@ final class Google {
         if let inCorso { return inCorso }
         guard collegato, !daRifare || subito else { return nil }
         if !subito, let q = dati.quando {
-            // Finché manca la notte di oggi si riprova spesso; quando Perf si apre controlla ogni due minuti.
+            // Finché manca la notte di oggi si riprova spesso; quando Perf si apre controlla ogni trenta secondi.
             let completa = dati.giorni[Metrica.hrv.rawValue]?[Formati.iso(Date())] != nil
-            if Date().timeIntervalSince(q) < (completa ? (chiusa ? 600 : 120) : 45) { return nil }
+            if Date().timeIntervalSince(q) < (completa ? (chiusa ? 600 : 30) : 30) { return nil }
         }
         let t = Task {
             await leggi()

@@ -135,7 +135,7 @@ final class Motore {
         }
         let chiusa = Self.inSottofondo
         let lavoro = Task {
-            let riuscita = await self.leggiTutto(tutto: tutto, perche: perche, chiusa: chiusa)
+            let riuscita = await self.leggiTutto(subito: subito, tutto: tutto, perche: perche, chiusa: chiusa)
             if chiusa, !riuscita { Registro.s.segna(perche.isEmpty ? "iOS" : perche, daChiusa: true, riuscita: false) }
             // Va tolto prima che si sveglino gli altri, o riaspetterebbero un lavoro finito.
             self.inCorso = nil
@@ -145,12 +145,12 @@ final class Motore {
     }
 
     /// Falso se Salute non ha risposto.
-    private func leggiTutto(tutto: Bool, perche: String, chiusa: Bool) async -> Bool {
+    private func leggiTutto(subito: Bool, tutto: Bool, perche: String, chiusa: Bool) async -> Bool {
         if oggi == nil { stato = .legge }
         ricalcola = true
         defer { ricalcola = false }
         let adesso = Date()
-        async let fitbit: Void = Google.s.aggiorna(subito: tutto, massimo: chiusa ? 5 : 15)
+        async let fitbit: Void = Google.s.aggiorna(subito: subito || tutto, massimo: chiusa ? 5 : 15)
         guard let grezza = await rileggi(adesso, tutto: tutto, chiusa: chiusa) else {
             if oggi == nil { stato = .vuoto }
             return false

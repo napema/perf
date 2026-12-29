@@ -12,7 +12,7 @@ struct Adesso: View {
         TimelineView(.everyMinute) { t in
             let parte = ParteGiorno.di(t.date)
             let m = Momenti.momento(parte, g)
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
                     if m.diClaude { SegnoClaude(misura: 20) } else { Image(systemName: parte.simbolo).font(.caption.weight(.semibold)).foregroundStyle(Color.corallo).frame(width: 20, height: 20) }
                     Text("Adesso").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -23,7 +23,7 @@ struct Adesso: View {
                     Text(m.testo).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .contentTransition(.opacity)
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     if !m.porta.isEmpty {
                         Button(m.fare.isEmpty ? "Vedi" : m.fare) { tocco(); Giro.s.vai(m.porta) }.buttonStyle(.glassProminent).lineLimit(1).minimumScaleFactor(0.8)
                     }
