@@ -1,0 +1,84 @@
+# Compila Perf su macOS M4 Pro di CircleCI con Xcode 27.
+# Si avvia solo con il parametro compila=true: i push normali non consumano crediti.
+# La repo e' pubblica: gli IPA escono solo cifrati con la variabile privata IPA_KEY.
+version: 2.1
+
+parameters:
+  compila:
+    type: boolean
+    default: false
+
+jobs:
+  compila:
+    macos:
+      xcode: "27.2.0"
+    resource_class: m4pro.medium
+    environment:
+      LIFE_COMMIT: "39bf878f1bd7d515fef77c2bdc0dfc0185b011fd"
+    steps:
+      - checkout
+      - run:
+          name: Progetto
+          command: |
+            set -euo pipefail
+            if [ -z "${IPA_KEY:-}" ]; then
+              echo "ERRORE: manca la variabile privata IPA_KEY nelle impostazioni del progetto CircleCI."
+              exit 1
+            fi
+            xcodebuild -version | grep "Xcode 27"
+            command -v xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+            bash strumenti/prendi-life.sh "$LIFE_COMMIT"
+            cd iOS && xcodegen generate
+      - run:
+          name: Compila per iPhone
+          no_output_timeout: 20m
+          command: |
+            set -euo pipefail
+            mkdir -p out
+            trap 'cp -f build.log out/build.log 2>/dev/null || true' EXIT
+            xcodebuild -project iOS/Perf.xcodeproj -scheme Perf -configuration Release -sdk iphoneos \
+              -destination 'generic/platform=iOS' -derivedDataPath build -IDEBuildingContinueBuildingAfterErrors=YES \
+              CURRENT_PROJECT_VERSION="${CIRCLE_BUILD_NUM:-1}" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build 2>&1 | tee build.log | { grep -E "error:|BUILD|\*\*" | sort -u | head -80 || true; }
+            test -x build/Build/Products/Release-iphoneos/Perf.app/Perf
+      - run:
+          name: Crea, controlla e cifra l'IPA
+          command: |
+            set -euo pipefail
+            APP=Payload/Perf.app
+            mkdir -p out
+            rm -rf Payload && mkdir -p Payload
+            cp -R build/Build/Products/Release-iphoneos/Perf.app Payload/
+            # Senza questi due Allenamenti e Mobilita' restano vuoti
+            test -s "$APP/logica.js" && test -s "$APP/esercizi.json"
+            codesign --force --sign - "$APP/PlugIns/PerfWidget.appex"
+            codesign --force --sign - --entitlements iOS/Perf/Perf.entitlements "$APP"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/PerfWidget.appex/Info.plist")" = it.life.app.perf.widget
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = it.life.app.perf
+            codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert xml1 -o - - > permessi.txt
+            grep -q com.apple.developer.healthkit permessi.txt
+            zip -qry Perf.ipa Payload
+            # La riserva, se l'Apple ID gratuito non ha piu' App ID liberi per il widget
+            rm -rf "$APP/PlugIns"
+            codesign --force --sign - --entitlements iOS/Perf/Perf.entitlements "$APP"
+            zip -qry Perf-senza-widget.ipa Payload
+            OPENSSL_BIN=openssl
+            if [ -x /opt/homebrew/opt/openssl@3/bin/openssl ]; then
+              OPENSSL_BIN=/opt/homebrew/opt/openssl@3/bin/openssl
+            fi
+            "$OPENSSL_BIN" enc -aes-256-cbc -salt -pbkdf2 -iter 100000 -md sha256 \
+              -in Perf.ipa -out out/Perf.ipa.enc -pass env:IPA_KEY
+            "$OPENSSL_BIN" enc -aes-256-cbc -salt -pbkdf2 -iter 100000 -md sha256 \
+              -in Perf-senza-widget.ipa -out out/Perf-senza-widget.ipa.enc -pass env:IPA_KEY
+            rm -f Perf.ipa Perf-senza-widget.ipa
+            ls -lh out/
+      - store_artifacts:
+          path: out
+          destination: perf
+
+workflows:
+  compila_perf:
+    when: << pipeline.parameters.compila >>
+    jobs:
+      - compila
