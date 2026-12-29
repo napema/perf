@@ -127,12 +127,12 @@ struct ProveGoogle {
 
         let adessoISO = Date().addingTimeInterval(-300).formatted(.iso8601)
         gd.mettiBattito([
-            ["dataSource": ["platform": "FITBIT"], "heartRate": ["sampleTime": ["physicalTime": adessoISO], "beatsPerMinute": 66]],
-            ["dataSource": ["platform": "HEALTH_KIT"], "heartRate": ["sampleTime": ["physicalTime": adessoISO], "beatsPerMinute": 199]],
+            ["dataSource": ["platform": "FITBIT"], "heartRate": ["sampleTime": ["physicalTime": .str(adessoISO)], "beatsPerMinute": 66]],
+            ["dataSource": ["platform": "HEALTH_KIT"], "heartRate": ["sampleTime": ["physicalTime": .str(adessoISO)], "beatsPerMinute": 199]],
         ], da: Date().addingTimeInterval(-3600))
         gd.mettiHrvNotte([
-            ["dataSource": ["platform": "FITBIT"], "heartRateVariability": ["sampleTime": ["physicalTime": adessoISO], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 64.2]],
-            ["dataSource": ["platform": "HEALTH_KIT"], "heartRateVariability": ["sampleTime": ["physicalTime": adessoISO], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 200]],
+            ["dataSource": ["platform": "FITBIT"], "heartRateVariability": ["sampleTime": ["physicalTime": .str(adessoISO)], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 64.2]],
+            ["dataSource": ["platform": "HEALTH_KIT"], "heartRateVariability": ["sampleTime": ["physicalTime": .str(adessoISO)], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 200]],
         ], da: Date().addingTimeInterval(-3600))
         #expect(gd.battito.map(\.valore) == [66])
         #expect(gd.hrvNotte.map(\.valore) == [64.2])
