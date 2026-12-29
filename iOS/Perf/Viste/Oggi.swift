@@ -15,6 +15,31 @@ struct VistaOggi: View {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
             if Rete.s.daRifare { AvvisoAccesso() }
             if Google.s.daRifare { AvvisoGoogle() }
+            if let b = Bracciale.s.batteria ?? Google.s.dati.dispositivo?.batteria, b <= 20 {
+                NavigationLink { PaginaFonti() } label: {
+                    Vetro {
+                        HStack {
+                            Label("Batteria Fitbit al \(b)%", systemImage: "battery.25percent").font(.subheadline.weight(.semibold)).foregroundStyle(Color.arancio)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            if let bpm = Bracciale.s.battito {
+                NavigationLink { PaginaFonti() } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "heart.fill").foregroundStyle(Color.verde)
+                        Text("\(bpm) bpm in diretta").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .scheda(viva: true)
+                }
+                .buttonStyle(.plain)
+            }
             if m.orologio?.app == AppOrologio.google.rawValue, !Google.s.collegato, !hrvRimandata { InvitoFitbit(rimandata: $hrvRimandata) }
             if let g = m.giornata(m.giorno), !g.vuota {
                 Corpo(g: g)

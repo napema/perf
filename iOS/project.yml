@@ -83,6 +83,7 @@ targets:
         NSHealthUpdateUsageDescription: Perf salva in Salute gli allenamenti di palestra e mobilità che fai qui, il peso, l'acqua, la caffeina e i pisolini.
         NSCameraUsageDescription: Per scattare le foto dei progressi di Mobilità.
         NSPhotoLibraryUsageDescription: Per scegliere le foto dei progressi di Mobilità.
+        NSBluetoothAlwaysUsageDescription: Perf legge battito in diretta, batteria e info del Fitbit Air via Bluetooth mentre l'app è aperta.
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:

@@ -80,7 +80,13 @@ def confronta(v, regola):
     return {"gt": a > b, "gte": a >= b, "lt": a < b, "lte": a <= b}.get(op, True)
 
 def google(tipo, chiesta):
-    """Google Health finto: novanta notti di Fitbit, più un dato di un'altra fonte che non deve contare."""
+    """Google Health finto: novanta notti di Fitbit, misure estese, più un dato di un'altra fonte che non deve contare."""
+    if tipo == "heart-rate":
+        ora = D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(minutes=5)
+        return 200, {"dataPoints": [{"dataSource": {"platform": "FITBIT"}, "heartRate": {"sampleTime": {"physicalTime": ora.strftime("%Y-%m-%dT%H:%M:%SZ")}, "beatsPerMinute": 64}}]}
+    if tipo == "heart-rate-variability":
+        ora = D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(hours=3)
+        return 200, {"dataPoints": [{"dataSource": {"platform": "FITBIT"}, "heartRateVariability": {"sampleTime": {"physicalTime": ora.strftime("%Y-%m-%dT%H:%M:%SZ")}, "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 62.5}}]}
     if not chiesta.get("filter", "").startswith(("sleep.interval.civil_end_time >= ", tipo.replace("-", "_") + ".date >= ")): return 400, {"error": {"status": "INVALID_ARGUMENT"}}
     da = D.date.fromisoformat(chiesta["filter"].split('"')[1])
     giorni = [oggi - D.timedelta(days=i) for i in range(90) if oggi - D.timedelta(days=i) >= da]
@@ -88,7 +94,8 @@ def google(tipo, chiesta):
              "daily-resting-heart-rate": ("dailyRestingHeartRate", "beatsPerMinute", lambda i: str(50 + i % 5)),
              "daily-respiratory-rate": ("dailyRespiratoryRate", "breathsPerMinute", lambda i: 14 + i % 3 / 10),
              "daily-oxygen-saturation": ("dailyOxygenSaturation", "averagePercentage", lambda i: 96.0),
-             "daily-sleep-temperature-derivations": ("dailySleepTemperatureDerivations", "nightlyTemperatureCelsius", lambda i: 33.4 + i % 4 / 10)}.get(tipo)
+             "daily-sleep-temperature-derivations": ("dailySleepTemperatureDerivations", "nightlyTemperatureCelsius", lambda i: 33.4 + i % 4 / 10),
+             "daily-vo2-max": ("dailyVo2Max", "vo2Max", lambda i: 49.0)}.get(tipo)
     data = lambda d: {"year": d.year, "month": d.month, "day": d.day}
     if campo:
         punti = [{"dataSource": {"platform": "FITBIT"}, campo[0]: {"date": data(d), campo[1]: campo[2](d.toordinal())}} for d in giorni]
@@ -116,6 +123,10 @@ class S(BaseHTTPRequestHandler):
     def tabella(self): return urlsplit(self.path).path.removeprefix("/rest/v1/")
     def corpo(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
     def do_GET(self):
+        if self.path.startswith("/google/v4/users/me/pairedDevices"):
+            if self.headers.get("Authorization") != "Bearer g": return self.di(401, {})
+            ora = D.datetime.now(D.timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return self.di(200, {"pairedDevices": [{"displayName": "Fitbit Air", "batteryLevel": 82, "batteryStatus": "High", "firmwareVersion": "67.20001.253.2", "lastSyncTime": ora}]})
         if self.path.startswith("/google/v4/users/me/dataTypes/"):
             u = urlsplit(self.path)
             return self.di(*google(u.path.split("/")[6], dict(parse_qsl(u.query)))) if self.headers.get("Authorization") == "Bearer g" else self.di(401, {})
@@ -138,6 +149,18 @@ class S(BaseHTTPRequestHandler):
         if self.path == "/google/token":
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
             return self.di(200, {"access_token": "g", "expires_in": 3599})
+        if self.path.startswith("/google/v4/users/me/dataTypes/") and self.path.endswith(":dailyRollUp"):
+            if self.headers.get("Authorization") != "Bearer g": return self.di(401, {})
+            _ = self.corpo()
+            tipo = urlsplit(self.path).path.split("/")[6]
+            g0 = {"year": oggi.year, "month": oggi.month, "day": oggi.day}
+            punti = {
+                "steps": [{"date": g0, "steps": {"countSum": 8400}}],
+                "active-energy-burned": [{"date": g0, "activeEnergyBurned": {"kcalSum": 520}}],
+                "distance": [{"date": g0, "distance": {"metersSum": 6300}}],
+                "active-zone-minutes": [{"date": g0, "activeZoneMinutes": {"sumInFatBurnHeartZone": 20, "sumInCardioHeartZone": 15}}],
+            }.get(tipo, [])
+            return self.di(200, {"rollupDataPoints": punti})
         nuove, q = self.corpo(), dict(parse_qsl(urlsplit(self.path).query))
         if self.path.startswith("/auth/v1/token"):
             contati["rinnovi"] = contati.get("rinnovi", 0) + 1

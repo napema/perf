@@ -36,6 +36,7 @@ struct PerfApp: App {
                 Coach.s.visibile(true)
                 Task { await Motore.s.apri() }
             case .background:
+                Bracciale.s.ferma()
                 Moduli.s.visibile(false)
                 Coach.s.visibile(false)
                 Riquadro.aggiorna()

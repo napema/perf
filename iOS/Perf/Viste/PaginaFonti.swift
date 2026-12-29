@@ -99,6 +99,7 @@ struct PaginaFonti: View {
                 Text(app == .garmin ? "\(app.manca) La HRV della notte puoi scriverla tu da Registra." : app.manca).font(.caption).foregroundStyle(.secondary)
             }
             if app == .google || Google.s.collegato { CollegaFitbit() }
+            if app == .google || Google.s.collegato || Bracciale.s.connesso { SchedaBracciale() }
             DaChiusa()
             Sezione(titolo: "Ultimo dato in Salute") {
                 Vetro(spazio: 14) {
@@ -159,14 +160,57 @@ private struct CollegaFitbit: View {
                         Spacer(minLength: 4)
                         if let q = g.dati.quando { Text("\(Formati.breve(q)), \(Formati.ora(q))").font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
                     }
+                    if let d = g.dati.dispositivo {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Image(systemName: iconaBatteria(d.batteria, stato: d.statoBatteria))
+                                    .foregroundStyle(coloreBatteria(d.batteria, stato: d.statoBatteria))
+                                Text(d.nome).font(.subheadline.weight(.semibold))
+                                Spacer(minLength: 4)
+                                if let b = d.batteria {
+                                    Text("\(b)%").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                        .foregroundStyle(coloreBatteria(b, stato: d.statoBatteria))
+                                } else if let s = d.statoBatteria {
+                                    Text(s).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            HStack(spacing: 12) {
+                                if let u = d.ultimaSync {
+                                    Text("Ultima sync: \(Formati.breve(u)), \(Formati.ora(u))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                if let fw = d.firmware {
+                                    Text("FW \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    if g.daAmpliare && !g.daRifare {
+                        Text("Aggiungi i permessi per leggere batteria, passi, calorie, distanza e VO2 max direttamente da Google.").font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let e = errore ?? g.errore { Text(e).font(.subheadline) }
                     HStack(spacing: 10) {
-                        if g.daRifare { Button("Rifai l'accesso") { collega(g.accesso?.cliente ?? "") }.buttonStyle(.glassProminent) }
+                        if g.daRifare {
+                            Button("Rifai l'accesso") { collega(g.accesso?.cliente ?? "") }.buttonStyle(.glassProminent)
+                        } else if g.daAmpliare {
+                            Button("Aggiorna permessi Google") { collega(g.accesso?.cliente ?? "") }.buttonStyle(.glassProminent)
+                        } else {
+                            Button("Aggiorna ora") {
+                                tocco()
+                                occupato = true
+                                Task {
+                                    defer { occupato = false }
+                                    await g.aggiorna(subito: true)
+                                    await Motore.s.aggiorna(subito: true)
+                                }
+                            }.buttonStyle(.glass)
+                        }
                         Button("Scollega", role: .destructive) { toglie = true }.buttonStyle(.glass)
                     }
                     .font(.subheadline.weight(.medium)).disabled(occupato)
                 } else {
-                    Text("Porta la HRV della notte, che in Salute non arriva.").font(.subheadline)
+                    Text("Legge HRV, battito, sonno, attività e batteria del Fitbit da Google Health API.").font(.subheadline)
                     TextField("Codice cliente di Google", text: $codice, axis: .vertical)
                         .font(.footnote.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(14).background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14))
@@ -176,7 +220,7 @@ private struct CollegaFitbit: View {
                     }
                 }
             }
-            Spiega(titolo: "Dove trovo il codice", testo: "Una volta sola, da console.cloud.google.com con l'account del Fitbit:\n1. Crea un progetto e abilita Google Health API.\n2. In Google Auth Platform crea l'app, tipo Esterno.\n3. In Pubblico tocca Pubblica app: se resta in prova l'accesso scade ogni sette giorni.\n4. In Client crea un client iOS, con ID pacchetto it.life.app.perf, e copia il suo ID.\nGoogle dirà che l'app non è verificata: è la tua, vai avanti e spunta tutte e due le voci.")
+            Spiega(titolo: "Dove trovo il codice", testo: "Una volta sola, da console.cloud.google.com con l'account del Fitbit:\n1. Crea un progetto e abilita Google Health API.\n2. In Google Auth Platform crea l'app, tipo Esterno.\n3. In Pubblico tocca Pubblica app: se resta in prova l'accesso scade ogni sette giorni.\n4. In Client crea un client iOS, con ID pacchetto it.life.app.perf, e copia il suo ID.\nGoogle dirà che l'app non è verificata: è la tua, vai avanti e spunta tutte le voci.")
         }
         .confirmationDialog("Scollegare il Fitbit?", isPresented: $toglie, titleVisibility: .visible) {
             Button("Scollega", role: .destructive) { g.scollega() }
@@ -196,9 +240,71 @@ private struct CollegaFitbit: View {
             } catch { errore = error.localizedDescription }
         }
     }
+    private func iconaBatteria(_ b: Int?, stato: String?) -> String {
+        if let b {
+            if b >= 75 { return "battery.100percent" }
+            if b >= 50 { return "battery.75percent" }
+            if b >= 25 { return "battery.50percent" }
+            return "battery.25percent"
+        }
+        return stato?.lowercased() == "low" || stato?.lowercased() == "empty" ? "battery.25percent" : "battery.75percent"
+    }
+
+    private func coloreBatteria(_ b: Int?, stato: String?) -> Color {
+        if let b { return b <= 20 ? .arancio : b <= 40 ? .ambra : .verde }
+        return stato?.lowercased() == "low" || stato?.lowercased() == "empty" ? .arancio : .verde
+    }
 }
 
-/// La prima volta che in Salute compare il Fitbit: manca solo la HRV.
+/// Lettura Bluetooth diretta e facoltativa del Fitbit Air (battito live 1 Hz, batteria e firmware).
+private struct SchedaBracciale: View {
+    private var b: Bracciale { .s }
+
+    var body: some View {
+        Sezione(titolo: "Bracciale via Bluetooth") {
+            Vetro(spazio: 12) {
+                HStack {
+                    Label(b.stato.testo, systemImage: b.connesso ? "dot.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
+                        .font(.headline)
+                        .foregroundStyle(b.connesso ? Color.verde : .secondary)
+                    Spacer(minLength: 4)
+                    if let seg = b.segnale { Text(seg).font(.caption).foregroundStyle(.secondary) }
+                }
+                if b.connesso || b.battito != nil || b.batteria != nil {
+                    HStack(spacing: 16) {
+                        if let bpm = b.battito {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                Image(systemName: "heart.fill").foregroundStyle(Color.corallo)
+                                Text("\(bpm)").font(.title2.weight(.bold)).fontDesign(.rounded).monospacedDigit()
+                                Text("bpm").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let bat = b.batteria {
+                            HStack(spacing: 5) {
+                                Image(systemName: bat <= 20 ? "battery.25percent" : "battery.100percent")
+                                    .foregroundStyle(bat <= 20 ? Color.arancio : .verde)
+                                Text("\(bat)%").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if let fw = b.firmware { Text("FW \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                    }
+                }
+                HStack(spacing: 10) {
+                    if b.stato == .spento || b.stato == .nonPronto {
+                        Button("Collega via Bluetooth") { tocco(); b.avvia() }.buttonStyle(.glassProminent)
+                    } else if case .errore = b.stato {
+                        Button("Riprova") { tocco(); b.avvia() }.buttonStyle(.glassProminent)
+                    } else {
+                        Button("Disconnetti", role: .destructive) { tocco(); b.ferma() }.buttonStyle(.glass)
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+            }
+            Spiega(titolo: "Come funziona il Bluetooth diretto", testo: "Per vedere il battito in diretta ogni secondo, attiva Condividi battito nelle impostazioni del Fitbit Air dentro Google Health. Quando Perf va in sottofondo si scollega subito così Google Health continua a sincronizzare. Gli aggiornamenti firmware restano nell'app Google Health.")
+        }
+    }
+}
 struct InvitoFitbit: View {
     @Binding var rimandata: Bool
 

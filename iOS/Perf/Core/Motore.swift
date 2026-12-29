@@ -295,10 +295,19 @@ final class Motore {
         async let battitoLetto = Salute.campioni(.battito, da: inizioLettura, a: ora)
         async let energiaLetta = Salute.campioni(.energia, da: inizioLettura, a: ora)
         async let hrvLetta = Salute.campioni(.hrv, da: inizioLettura, a: ora)
-        let battito = await battitoLetto, energia = await energiaLetta, hrv = await hrvLetta
+        let battitoSalute = await battitoLetto, energia = await energiaLetta, hrv = await hrvLetta
+        let gBattito = base.battitoGoogle.filter { $0.start >= inizioLettura && $0.start <= ora }
+        let battito: [ScoringTimedValue] = {
+            guard !gBattito.isEmpty else { return battitoSalute }
+            guard let ultimoSalute = battitoSalute.map(\.start).max() else { return gBattito }
+            guard let ultimoGoogle = gBattito.map(\.start).max(), ultimoGoogle.timeIntervalSince(ultimoSalute) > 900 else { return battitoSalute }
+            return Polso.unoSolo(battitoSalute.map { ($0, "salute") } + gBattito.map { ($0, Google.fonte) })
+        }()
+        let gHrv = base.hrvGoogle.filter { $0.start >= inizioLettura && $0.start <= ora }
 
         let nelSonno = notte.map { n in battito.filter { $0.start >= n.start && $0.start <= n.end } } ?? []
-        let hrvNotte = notte.map { n in hrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? []
+        let hrvSaluteNotte = notte.map { n in hrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? []
+        let hrvNotte = !hrvSaluteNotte.isEmpty ? hrvSaluteNotte : (notte.map { n in gHrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? [])
         let riposi = taglia(.riposo)
         let ultimoRiposo = riposi.compactMap { $0 }.last
         let fcMassima = Preferenze.fcMassima(eta: base.eta)
@@ -504,7 +513,7 @@ final class Motore {
 
     nonisolated static func programma() {
         let r = BGAppRefreshTaskRequest(identifier: compito)
-        r.earliestBeginDate = Date().addingTimeInterval(1800)
+        r.earliestBeginDate = Date().addingTimeInterval(900)
         try? BGTaskScheduler.shared.submit(r)
     }
 }
