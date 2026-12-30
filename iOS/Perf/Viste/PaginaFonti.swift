@@ -83,6 +83,25 @@ struct AvvisoOrologio: View {
     }
 }
 
+/// Una corsa che ha visto solo il Fitbit: lo sport è del Garmin, quindi non conta finché non arriva la sua.
+struct AvvisoAtteso: View {
+    let a: Allenamento
+    @Binding var visto: String
+
+    var body: some View {
+        Vetro {
+            HStack(alignment: .firstTextBaseline) {
+                Label("\(a.nome): manca quella del Garmin", systemImage: a.simbolo).font(.headline).foregroundStyle(Color.arancio)
+                Spacer(minLength: 8)
+                Button("Nascondi", systemImage: "xmark") { tocco(); withAnimation(.snappy) { visto = a.id } }
+                    .labelStyle(.iconOnly).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).buttonStyle(.plain)
+            }
+            Text("\(Formati.giorno(a.inizio)), \(Formati.ora(a.inizio)). L'ha vista solo il Fitbit, quindi non conta ancora.").font(.subheadline)
+            Button("Apri Garmin Connect") { tocco(); AppOrologio.garmin.apri() }.buttonStyle(.glassProminent).font(.subheadline.weight(.medium))
+        }
+    }
+}
+
 /// Chi scrive ogni misura in Salute, e quando l'ha fatto l'ultima volta.
 struct PaginaFonti: View {
     @State private var elenco: [Fonti.Arrivo] = []

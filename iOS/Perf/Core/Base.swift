@@ -21,11 +21,27 @@ struct Base: Sendable {
     func serie(_ m: Metrica) -> [Double?] { metriche[m] ?? Array(repeating: nil, count: giorni.count) }
     var vuota: Bool { sonno.isEmpty && allenamenti.isEmpty && metriche.values.allSatisfy { $0.allSatisfy { $0 == nil } } }
 
+    /// Gli allenamenti che contano: lo sport è solo del Garmin. Quelli visti dal Fitbit entrano se il Garmin
+    /// non si usa da un mese; le sedute di Life e dell'iPhone restano.
+    var sport: [Allenamento] { divisi.valgono }
+
+    /// Quello che ha visto solo il Fitbit negli ultimi tre giorni: di solito Garmin Connect non l'ha ancora scritto in Salute.
+    /// Le passeggiate le riconosce da solo, e non si aspettano.
+    func attesi(_ adesso: Date = Date()) -> [Allenamento] {
+        divisi.fuori.filter { $0.minuti >= 10 && !$0.simbolo.hasPrefix("figure.walk") && adesso.timeIntervalSince($0.inizio) < 3 * 86_400 }
+    }
+
+    private var divisi: (valgono: [Allenamento], fuori: [Allenamento]) {
+        let garmin = allenamenti.filter { Polso($0.fonte) == .garmin }.map(\.inizio)
+        func fuori(_ a: Allenamento) -> Bool { Polso(a.fonte) == .fitbit && garmin.contains { abs($0.timeIntervalSince(a.inizio)) < 30 * 86_400 } }
+        return (allenamenti.filter { !fuori($0) }, allenamenti.filter(fuori))
+    }
+
     /// Garmin e Fitbit non scrivono i minuti di esercizio: si ricavano dagli allenamenti.
     mutating func ricavaEsercizio() {
         guard serie(.esercizio).allSatisfy({ $0 == nil }) else { return }
         var minuti = [Date: Double]()
-        for a in allenamenti { minuti[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.minuti }
+        for a in sport { minuti[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.minuti }
         metriche[.esercizio] = giorni.map { minuti[$0] }
     }
 }

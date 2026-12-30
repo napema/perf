@@ -498,6 +498,8 @@ struct Storico: Codable, Sendable {
     var sveglia: [Double?] = []
     var carico: [Double] = []
     var allenamenti: [Allenamento] = []
+    /// Visti solo dal Fitbit: non contano finché non arriva quello del Garmin.
+    var attesi: [Allenamento]?
     var eta: Double?
     var maschio: Bool?
     var altezza: Double?

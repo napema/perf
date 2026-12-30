@@ -3,6 +3,7 @@ import SwiftUI
 
 struct VistaOggi: View {
     @AppStorage("perf.hrvRimandata") private var hrvRimandata = false
+    @AppStorage("perf.attesoVisto") private var attesoVisto = ""
     private var m: Motore { .s }
 
     private var colori: [Color] {
@@ -13,6 +14,7 @@ struct VistaOggi: View {
     var body: some View {
         Pagina(colori: colori) {
             if let o = m.orologio, o.fermo, Calendar.current.isDateInToday(m.giorno) { AvvisoOrologio(orologio: o) }
+            if Calendar.current.isDateInToday(m.giorno), let a = m.storico.attesi?.last, a.id != attesoVisto { AvvisoAtteso(a: a, visto: $attesoVisto) }
             if Rete.s.daRifare { AvvisoAccesso() }
             if Google.s.daRifare { AvvisoGoogle() }
             if m.orologio?.app == AppOrologio.google.rawValue, !Google.s.collegato, !hrvRimandata { InvitoFitbit(rimandata: $hrvRimandata) }

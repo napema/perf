@@ -335,8 +335,9 @@ final class Motore {
         let notteVera = r.lastNight.map { cal.isDate($0.end, inSameDayAs: giorno) } ?? false
         let recupero = notteVera ? r.recoveryToday : nil
 
-        let allenamenti = base.allenamenti.filter { $0.inizio >= giorno && $0.inizio < domani }
-        var esclusi = allenamenti.map { ScoringNightWindow(start: $0.inizio, end: $0.fine) }
+        let allenamenti = base.sport.filter { $0.inizio >= giorno && $0.inizio < domani }
+        // Lo stress si misura da fermo: qui conta anche la corsa che ha visto solo il Fitbit.
+        var esclusi = base.allenamenti.filter { $0.inizio >= giorno && $0.inizio < domani }.map { ScoringNightWindow(start: $0.inizio, end: $0.fine) }
         if let n = r.lastNight ?? notte { esclusi.append(n) }
         let hrvGiorno: Double? = taglia(.hrv).last.flatMap { $0 }
         let hrvOggi = media(hrvNotte) ?? hrvGiorno
@@ -398,7 +399,7 @@ final class Motore {
     /// Il carico di ogni giorno letto, fino a quello chiesto compreso.
     nonisolated private static func carico(_ base: Base, fino: Int? = nil) -> [Double] {
         var perGiorno = [Date: Double]()
-        for a in base.allenamenti { perGiorno[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.carico }
+        for a in base.sport { perGiorno[Calendar.current.startOfDay(for: a.inizio), default: 0] += a.carico }
         return base.giorni.prefix((fino ?? base.giorni.count - 1) + 1).map { perGiorno[$0] ?? 0 }
     }
 
@@ -485,7 +486,8 @@ final class Motore {
         s.letto = r.bedHour
         s.sveglia = r.wakeHour
         s.carico = carico(base)
-        s.allenamenti = base.allenamenti.reversed()
+        s.allenamenti = base.sport.reversed()
+        s.attesi = base.attesi()
         s.eta = base.eta
         s.maschio = base.maschio
         s.altezza = base.altezza

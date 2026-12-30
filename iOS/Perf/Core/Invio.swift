@@ -65,6 +65,10 @@ final class Invio {
             "ultimi_giorni": .arr(giorni(s, 60)),
             "allenamenti": .arr(s.allenamenti.prefix(40).map(allenamento)),
         ]
+        if let attesi = s.attesi, !attesi.isEmpty {
+            o["in_attesa_del_garmin"] = .obj(["nota": "Fatti davvero, ma visti solo dal Fitbit: Garmin Connect non li ha ancora scritti in Salute. Non contano in sforzo e carico, che sono incompleti. Non dire che li ha saltati: digli di aprire Garmin Connect.",
+                                              "quali": .arr(attesi.map(allenamento))])
+        }
         let c = Carico.quadro(s.carico)
         o["carico"] = .obj(["stato": .str(c.stato.rawValue), "significato": .str(c.stato.spiegazione), "forma_42_giorni": tondo(c.formaOggi, 1),
                             "fatica_7_giorni": tondo(c.faticaOggi, 1), "rapporto": tondo(c.rapporto, 2)])

@@ -161,6 +161,27 @@ struct ProveDati {
         #expect(v.map(\.id) == ["m", "g"])
     }
 
+    @Test("Lo sport è solo del Garmin: quello visto dal Fitbit aspetta e non conta")
+    func soloGarmin() {
+        let adesso = Finti.giorno("2026-12-10", 21), oggi = Finti.giorno("2026-12-10"), ieri = Finti.giorno("2026-12-09")
+        var b = Finti.base(60, adesso: adesso)
+        b.allenamenti = [Finti.corsa(Finti.giorno("2026-12-05"), id: "g"), Finti.corsa(ieri, id: "f", fonte: "Google Health"), Finti.corsa(oggi, ore: 9, minuti: 40, id: "v", fonte: "Life")]
+        #expect(b.sport.map(\.id) == ["g", "v"])
+        #expect(b.attesi(adesso).map(\.id) == ["f"])
+        #expect(b.attesi(adesso.addingTimeInterval(4 * 86_400)).isEmpty, "dopo tre giorni non si chiede più")
+        // Arriva quella del Garmin: vale la sua, e non si aspetta più niente.
+        b.allenamenti = Salute.senzaDoppioni(b.allenamenti + [Finti.corsa(ieri, id: "g2")])
+        #expect(b.sport.map(\.id) == ["g", "g2", "v"] && b.attesi(adesso).isEmpty)
+        // Una passeggiata riconosciuta dal bracciale non è una corsa persa.
+        var passi = Finti.corsa(ieri, ore: 12, id: "p", fonte: "Google Health")
+        passi.simbolo = "figure.walk"
+        b.allenamenti.append(passi)
+        #expect(!b.sport.contains { $0.id == "p" } && b.attesi(adesso).isEmpty)
+        // Senza Garmin da più di un mese contano quelli del bracciale.
+        b.allenamenti = [Finti.corsa(ieri, id: "f", fonte: "Google Health")]
+        #expect(b.sport.count == 1 && b.attesi(adesso).isEmpty)
+    }
+
     @Test("Il registro unisce i pezzi della stessa sincronizzazione")
     func registro() {
         let t = adesso

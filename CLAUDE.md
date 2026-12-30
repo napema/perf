@@ -86,7 +86,7 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Fitbit da Google** (`Core/Google.swift`): Perf legge la Google Health API dal telefono, sola lettura, con PKCE e il codice cliente iOS che l'utente scrive in Fonti dei dati.
   La HRV è solo sua e sostituisce tutta la serie; per le misure della notte vale il Fitbit e il passato del Garmin si allinea; il sonno viene da Google se in Salute quello del Fitbit manca. Contano solo i punti con `platform` FITBIT.
   Codice cliente e gettoni stanno nel telefono, mai nella repo. Finché il progetto Google resta in prova l'accesso scade dopo sette giorni.
-- **Da dove viene un'attività** si legge in piccolo sotto il nome (`FonteAttivita`): "Da Garmin Connect", "Da Google Health". Se la stessa corsa l'hanno segnata tutti e due resta quella del Garmin.
+- **Da dove viene un'attività** si legge in piccolo sotto il nome (`FonteAttivita`): "Da Garmin Connect", "Da Google Health". **Lo sport è solo del Garmin**, deciso dall'utente: un allenamento visto solo dal Fitbit non conta (`Base.sport`), e Oggi dice di aprire Garmin Connect (`Base.attesi`). Fa eccezione chi non usa il Garmin da un mese.
   Efficienza e VO2 max confrontano solo corse dello stesso orologio (`Polso.confrontabili`): il battito dei due non è uguale.
 - **Telefono prima di dormire** (`Core/UsoTelefono.swift`): automazione di Comandi rapidi, aperture di Perf e telefono sbloccato quando Salute sveglia l'app. Tre esiti: usato, non usato, non sicuro.
   Una sera non sicura non conta. Il Tempo di utilizzo di Apple non si può usare con l'Apple ID gratuito.
