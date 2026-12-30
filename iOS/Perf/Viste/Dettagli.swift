@@ -356,7 +356,7 @@ struct RigaAllenamento: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(conSforzo ? "+\(Carico.sforzo(a.carico, forma: Carico.quadro(Motore.s.storico.carico).formaOggi))%" : a.km.map { "\(Formati.numero($0, decimali: 2)) km" } ?? Formati.durata(a.minuti / 60)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(conSforzo ? "+\(a.sforzo)%" : a.km.map { "\(Formati.numero($0, decimali: 2)) km" } ?? Formati.durata(a.minuti / 60)).font(.subheadline.weight(.semibold)).monospacedDigit()
                 Text(conSforzo ? Formati.durata(a.minuti / 60) : a.passo ?? a.fc.map { "\(Formati.numero($0)) bpm" } ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }

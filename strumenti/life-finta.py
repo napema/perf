@@ -20,7 +20,7 @@ def letture():
     momenti = {k: {"titolo": f"Consiglio di {k}", "testo": "Una frase sola, breve e utile, scritta dal Claude delle prove.", "fare": "Apri i pasti", "porta": "pasti", "quando": ms()} for k in ["mattina", "mezzogiorno", "pomeriggio", "sera", "notte"]}
     nomi = ["oggi", "sonno", "recupero", "sforzo", "energia", "stress", "biologia", "diario", "fitness", "carico", "corsa", "palestra", "mobilita", "piano", "pasti"]
     return {"quando": ms(), "scrive": None, "domande": ["Che cosa faccio oggi?", "Come ho dormito?", "Quando corro forte?"], "allenamenti": {}, "sedute": {},
-            "giorni": {g(0): {"quando": ms(), "pagine": {n: pagina(n.capitalize()) for n in nomi}, "misure": {"hrv_ms": "Nella tua fascia.", "battito_riposo": "Basso e stabile.", "passi": "In media."}, "momenti": momenti,
+            "giorni": {g(0): {"quando": ms(), "pagine": {n: pagina(n.capitalize()) for n in nomi}, "misure": {"hrv_ms": "Nella tua fascia.", "battito_riposo": "Basso e stabile.", "passi": "In media."}, "abitudini": {"auto.noTelefono": "La luce e le notifiche possono ritardare il sonno."}, "momenti": momenti,
                               "avvisi": {"seduta": "Falla come scritta.", "sera": "Domani si corre.", "domattina": "Giornata facile."}}},
             "settimana": {**pagina("Settimana"), "dal": g(-6), "al": g(0), "voto": "bene", "quando": ms(), "scoperte": [{"titolo": "Dormi meglio dopo la corsa", "testo": "Quando corri il pomeriggio dormi di più.", "prova": "6 notti su 7"}], "prossima": {"titolo": "Avanti così", "testo": "Tre sedute, una sola dura."}}}
 

@@ -109,6 +109,13 @@ enum Polso: Int, Sendable, Comparable {
         return esito.sorted { $0.start < $1.start }
     }
 
+    /// Passo e battito si confrontano solo dallo stesso orologio: il bracciale legge la stessa corsa anche venti battiti più in alto.
+    /// Se il Garmin ne ha almeno tre valgono le sue.
+    static func confrontabili(_ v: [Allenamento]) -> [Allenamento] {
+        let sue = v.filter { $0.fc != nil && Polso($0.fonte) == .garmin }
+        return sue.count >= 3 ? sue : v
+    }
+
     /// Una misura al giorno letta da più orologi: vale quella del più importante, e il passato dell'altro si allinea.
     /// Senza, il giorno in cui si cambia orologio il battito a riposo sembrerebbe salito o sceso da solo.
     /// Un orologio nuovo comanda dal terzo giorno: prima non si sa ancora di quanto è diverso.

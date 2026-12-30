@@ -31,6 +31,8 @@ struct VistaAllenamento: View {
     let a: Allenamento
     @State private var t: Traccia?
     @State private var giri: [PonteGiro] = []
+    /// I giri non sono in Salute: vengono dal Garmin attraverso Life, e il battito può essere diverso da quello qui sopra.
+    @State private var giriDaLife = false
     @State private var nota = ""
     @State private var luogo: String?
     @State private var intera = false
@@ -110,6 +112,7 @@ struct VistaAllenamento: View {
     private func leggi() async {
         let letta = await Traccia.leggi(a)
         giri = letta.chilometri.map { PonteGiro(id: $0.id, km: $0.km, secondi: $0.secondi, fc: $0.fc) }
+        giriDaLife = giri.isEmpty
         if giri.isEmpty { giri = Moduli.s.giri(a).map { PonteGiro(id: $0.id, km: $0.km, secondi: $0.secondi, fc: $0.fc) } }
         withAnimation { t = letta }
         if let primo = letta.percorso?.tappe.first, let nome = await Luogo.nome(primo) { withAnimation { luogo = nome } }
@@ -306,7 +309,7 @@ struct VistaAllenamento: View {
                 ForEach(Traccia.muscoli(a), id: \.0) { nome, quota in
                     HStack(spacing: 10) {
                         Text(nome).font(.subheadline).frame(width: 128, alignment: .leading)
-                        Barra(quota: quota / 30, colore: .arancio, altezza: 7)
+                        Barra(quota: quota / 40, colore: .arancio, altezza: 7)
                         Text("\(Formati.numero(quota))%").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                     .accessibilityElement(children: .combine)
@@ -331,7 +334,7 @@ struct VistaAllenamento: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text("Chilometro, passo e battito medio").font(.caption2).foregroundStyle(.secondary)
+                Text(giriDaLife && Polso(a.fonte) != .garmin ? "Chilometro, passo e battito medio, dal Garmin: il resto della pagina viene da \(a.fonte)" : "Chilometro, passo e battito medio").font(.caption2).foregroundStyle(.secondary)
             }
         }
     }

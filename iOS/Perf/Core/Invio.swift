@@ -122,7 +122,8 @@ final class Invio {
             let finestra = UsoTelefono.s.finestraMinuti
             o["telefono_prima_di_dormire"] = .obj([
                 "nota": .str("Letto in automatico: quanti minuti prima di prendere sonno è stato usato il telefono (0 se anche dopo). Rispettata vuol dire niente telefono negli ultimi \(finestra) minuti; assente vuol dire che non si sa, non che è andata bene."),
-                "ultime_sere": .arr(sere.reversed().map { g, s in
+                "ultime_sere": .arr(sere.reversed().map { x in
+                    let (g, s) = (x.giorno, x.sera)
                     var r: [String: J] = ["sera": .str(g), "a_letto": .str(Formati.ora(s.letto)), "usi_ultima_ora": .n(s.ultimaOra)]
                     if let m = s.minuti { r["minuti_prima"] = .n(m) }
                     if let x = UsoTelefono.s.rispettata(g, manuale: diario.giorni[g]?[UsoTelefono.chiaveAuto]) { r["rispettata"] = .bool(x) }

@@ -550,7 +550,7 @@ extension Base {
         let riposo = riposi.isEmpty ? Carico.fcRiposo : riposi[riposi.count / 2]
         let massima = Preferenze.fcMassima(eta: eta)
         guard massima > riposo + 40 else { return }
-        let prove = allenamenti.compactMap { a -> (Date, Double)? in
+        let prove = Polso.confrontabili(allenamenti).compactMap { a -> (Date, Double)? in
             guard a.corsa, a.minuti >= 10, let km = a.km, km >= 2, let fc = a.fc else { return nil }
             let v = km * 1000 / a.minuti, quota = (fc - riposo) / (massima - riposo)
             // Sotto i 110 metri al minuto è cammino, e la formula non vale.

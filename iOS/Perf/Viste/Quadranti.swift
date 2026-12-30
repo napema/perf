@@ -16,7 +16,7 @@ extension Allenamento {
     }
 
     /// Quanto ha pesato sulla giornata, da 0 a 100.
-    @MainActor var sforzo: Int { Carico.sforzo(carico, forma: Carico.quadro(Motore.s.storico.carico).formaOggi) }
+    @MainActor var sforzo: Int { Carico.sforzo(carico, forma: Carico.forma(Motore.s.storico.carico)) }
 }
 
 /// Un'attività con i suoi numeri: sforzo, chilometri, calorie.
@@ -353,7 +353,7 @@ struct RiquadriCardio: View {
                     Riquadretto(titolo: "Durata", valore: Formati.durata(durata.totale / 60), sotto: durata.confronto) { DisegnoCumulo(c: durata, colore: .azzurro) }
                 }
                 NavigationLink { VistaTendenza(.metrica(.energia)) } label: {
-                    Riquadretto(titolo: "Energia attiva", valore: "\(Formati.numero(calorie.totale)) kcal", sotto: calorie.confronto) { DisegnoCumulo(c: calorie, colore: .azzurro) }
+                    Riquadretto(titolo: "Calorie nel cardio", valore: "\(Formati.numero(calorie.totale)) kcal", sotto: calorie.confronto) { DisegnoCumulo(c: calorie, colore: .azzurro) }
                 }
                 NavigationLink { VistaTendenza(.metrica(.vo2)) } label: { vo2(s) }
                 NavigationLink { ElencoRecuperi(v: recuperi) } label: { recuperoFC }
@@ -532,7 +532,7 @@ struct PaginaCardio: View {
     }
 
     @MainActor private static var efficienza: [Punto] {
-        Motore.s.storico.allenamenti.filter { $0.corsa && ($0.km ?? 0) > 0.5 }.reversed().compactMap { a in
+        Polso.confrontabili(Motore.s.storico.allenamenti.filter { $0.corsa && ($0.km ?? 0) > 0.5 }).reversed().compactMap { a in
             guard let km = a.km, let fc = a.fc, a.minuti > 5 else { return nil }
             return Punto(ora: a.inizio, valore: km * 1000 / a.minuti / fc)
         }

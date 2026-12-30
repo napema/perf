@@ -12,7 +12,7 @@ if (process.argv.includes('-p')) {
     : t.includes('una seduta in più') ? JSON.stringify({ seduta: { tipo: 'corsa', titolo: 'Facile', minuti: 30, passi: [{ nome: 'Piano' }] }, attenzione: '' })
     : t.includes('controllo del piano') ? JSON.stringify({ titolo: 'Rimesso in riga', sintesi: 'Sposto una seduta.', oggi: { testo: 'Venti minuti facili.', ora: '18:00', minuti: 20 }, saltate: [{ id: 's1', scelta: 'recupera', testo: 'Conta.' }], modifiche: [{ azione: 'sposta', seduta: 's1', data: domani(), ora: '17:00', dopo: 'domani', perche: 'c’è tempo' }, { azione: 'togli', seduta: 's2', perche: 'troppo' }] })
     : t.includes('Scrivi le pagine di Fitness') ? JSON.stringify({ pagine: { fitness: p, piano: p }, sedute: { s2: { breve: 'Falla piano.', salti: 'Lasciala.' } }, allenamenti: {} })
-    : t.includes('Scrivi le pagine della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: t.includes('già decisa') ? p : {} }, misure: { passi: 'Pochi.' } })
+    : t.includes('Scrivi le pagine della salute') ? JSON.stringify({ pagine: { oggi: p, sonno: t.includes('già decisa') ? p : {} }, misure: { passi: 'Pochi.' }, abitudini: { 'auto.noTelefono': 'La luce può ritardare il sonno.' } })
     : t.includes('che faccio domani') ? (t.includes(`${domani()} gita alle 10`) && t.includes('LUI: gita domani') ? 'Domani hai la gita.' : 'Domani corri.')
     : t.includes('voglio mettere massa') ? 'Fatto.\nOBIETTIVO: {"obiettivo": "massa", "kcal": 3000, "proteine": 130}'
     : t.includes('gita domani') ? `Ok, domani gita.\nIMPEGNO: ${domani()} gita alle 10\nBOTTONE: Sposta la corsa\nBOTTONE: Lascia così`

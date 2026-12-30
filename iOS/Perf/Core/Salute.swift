@@ -442,6 +442,9 @@ enum Carico {
         return Quadro(forma: forma, fatica: fatica, stati: stati, stato: stati.last ?? .taratura, rapporto: f > 1 ? s / f : nil)
     }
 
+    /// Solo la forma di oggi: le righe degli elenchi la chiedono una per una, e il quadro intero costa cento volte tanto.
+    static func forma(_ carico: [Double]) -> Double { carico.reduce(0) { $0 + ($1 - $0) / 42 } }
+
     /// Quanto pesa da solo un allenamento, da 0 a 100, sulla stessa scala dello sforzo del giorno.
     static func sforzo(_ carico: Double, forma: Double) -> Int {
         Int((100 * (1 - exp(-carico / min(1500, max(200, forma * 4.5))))).rounded())

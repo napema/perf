@@ -358,6 +358,7 @@ async function analizza(richiesta) {
       const r = await inDati(testa + L.vincolo(giorno.linea, scritte(L.SALUTE)) + L.chiediSalute, (j) => L.salute(j, letto));
       cambia(L.SALUTE, r.pagine);
       giorno.misure = r.misure;
+      giorno.abitudini = r.abitudini;
     },
     async allenamento() {
       const r = await inDati(testa + L.vincolo(giorno.linea, scritte(L.ALLENAMENTO)) + L.chiediAllenamento({ sedute, allenamenti }), (j) => L.allenamento(j, { sedute, allenamenti }, letto));
