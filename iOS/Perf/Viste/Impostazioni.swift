@@ -301,22 +301,19 @@ private struct SchedaFitbitProfilo: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             if let bpm {
-                                Label("\(bpm) bpm live", systemImage: "heart.fill")
+                                Label("\(bpm) bpm adesso", systemImage: "heart.fill")
                                     .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Color.verde)
                             }
                             if let u = d?.ultimaSync {
-                                Text("Ultima sync: \(Formati.breve(u)), \(Formati.ora(u))")
+                                Text("Sincronizzato \(Formati.breve(u)), \(Formati.ora(u))")
                                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                             } else if let q = g.dati.quando {
-                                Text("Controllato: \(Formati.breve(q)), \(Formati.ora(q))")
+                                Text("Letto \(Formati.breve(q)), \(Formati.ora(q))")
                                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                             } else if g.collegato {
-                                Text("In attesa della prima sync").font(.caption).foregroundStyle(.secondary)
+                                Text("In attesa dei primi dati").font(.caption).foregroundStyle(.secondary)
                             } else {
                                 Text("Collega Google per batteria e HRV").font(.caption).foregroundStyle(.secondary)
-                            }
-                            if let fw = ble.firmware ?? d?.firmware {
-                                Text("FW \(fw)").font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
                             }
                         }
                     }
@@ -351,7 +348,7 @@ private struct SchedaFitbitProfilo: View {
                         Task {
                             defer { aggiorna = false }
                             await g.aggiorna(subito: true)
-                            await Motore.s.aggiorna(subito: true)
+                            await Motore.s.aggiorna(subito: true, google: false)
                         }
                     } label: {
                         HStack(spacing: 6) {

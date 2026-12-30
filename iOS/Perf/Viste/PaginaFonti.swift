@@ -171,15 +171,15 @@ private struct CollegaFitbit: View {
                                     Text("\(b)%").font(.subheadline.weight(.semibold)).monospacedDigit()
                                         .foregroundStyle(coloreBatteria(b, stato: d.statoBatteria))
                                 } else if let s = d.statoBatteria {
-                                    Text(s).font(.footnote).foregroundStyle(.secondary)
+                                    Text(["high": "Carica", "medium": "A metà", "low": "Quasi scarica", "empty": "Scarica"][s.lowercased()] ?? s).font(.footnote).foregroundStyle(.secondary)
                                 }
                             }
                             HStack(spacing: 12) {
                                 if let u = d.ultimaSync {
-                                    Text("Ultima sync: \(Formati.breve(u)), \(Formati.ora(u))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                    Text("Sincronizzato \(Formati.breve(u)), \(Formati.ora(u))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                                 }
                                 if let fw = d.firmware {
-                                    Text("FW \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                    Text("Versione \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                                 }
                             }
                         }
@@ -187,7 +187,7 @@ private struct CollegaFitbit: View {
                         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     if g.daAmpliare && !g.daRifare {
-                        Text("Aggiungi i permessi per leggere batteria, passi, calorie, distanza e VO2 max direttamente da Google.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Mancano dei permessi: batteria, passi e VO2 max.").font(.footnote).foregroundStyle(.secondary)
                     }
                     if let e = errore ?? g.errore { Text(e).font(.subheadline) }
                     HStack(spacing: 10) {
@@ -202,7 +202,7 @@ private struct CollegaFitbit: View {
                                 Task {
                                     defer { occupato = false }
                                     await g.aggiorna(subito: true)
-                                    await Motore.s.aggiorna(subito: true)
+                                    await Motore.s.aggiorna(subito: true, google: false)
                                 }
                             }.buttonStyle(.glass)
                         }
@@ -210,7 +210,7 @@ private struct CollegaFitbit: View {
                     }
                     .font(.subheadline.weight(.medium)).disabled(occupato)
                 } else {
-                    Text("Legge HRV, battito, sonno, attività e batteria del Fitbit da Google Health API.").font(.subheadline)
+                    Text("Per avere HRV, sonno, battito e batteria direttamente da Google.").font(.subheadline)
                     TextField("Codice cliente di Google", text: $codice, axis: .vertical)
                         .font(.footnote.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(14).background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14))
@@ -287,7 +287,7 @@ private struct SchedaBracciale: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        if let fw = b.firmware { Text("FW \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                        if let fw = b.firmware { Text("Versione \(fw)").font(.caption).foregroundStyle(.secondary).monospacedDigit() }
                     }
                 }
                 HStack(spacing: 10) {

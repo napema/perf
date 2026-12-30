@@ -231,10 +231,11 @@ final class LifeDati {
 
     private func leggiAbitudini() async {
         guard let n = try? await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.habits&del=is.false", da: 0, a: 199) else { return }
+        // Se una pagina non arriva resta tutto com'era: a metà, i giorni mancanti sembrerebbero giorni senza abitudine.
         var tutteLog: [J] = []
         for pagina in 0..<3 {
             let da = pagina * 1000
-            guard let f = try? await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.logs&del=is.false&order=updated_at.desc", da: da, a: da + 999) else { break }
+            guard let f = try? await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.logs&del=is.false&order=updated_at.desc", da: da, a: da + 999) else { return }
             tutteLog += f
             if f.count < 1000 { break }
         }
