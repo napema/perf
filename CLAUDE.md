@@ -78,8 +78,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   che Salute non ha risposto (telefono bloccato) e il valore di prima resta; vuoto vuol dire che il dato non c'è più. Mai confondere i due.
 - **Da chiusa** prima partono i numeri e il widget, poi il resto. `Core/Registro.swift` tiene le ultime sveglie e si vede in Fonti dei dati. `Core/Azione.swift` dà a
   Comandi rapidi l'azione Aggiorna Perf. Decide iOS quando svegliare l'app: mai promettere che sia immediato.
-  Il battito sveglia Perf a ogni scrittura, i passi al massimo ogni ora (limite di Apple). `Motore.rinfresca` aggiorna anche dall'automazione Segna uso telefono, a telefono sbloccato,
-  al massimo ogni quarto d'ora. L'automazione della sveglia non serve più.
+  Il sync da chiusa funziona così e l'utente non vuole che si tocchi: Salute sveglia Perf (battito e passi al massimo ogni ora, il resto subito), controllo di iOS non prima di 15 minuti,
+  e a ogni giro si legge anche Google, al massimo ogni 10 minuti. L'automazione della sveglia non serve.
 - **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato, anche se i due non hanno giorni insieme (`Polso.salto`).
   Fitbit sempre al polso, Garmin in più per lo sport: una notte vista da due vale una volta, quella del bracciale (`Base.unaNotteSola`); il riposo del Fitbit comanda
   dal terzo giorno e quello di un Garmin messo solo per correre non conta; la corsa resta del Garmin, con il suo battito.
@@ -154,7 +154,10 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 
 ## Compilazione e installazione
 
-Sul PC (Windows) non c'è Swift: si compila su GitHub.
+Sul PC (Windows) non c'è Swift: si compila su CircleCI.
+
+**GitHub Actions è spento dal 30 dicembre 2026, deciso dall'utente**: i quattro workflow sono disattivati, niente prove, foto o compilazioni lì. Non riaccenderli né lanciarli senza che lo chieda.
+Quello che segue su prove e workflow vale solo se li riaccende. Le regole di scrittura (trattini) si controllano a mano prima del commit.
 
 - **Si compila su CircleCI** (`.circleci/config.yml`, dal 30 dicembre 2026): Trigger pipeline, ramo `main` due volte, parametro `compila` su `true`. I push da soli non compilano.
   Gli IPA escono cifrati con la variabile privata `IPA_KEY`, che conosce solo l'utente: li apre con `Decifra-Perf.cmd` in Download. Il commit di Life sta anche lì (`LIFE_COMMIT`): si alza in tutti e due i file.

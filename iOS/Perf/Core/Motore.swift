@@ -104,19 +104,6 @@ final class Motore {
         tempo.basta()
     }
 
-    /// L'automazione del telefono scatta quando si apre un'app, quindi a telefono sbloccato: il momento buono per leggere Salute.
-    /// Al massimo una volta ogni quarto d'ora. Non passa da `arrivato`: un segnale di sblocco qui coprirebbe quello di app chiusa.
-    func rinfresca() {
-        guard Preferenze.saluteChiesta, inCorso == nil, letto.map({ Date().timeIntervalSince($0) > 900 }) ?? true, UIApplication.shared.isProtectedDataAvailable else { return }
-        let tempo = TempoInPiu()
-        Task {
-            await aggiorna(perche: "telefono in uso")
-            while let inCorso { await inCorso.value }
-            if Self.inSottofondo { Self.programma() }
-            tempo.basta()
-        }
-    }
-
     /// A ogni apertura: se Perf ha imparato a leggere cose nuove, iOS lo chiede una volta.
     func apri() async {
         guard Preferenze.saluteChiesta else { return }
