@@ -1,6 +1,6 @@
 import AppIntents
 
-/// "Aggiorna Perf" nei Comandi rapidi: un'automazione può farlo quando si ferma la sveglia o si chiude l'app dell'orologio.
+/// "Aggiorna Perf" nei Comandi rapidi, per chi vuole farlo in un momento preciso.
 /// Gira senza aprire Perf.
 struct AggiornaPerf: AppIntent {
     static let title: LocalizedStringResource = "Aggiorna Perf"
@@ -35,6 +35,7 @@ struct SegnaUsoTelefono: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         UsoTelefono.s.segna(origine: momento?.rawValue ?? "app")
+        Motore.s.rinfresca()
         return .result()
     }
 }

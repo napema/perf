@@ -78,6 +78,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   che Salute non ha risposto (telefono bloccato) e il valore di prima resta; vuoto vuol dire che il dato non c'è più. Mai confondere i due.
 - **Da chiusa** prima partono i numeri e il widget, poi il resto. `Core/Registro.swift` tiene le ultime sveglie e si vede in Fonti dei dati. `Core/Azione.swift` dà a
   Comandi rapidi l'azione Aggiorna Perf. Decide iOS quando svegliare l'app: mai promettere che sia immediato.
+  Il battito sveglia Perf a ogni scrittura, i passi al massimo ogni ora (limite di Apple). `Motore.rinfresca` aggiorna anche dall'automazione Segna uso telefono, a telefono sbloccato,
+  al massimo ogni quarto d'ora. L'automazione della sveglia non serve più.
 - **Due orologi**: `Polso` riconosce Garmin e Fitbit; battito e calorie da una fonte sola per ora, riposo e HRV dalla fonte principale con il passato allineato, anche se i due non hanno giorni insieme (`Polso.salto`).
   Fitbit sempre al polso, Garmin in più per lo sport: una notte vista da due vale una volta, quella del bracciale (`Base.unaNotteSola`); il riposo del Fitbit comanda
   dal terzo giorno e quello di un Garmin messo solo per correre non conta; la corsa resta del Garmin, con il suo battito.

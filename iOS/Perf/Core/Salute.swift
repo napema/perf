@@ -365,7 +365,8 @@ enum Salute {
             }
             negozio.execute(q)
             osservatori.append(q)
-            let spesso = t == tipo(.battito) || t == tipo(.passi)
+            // I passi Apple li passa al massimo una volta all'ora. Il battito no: è quello che il Fitbit scrive più spesso.
+            let spesso = t == tipo(.passi)
             negozio.enableBackgroundDelivery(for: t, frequency: spesso ? .hourly : .immediate) { @Sendable riuscito, _ in
                 if t == tipo(.riposo) { UserDefaults.standard.set(riuscito, forKey: sottofondo) }
             }

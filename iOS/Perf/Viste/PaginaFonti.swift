@@ -356,7 +356,7 @@ private struct DaChiusa: View {
 
     private var stato: (String, Color) {
         if let u = Registro.s.ultimaDaChiusa { return ("Funziona: l'ultima volta \(Formati.giorno(u.quando).lowercased()) alle \(Formati.ora(u.quando)).", .verde) }
-        if UserDefaults.standard.object(forKey: Salute.sottofondo) as? Bool == false { return ("iOS non lo permette con questa firma: usa l'automazione qui sotto.", .arancio) }
+        if UserDefaults.standard.object(forKey: Salute.sottofondo) as? Bool == false { return ("iOS non lo permette con questa firma: usa Aggiorna Perf in Comandi rapidi.", .arancio) }
         return ("Accesa. Non è ancora successo: iOS decide quando, e a telefono bloccato Salute non risponde.", .secondary)
     }
 
@@ -376,7 +376,7 @@ private struct DaChiusa: View {
                 }
                 if voci.count > 4 { Button(tutte ? "Mostra meno" : "Mostra tutte") { withAnimation { tutte.toggle() } }.font(.footnote) }
             }
-            Spiega(titolo: "Per avere la notte pronta appena sveglio", testo: "Una volta sola, in Comandi rapidi:\n1. Automazione, Nuova, Sveglia, quando la fermi, Esegui subito.\n2. Aggiungi Apri app, con l'app dell'orologio.\n3. Aggiungi Attendi, 30 secondi.\n4. Aggiungi Aggiorna Perf.\nFunziona se la sveglia la fermi dal telefono. Se la fermi dal polso scegli App, quando chiudi l'app dell'orologio, e solo Aggiorna Perf.")
+            Spiega(titolo: "Che cosa la tiene sveglia", testo: "Perf si aggiorna quando in Salute arriva un dato nuovo, e quando usi il telefono se hai l'automazione Segna uso telefono. Non serve altro.\n\nLa fermano tre cose:\n1. Chiudere Perf o l'app dell'orologio scorrendole via.\n2. Il risparmio energetico.\n3. Aggiornamento app in background spento, in Impostazioni, Generali.\n\nA telefono bloccato Salute non si legge: i dati entrano appena lo sblocchi.")
         }
     }
 }
