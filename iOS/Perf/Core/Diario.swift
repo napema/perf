@@ -78,6 +78,9 @@ struct Effetto: Identifiable, Hashable {
     var id: String
     var nome: String
     var simbolo: String
+    var gruppo: String? = nil
+    var emoji: String? = nil
+    var daLife: Bool = false
     var recupero: Scarto?
     var sonno: Scarto?
     var hrv: Scarto? = nil
@@ -265,7 +268,7 @@ final class Diario {
         let haHrv = hrv.count == giorni.count, haRiposo = riposo.count == giorni.count
         guard giorni.count == recupero.count, giorni.count == sonno.count, giorni.count > 1 else { return [] }
 
-        func confronta(_ id: String, _ nome: String, _ simbolo: String, _ si: (Int) -> Bool?) -> Effetto {
+        func confronta(_ id: String, _ nome: String, _ simbolo: String, gruppo: String? = nil, emoji: String? = nil, daLife: Bool = false, _ si: (Int) -> Bool?) -> Effetto {
             var r: [Bool: [Double]] = [:], s: [Bool: [Double]] = [:], h: [Bool: [Double]] = [:], b: [Bool: [Double]] = [:], quanti = [true: 0, false: 0]
             for i in 0..<(giorni.count - 1) {
                 let rh = haHrv ? hrv[i + 1] : nil
@@ -281,6 +284,9 @@ final class Diario {
                 id: id,
                 nome: nome,
                 simbolo: simbolo,
+                gruppo: gruppo,
+                emoji: emoji,
+                daLife: daLife,
                 recupero: Effetto.scarto(r[true] ?? [], r[false] ?? []),
                 sonno: Effetto.scarto(s[true] ?? [], s[false] ?? []),
                 hrv: Effetto.scarto(h[true] ?? [], h[false] ?? []),
@@ -305,17 +311,21 @@ final class Diario {
             esito.append(confronta("auto.letto", "A letto prima di mezzanotte", "bed.double.fill") { i in letto[i + 1].map { $0 < 24 } })
             let eventiUso = UsoTelefono.s.dati.eventi
             let finestraUso = UsoTelefono.s.finestraMinuti
-            esito.append(confronta(UsoTelefono.chiaveAuto, "No telefono prima di dormire", "iphone.slash") { i in
+            esito.append(confronta(UsoTelefono.chiaveAuto, "No telefono prima di dormire", "iphone.slash", gruppo: "Auto") { i in
                 if let manuale = dati.giorni[giorni[i]]?[UsoTelefono.chiaveAuto] { return manuale >= 1 }
                 guard let ora = letto[i + 1], let dLetto = UsoTelefono.dataLetto(giornoSera: storico.giorni[i], oraLetto: ora) else { return nil }
                 return UsoTelefono.valuta(eventi: eventiUso, oraLetto: dLetto, finestraMinuti: finestraUso)?.rispettata
             })
         }
         let fatte = LifeDati.s.abitudini
-        for (id, nome) in LifeDati.s.nomiAbitudini {
-            // Prima della prima spunta l'abitudine non esisteva: quei giorni non sono dei no.
-            guard let prima = fatte.filter({ $0.value.contains(id) }).keys.min() else { continue }
-            esito.append(confronta("life.\(id)", nome, "checkmark.seal.fill") { i in giorni[i] < prima ? nil : fatte[giorni[i]]?.contains(id) ?? false })
+        let oggiISO = Formati.iso(Date())
+        for a in LifeDati.s.elencoAbitudini {
+            // Prima della creazione o della prima spunta l'abitudine non esisteva: quei giorni non sono dei no.
+            let primoLog = fatte.filter { $0.value.contains(a.id) }.keys.min()
+            let inizio = [primoLog, a.creata].compactMap { $0 }.min() ?? oggiISO
+            esito.append(confronta("life.\(a.id)", a.nome, "checkmark.seal.fill", gruppo: a.gruppo ?? "Life", emoji: a.emoji, daLife: true) { i in
+                giorni[i] < inizio ? nil : fatte[giorni[i]]?.contains(a.id) ?? false
+            })
         }
         func forza(_ s: Effetto.Scarto?, fattore: Double = 1, soloChiari: Bool) -> Double {
             guard let s, !soloChiari || s.chiaro else { return 0 }

@@ -15,6 +15,17 @@ struct Impegno: Identifiable, Hashable, Codable {
     var dettaglio: String?
 }
 
+/// Un'abitudine viva di Life; le abitudini con parti (es. Supplements) vengono
+/// esposte con una voce separata per ciascuna sotto-abitudine (`id = habitId#parteId`).
+struct AbitudineLife: Identifiable, Hashable, Codable, Sendable {
+    var id: String
+    var nome: String
+    var gruppo: String? = nil
+    var emoji: String? = nil
+    var creata: String? = nil
+    var ordine: Double = 0
+}
+
 /// Quello che Perf legge da Life. Life resta il proprietario: qui non si
 /// scrive niente nel suo calendario.
 @MainActor
@@ -22,7 +33,14 @@ struct Impegno: Identifiable, Hashable, Codable {
 final class LifeDati {
     static let s = LifeDati()
 
+    private struct CacheAbitudini: Codable, Sendable {
+        var elenco: [AbitudineLife]
+        var fatte: [String: [String]]
+    }
+
     private(set) var impegni: [Impegno] = []
+    /// Le abitudini vive di Life (sotto-abitudini snocciolate), in ordine.
+    private(set) var elencoAbitudini: [AbitudineLife] = []
     /// Le abitudini di Life, giorno per giorno: "AAAA-MM-GG" e gli id fatti.
     private(set) var abitudini: [String: Set<String>] = [:]
     private(set) var nomiAbitudini: [String: String] = [:]
@@ -30,6 +48,14 @@ final class LifeDati {
     private(set) var promemoria: [Date] = []
     private(set) var errore: String?
     @ObservationIgnored private var letto: Date?
+
+    private init() {
+        if let cache = Archivio.leggi(CacheAbitudini.self, "lifeAbitudini") {
+            elencoAbitudini = cache.elenco
+            nomiAbitudini = Dictionary(cache.elenco.map { ($0.id, $0.nome) }, uniquingKeysWith: { a, _ in a })
+            abitudini = cache.fatte.mapValues(Set.init)
+        }
+    }
 
     func del(_ giorno: Date) -> [Impegno] {
         let c = Calendar.current
@@ -139,16 +165,84 @@ final class LifeDati {
         }
     }
 
-    private func leggiAbitudini() async {
-        async let nomi = Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.habits&del=is.false", da: 0, a: 199)
-        async let fatte = Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.logs&del=is.false&order=updated_at.desc", da: 0, a: 999)
-        guard let n = try? await nomi, let f = try? await fatte else { return }
-        nomiAbitudini = Dictionary(n.map { ($0.id.t, $0.dati.nome.str ?? $0.dati.name.str ?? "Abitudine") }, uniquingKeysWith: { a, _ in a })
-        var per: [String: Set<String>] = [:]
-        for r in f where nomiAbitudini[r.dati.h.t] != nil {
-            per[String(r.dati["d"].t.prefix(10)), default: []].insert(r.dati.h.t)
+    /// Estrae le sole abitudini vive di Life (esclude cancellate, archiviate e blocco p50),
+    /// snocciola le eventuali sotto-abitudini (`parti`) e ignora i log saltati o cancellati.
+    nonisolated static func estraiAbitudini(abitudini righe: [J], log: [J]) -> (elenco: [AbitudineLife], fatte: [String: Set<String>]) {
+        let vive = righe.compactMap { r -> (id: String, ordine: Double, nome: String, dati: J)? in
+            let d = r.dati
+            let hId = r.id.t
+            guard !hId.isEmpty, !d.del.vero, !d.archived.vero, d.blocco.t != "p50" else { return nil }
+            let nome = d.nome.str ?? d.name.str ?? "Abitudine"
+            return (hId, d.order.num ?? 0, nome, d)
+        }.sorted {
+            $0.ordine == $1.ordine ? $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending : $0.ordine < $1.ordine
         }
-        abitudini = per
+
+        var elenco: [AbitudineLife] = []
+        for voce in vive {
+            let d = voce.dati
+            let emojiPadre = d.emoji.str
+            let creata: String?
+            if let ms = d.created.num, ms > 1_000_000_000_000 {
+                creata = Formati.iso(Date(timeIntervalSince1970: ms / 1000))
+            } else if let s = d.created.str, s.count >= 10 {
+                creata = String(s.prefix(10))
+            } else {
+                creata = nil
+            }
+            let parti = d.parti.list.filter { !$0.del.vero && !$0.archived.vero && !$0.id.t.isEmpty }
+            if !parti.isEmpty {
+                for (idx, p) in parti.enumerated() {
+                    let nomeParte = p.nome.str ?? p.name.str ?? "Parte"
+                    elenco.append(AbitudineLife(
+                        id: "\(voce.id)#\(p.id.t)",
+                        nome: nomeParte,
+                        gruppo: voce.nome,
+                        emoji: p.emoji.str ?? emojiPadre,
+                        creata: creata,
+                        ordine: voce.ordine + Double(idx) * 0.001
+                    ))
+                }
+            } else {
+                elenco.append(AbitudineLife(
+                    id: voce.id,
+                    nome: voce.nome,
+                    gruppo: nil,
+                    emoji: emojiPadre,
+                    creata: creata,
+                    ordine: voce.ordine
+                ))
+            }
+        }
+
+        let validi = Set(elenco.map(\.id))
+        var per: [String: Set<String>] = [:]
+        for r in log {
+            let d = r.dati
+            guard !d.del.vero, !d.x.vero else { continue }
+            let hId = d.h.t
+            guard validi.contains(hId) else { continue }
+            let giorno = String(d["d"].t.prefix(10))
+            guard giorno.count == 10 else { continue }
+            per[giorno, default: []].insert(hId)
+        }
+        return (elenco, per)
+    }
+
+    private func leggiAbitudini() async {
+        guard let n = try? await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.habits&del=is.false", da: 0, a: 199) else { return }
+        var tutteLog: [J] = []
+        for pagina in 0..<3 {
+            let da = pagina * 1000
+            guard let f = try? await Rete.s.righe("atlas_record", "select=id,dati&modulo=eq.abitudini&tipo=eq.logs&del=is.false&order=updated_at.desc", da: da, a: da + 999) else { break }
+            tutteLog += f
+            if f.count < 1000 { break }
+        }
+        let esito = Self.estraiAbitudini(abitudini: n, log: tutteLog)
+        elencoAbitudini = esito.elenco
+        nomiAbitudini = Dictionary(esito.elenco.map { ($0.id, $0.nome) }, uniquingKeysWith: { a, _ in a })
+        abitudini = esito.fatte
+        Archivio.scrivi(CacheAbitudini(elenco: esito.elenco, fatte: esito.fatte.mapValues { Array($0) }), "lifeAbitudini")
     }
 }
 

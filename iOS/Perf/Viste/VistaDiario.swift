@@ -38,6 +38,8 @@ struct VistaDiario: View {
                 }
             }
         }
+        .refreshable { await LifeDati.s.aggiorna(subito: true) }
+        .task { await LifeDati.s.aggiorna(subito: true) }
         .sheet(isPresented: $nuova) { NuovaVoce().presentationDetents([.large]) }
     }
 
@@ -62,14 +64,29 @@ struct VistaDiario: View {
             }
         }
         let fatte = LifeDati.s.abitudini[Formati.iso(giorno)] ?? []
-        if !LifeDati.s.nomiAbitudini.isEmpty {
-            Sezione(titolo: "Abitudini di Life", nota: "si spuntano in Life") {
-                Vetro {
-                    ForEach(LifeDati.s.nomiAbitudini.sorted { $0.value < $1.value }, id: \.key) { id, nome in
-                        HStack {
-                            Text(nome).font(.subheadline)
-                            Spacer()
-                            Image(systemName: fatte.contains(id) ? "checkmark.circle.fill" : "circle").foregroundStyle(fatte.contains(id) ? Color.verde : .secondary)
+        if !LifeDati.s.elencoAbitudini.isEmpty {
+            Sezione(titolo: "Da Life", nota: "sincronizzate") {
+                Elenco(rientro: 56) {
+                    ForEach(LifeDati.s.elencoAbitudini) { a in
+                        let ok = fatte.contains(a.id)
+                        HStack(spacing: 12) {
+                            Group {
+                                if let em = a.emoji, !em.isEmpty {
+                                    Text(em).font(.footnote)
+                                } else {
+                                    Image(systemName: "checkmark.seal.fill").font(.caption.weight(.semibold)).foregroundStyle(ok ? Color.verde : .lilla)
+                                }
+                            }
+                            .frame(width: 28, height: 28)
+                            .background((ok ? Color.verde : Color.lilla).opacity(0.14), in: .circle)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(a.nome).font(.subheadline.weight(.medium))
+                                if let g = a.gruppo { Text(g).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: ok ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(ok ? Color.verde : .secondary.opacity(0.5))
                         }
                     }
                 }
@@ -439,7 +456,8 @@ private struct Effetti: View {
 
     var body: some View {
         let tutti = Diario.s.effetti(Motore.s.storico)
-        let pronti = tutti.filter(\.pronto), altri = tutti.filter { !$0.pronto && $0.si + $0.no > 0 }
+        let pronti = tutti.filter(\.pronto)
+        let altri = tutti.filter { !$0.pronto && ($0.si + $0.no > 0 || $0.daLife || $0.id == UsoTelefono.chiaveAuto) }
         let aiuta = pronti.filter { $0.chiaro && $0.positivo == true }
         let frena = pronti.filter { $0.chiaro && $0.positivo == false }
         let incerti = pronti.filter { !$0.chiaro }
@@ -447,7 +465,7 @@ private struct Effetti: View {
         if pronti.isEmpty {
             Vetro(spazio: 10) {
                 Intestazione(oggetto: .natura, titolo: "Servono ancora un po' di giorni")
-                Text("Quando una voce ha almeno 5 sì e 5 no, qui vedi con barre verdi e rosse cosa migliora o peggiora recupero, sonno, HRV e battito del giorno dopo.")
+                Text("Quando un'abitudine ha almeno 5 sì e 5 no, vedi con barre verdi e rosse come sposta recupero, sonno, HRV e battito del giorno dopo.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -460,47 +478,97 @@ private struct Effetti: View {
             }
             if !aiuta.isEmpty {
                 Sezione(titolo: "Ti aiuta", nota: "ultimi 90 giorni") {
-                    Vetro(spazio: 14) { ForEach(aiuta) { riga($0) } }
+                    sezioneRighe(aiuta)
                 }
             }
             if !frena.isEmpty {
                 Sezione(titolo: "Ti frena", nota: aiuta.isEmpty ? "ultimi 90 giorni" : "impatto negativo") {
-                    Vetro(spazio: 14) { ForEach(frena) { riga($0) } }
+                    sezioneRighe(frena)
                 }
             }
             if !incerti.isEmpty {
                 Sezione(titolo: "Effetti ancora incerti", nota: "può essere un caso") {
-                    Vetro(spazio: 14) { ForEach(incerti) { riga($0) } }
+                    sezioneRighe(incerti)
                 }
             }
-            Text("Tocca un'abitudine per confrontare le medie con e senza. Barra a destra verde = migliora, a sinistra rossa = peggiora. È una correlazione tra i tuoi giorni, non una prova di causa.")
+            Text("Tocca una riga per confrontare le medie con e senza. Barra a destra verde = migliora, a sinistra rossa = peggiora. È una correlazione tra i tuoi giorni, non una prova di causa.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
         }
         if !altri.isEmpty {
-            Sezione(titolo: "In raccolta") {
-                Vetro(spazio: 10) {
-                    ForEach(altri) { e in
-                        let si = min(e.si, Effetto.minimo), no = min(e.no, Effetto.minimo)
-                        let frazione = Double(si + no) / Double(Effetto.minimo * 2)
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Label(e.nome, systemImage: e.simbolo).font(.subheadline).lineLimit(1)
-                                Spacer()
-                                Text("\(si)/5 sì, \(no)/5 no").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            }
-                            GeometryReader { g in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.08))
-                                    Capsule().fill(Color.verde.opacity(0.8)).frame(width: max(4, g.size.width * frazione))
-                                }
-                            }
-                            .frame(height: 5)
-                        }
+            Sezione(titolo: "In raccolta", nota: "abitudini attive") {
+                VStack(spacing: 0) {
+                    ForEach(Array(altri.enumerated()), id: \.element.id) { idx, e in
+                        if idx > 0 { Divider().opacity(0.35).padding(.leading, 56) }
+                        rigaRaccolta(e)
                     }
                 }
+                .padding(.vertical, 4)
+                .scheda()
             }
+        }
+    }
+
+    private func sezioneRighe(_ lista: [Effetto]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(lista.enumerated()), id: \.element.id) { idx, e in
+                if idx > 0 { Divider().opacity(0.35).padding(.leading, 16) }
+                riga(e)
+            }
+        }
+        .padding(.vertical, 4)
+        .scheda()
+    }
+
+    private func rigaRaccolta(_ e: Effetto) -> some View {
+        let si = min(e.si, Effetto.minimo), no = min(e.no, Effetto.minimo)
+        let frazione = Double(si + no) / Double(Effetto.minimo * 2)
+        let tinta: Color = e.daLife ? .lilla : e.id == UsoTelefono.chiaveAuto ? .ambra : .verde
+        return HStack(spacing: 12) {
+            badgeIcona(e, tinta: tinta)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(e.nome).font(.subheadline.weight(.medium)).lineLimit(1)
+                    if let g = e.gruppo {
+                        Text(g)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.primary.opacity(0.06), in: .capsule)
+                    }
+                }
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.08))
+                        Capsule().fill(tinta.opacity(0.85)).frame(width: max(si + no == 0 ? 0 : 4, g.size.width * frazione))
+                    }
+                }
+                .frame(height: 5)
+            }
+            Spacer(minLength: 6)
+            Text("\(si)/5 sì · \(no)/5 no")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private func badgeIcona(_ e: Effetto, tinta: Color) -> some View {
+        if let em = e.emoji, !em.isEmpty {
+            Text(em)
+                .font(.subheadline)
+                .frame(width: 32, height: 32)
+                .background(tinta.opacity(0.14), in: .circle)
+        } else {
+            Image(systemName: e.simbolo)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tinta)
+                .frame(width: 32, height: 32)
+                .background(tinta.opacity(0.14), in: .circle)
         }
     }
 
@@ -537,23 +605,29 @@ private struct Effetti: View {
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        Image(systemName: e.simbolo)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(tintaIcona)
-                            .frame(width: 34, height: 34)
-                            .background(tintaIcona.opacity(0.15), in: .circle)
+                        badgeIcona(e, tinta: tintaIcona)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(e.nome)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(e.nome)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                if let g = e.gruppo {
+                                    Text(g)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.primary.opacity(0.06), in: .capsule)
+                                }
+                            }
                             Text(e.sintesi)
                                 .font(.caption)
                                 .foregroundStyle(tintaIcona)
                                 .lineLimit(2)
                         }
                         Spacer(minLength: 6)
-                        VStack(alignment: .trailing, spacing: 1) {
+                        VStack(alignment: .trailing, spacing: 2) {
                             Text("\(e.si) sì, \(e.no) no")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -568,8 +642,6 @@ private struct Effetti: View {
                         ForEach(e.segnali) { barraSegnale($0) }
                     }
                 }
-                .padding(12)
-                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -584,21 +656,31 @@ private struct Effetti: View {
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(seg.scarto.chiaro ? tinta : .secondary)
                             Spacer(minLength: 6)
-                            Text("Con \(Formati.numero(seg.scarto.mediaSi, decimali: 1)) · Senza \(Formati.numero(seg.scarto.mediaNo, decimali: 1))\(seg.unita)")
+                            Text("Con \(Formati.numero(seg.scarto.mediaSi, decimali: 1))")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(seg.scarto.chiaro ? tinta : .primary)
+                                .monospacedDigit()
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background((seg.scarto.chiaro ? tinta : Color.primary).opacity(0.10), in: .capsule)
+                            Text("Senza \(Formati.numero(seg.scarto.mediaNo, decimali: 1))\(seg.unita)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Color.primary.opacity(0.06), in: .capsule)
                         }
                     }
                     Text("Intervallo di Welch al 95%: il risultato conta solo quando non tocca lo zero.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.top, 2)
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
         .accessibilityElement(children: .contain)
     }
 

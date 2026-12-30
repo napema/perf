@@ -92,4 +92,37 @@ struct ProveUsoTelefono {
         #expect(trovato != nil)
         #expect(trovato?.pronto == true)
     }
+
+    @Test("Estrae da Life solo abitudini vive, snocciola le parti e ignora log saltati")
+    func estrazioneAbitudiniLife() {
+        let abitudini: [J] = [
+            ["id": "h_arch", "dati": ["name": "Vecchia archiviata", "archived": true, "order": 1]],
+            ["id": "h_del", "dati": ["name": "Cancellata", "del": true, "order": 2]],
+            ["id": "h_p50", "dati": ["name": "Regola P50", "blocco": "p50", "order": 3]],
+            ["id": "h_sup", "dati": [
+                "name": "Supplements", "emoji": "💊", "order": 10,
+                "parti": [
+                    ["id": "pt_d", "nome": "Vitamina D", "emoji": "☀️"],
+                    ["id": "pt_m", "nome": "Magnesio"],
+                    ["id": "pt_old", "nome": "Vecchia", "archived": true],
+                ],
+            ]],
+            ["id": "h_ok", "dati": ["name": "Camminata", "emoji": "🚶", "order": 20]],
+        ]
+        let logs: [J] = [
+            ["id": "1", "dati": ["h": "h_sup#pt_d", "d": "2026-12-29"]],
+            ["id": "2", "dati": ["h": "h_sup#pt_m", "d": "2026-12-29", "x": true]],
+            ["id": "3", "dati": ["h": "h_sup#pt_m", "d": "2026-12-28", "del": true]],
+            ["id": "4", "dati": ["h": "h_ok", "d": "2026-12-29"]],
+            ["id": "5", "dati": ["h": "h_arch", "d": "2026-12-29"]],
+            ["id": "6", "dati": ["h": "h_p50", "d": "2026-12-29"]],
+        ]
+        let esito = LifeDati.estraiAbitudini(abitudini: abitudini, log: logs)
+        #expect(esito.elenco.map(\.id) == ["h_sup#pt_d", "h_sup#pt_m", "h_ok"])
+        #expect(esito.elenco[0].nome == "Vitamina D" && esito.elenco[0].gruppo == "Supplements" && esito.elenco[0].emoji == "☀️")
+        #expect(esito.elenco[1].nome == "Magnesio" && esito.elenco[1].gruppo == "Supplements" && esito.elenco[1].emoji == "💊")
+        #expect(esito.elenco[2].nome == "Camminata" && esito.elenco[2].gruppo == nil)
+        #expect(esito.fatte["2026-12-29"] == ["h_sup#pt_d", "h_ok"])
+        #expect(esito.fatte["2026-12-28"] == nil)
+    }
 }
