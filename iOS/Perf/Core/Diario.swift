@@ -39,7 +39,8 @@ struct Voce: Codable, Hashable, Identifiable {
 
 /// Quanto una voce sposta recupero, sonno, HRV o battito a riposo del giorno dopo.
 struct Effetto: Identifiable, Hashable {
-    /// Differenza media tra giorni sì e giorni no, con margine di incertezza al 95 per cento (intervallo di Welch).
+    /// Differenza media tra giorni sì e giorni no, con il margine di incertezza (Welch). Al 99 per cento e non al 95: si guardano
+    /// tante abitudini su più misure, e con una soglia larga qualcuna sembrerebbe avere un effetto per puro caso.
     struct Scarto: Hashable {
         var valore: Double
         var margine: Double
@@ -58,21 +59,20 @@ struct Effetto: Identifiable, Hashable {
         var meglioSu: Bool
         var sogliaPiccolo: Double
         var id: String { nome }
+        var minuscolo: String { nome == "HRV" ? nome : nome.lowercased() }
 
         var benefico: Bool { meglioSu ? scarto.valore > 0 : scarto.valore < 0 }
         var rilevante: Bool { scarto.chiaro && abs(scarto.valore) >= sogliaPiccolo }
+        /// Quanto pesa, per confrontare misure con unità diverse.
+        var forza: Double { abs(scarto.valore) / sogliaPiccolo }
         var verdetto: String {
             if !scarto.chiaro { return "Incerto" }
             if abs(scarto.valore) < sogliaPiccolo { return "Neutro" }
             return benefico ? "Migliora" : "Peggiora"
         }
 
-        func testoScarto(decimali: Int? = nil) -> String {
-            let dec = decimali ?? (meglioSu ? 0 : 1)
-            let v = scarto.valore
-            let segno = v > 0 ? "+" : ""
-            return "\(segno)\(Formati.numero(v, decimali: dec))\(unita)"
-        }
+        var decimali: Int { unita == " h" ? 1 : meglioSu ? 0 : 1 }
+        var testoScarto: String { "\(scarto.valore > 0 ? "+" : "")\(Formati.numero(scarto.valore, decimali: decimali))\(unita)" }
     }
 
     var id: String
@@ -85,18 +85,24 @@ struct Effetto: Identifiable, Hashable {
     var sonno: Scarto?
     var hrv: Scarto? = nil
     var riposo: Scarto? = nil
+    /// Per il telefono contano anche quanto si dorme e quanto profondo.
+    var ore: Scarto? = nil
+    var profondo: Scarto? = nil
     var si: Int
     var no: Int
     static let minimo = 5
     var pronto: Bool { si >= Self.minimo && no >= Self.minimo && (recupero != nil || sonno != nil || hrv != nil || riposo != nil) }
-    var chiaro: Bool { [recupero, sonno, hrv, riposo].contains { $0?.chiaro == true } }
+    /// C'è un effetto vero, e abbastanza grande da contare.
+    var chiaro: Bool { segnali.contains(where: \.rilevante) }
 
     var segnali: [Segnale] {
         var l: [Segnale] = []
         if let r = recupero { l.append(Segnale(nome: "Recupero", scarto: r, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
         if let s = sonno { l.append(Segnale(nome: "Sonno", scarto: s, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
         if let h = hrv { l.append(Segnale(nome: "HRV", scarto: h, unita: " ms", meglioSu: true, sogliaPiccolo: 1)) }
-        if let b = riposo { l.append(Segnale(nome: "A riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5)) }
+        if let b = riposo { l.append(Segnale(nome: "Battito a riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5)) }
+        if let o = ore { l.append(Segnale(nome: "Ore dormite", scarto: o, unita: " h", meglioSu: true, sogliaPiccolo: 0.25)) }
+        if let p = profondo { l.append(Segnale(nome: "Sonno profondo", scarto: p, unita: " min", meglioSu: true, sogliaPiccolo: 5)) }
         return l
     }
 
@@ -113,17 +119,16 @@ struct Effetto: Identifiable, Hashable {
             default: nomi.dropLast().joined(separator: ", ") + " e " + (nomi.last ?? "")
             }
         }
-        let m = migliorati.map(\.nome), p = peggiorati.map(\.nome)
-        if !m.isEmpty && p.isEmpty { return "Migliora \(elenco(m))" }
-        if m.isEmpty && !p.isEmpty { return "Peggiora \(elenco(p))" }
-        if !m.isEmpty && !p.isEmpty { return "Migliora \(elenco(m)), peggiora \(elenco(p))" }
+        let m = migliorati.map(\.minuscolo), p = peggiorati.map(\.minuscolo)
+        if !m.isEmpty && p.isEmpty { return "Migliora: \(elenco(m))" }
+        if m.isEmpty && !p.isEmpty { return "Peggiora: \(elenco(p))" }
+        if !m.isEmpty && !p.isEmpty { return "Migliora: \(elenco(m)). Peggiora: \(elenco(p))" }
         return "Effetto non ancora chiaro"
     }
 
     /// Il segnale più forte fra quelli chiari (o fra tutti se nessuno è chiaro).
     var principale: Segnale? {
-        let pool = chiaro ? segnali.filter(\.scarto.chiaro) : segnali
-        return pool.max { abs($0.scarto.valore) * ($0.meglioSu ? 1 : 3) < abs($1.scarto.valore) * ($1.meglioSu ? 1 : 3) }
+        (chiaro ? segnali.filter(\.rilevante) : segnali).max { $0.forza < $1.forza }
     }
 
     static func scarto(_ a: [Double], _ b: [Double]) -> Scarto? {
@@ -137,17 +142,17 @@ struct Effetto: Identifiable, Hashable {
         if se2 <= 0 { return Scarto(valore: diff, margine: 0, mediaSi: m1, mediaNo: m2) }
         let denom = (e1 * e1) / (n1 - 1) + (e2 * e2) / (n2 - 1)
         let gradi = denom > 0 ? (se2 * se2) / denom : min(n1, n2) - 1
-        let margine = t95(gradi) * se2.squareRoot()
+        let margine = t99(gradi) * se2.squareRoot()
         guard margine.isFinite else { return nil }
         return Scarto(valore: diff, margine: margine, mediaSi: m1, mediaNo: m2)
     }
 
-    /// Valore critico bilaterale della t di Student al 95 per cento.
-    static func t95(_ gradi: Double) -> Double {
+    /// Valore critico bilaterale della t di Student al 99 per cento.
+    static func t99(_ gradi: Double) -> Double {
         let tabella: [Double] = [
-            12.7062, 4.3027, 3.1824, 2.7764, 2.5706, 2.4469, 2.3646, 2.3060, 2.2622, 2.2281,
-            2.2010, 2.1788, 2.1604, 2.1448, 2.1314, 2.1199, 2.1098, 2.1009, 2.0930, 2.0860,
-            2.0796, 2.0739, 2.0687, 2.0639, 2.0595, 2.0555, 2.0518, 2.0484, 2.0452, 2.0423,
+            63.6567, 9.9248, 5.8409, 4.6041, 4.0321, 3.7074, 3.4995, 3.3554, 3.2498, 3.1693,
+            3.1058, 3.0545, 3.0123, 2.9768, 2.9467, 2.9208, 2.8982, 2.8784, 2.8609, 2.8453,
+            2.8314, 2.8188, 2.8073, 2.7969, 2.7874, 2.7787, 2.7707, 2.7633, 2.7564, 2.7500,
         ]
         let g = max(1, gradi)
         if g <= Double(tabella.count) {
@@ -156,7 +161,7 @@ struct Effetto: Identifiable, Hashable {
             let f = g - Double(lo)
             return tabella[lo - 1] + f * (tabella[hi - 1] - tabella[lo - 1])
         }
-        let z = 1.95996398454
+        let z = 2.57582930355
         let z3 = z * z * z, z5 = z3 * z * z
         return z + (z3 + z) / (4 * g) + (5 * z5 + 16 * z3 + 3 * z) / (96 * g * g)
     }
@@ -259,9 +264,34 @@ final class Diario {
 
     // MARK: Gli effetti
 
+    /// Quello che si chiede: "Schermi a letto" lo vede già da sola l'automazione.
+    var visibili: [Voce] { UsoTelefono.s.automazione == .attiva ? dati.voci.filter { $0.id != "schermi" } : dati.voci }
+
+    @ObservationIgnored private var memoria: (chiave: Int, esito: [Effetto])?
+
+    /// Le pagine li chiedono a ogni disegno: si rifanno solo quando cambia qualcosa che contano.
+    func effetti(_ storico: Storico) -> [Effetto] {
+        var h = Hasher()
+        h.combine(storico.giorni)
+        h.combine([storico.serie(.recupero), storico.serie(.sonno), storico.serie(.hrv), storico.serie(.riposo), storico.serie(.passi)])
+        h.combine([storico.letto, storico.dormite, storico.profondo])
+        h.combine(storico.allenamenti.map(\.inizio))
+        h.combine(dati.voci)
+        h.combine(dati.giorni)
+        h.combine(LifeDati.s.abitudini)
+        h.combine(LifeDati.s.elencoAbitudini)
+        h.combine(UsoTelefono.s.dati.sere)
+        h.combine(UsoTelefono.s.finestraMinuti)
+        let chiave = h.finalize()
+        if let memoria, memoria.chiave == chiave { return memoria.esito }
+        let esito = confronti(storico)
+        memoria = (chiave, esito)
+        return esito
+    }
+
     /// Il giorno dopo un sì contro il giorno dopo un no, negli ultimi novanta
     /// giorni. Con meno di cinque giorni per parte non si dice niente.
-    func effetti(_ storico: Storico) -> [Effetto] {
+    private func confronti(_ storico: Storico) -> [Effetto] {
         let giorni = storico.giorni.map { Formati.iso($0) }
         let recupero = storico.serie(.recupero), sonno = storico.serie(.sonno)
         let hrv = storico.serie(.hrv), riposo = storico.serie(.riposo)
@@ -296,7 +326,7 @@ final class Diario {
             )
         }
 
-        var esito = dati.voci.map { v in
+        var esito = visibili.map { v in
             confronta(v.id, v.nome, v.simbolo) { i in dati.giorni[giorni[i]]?[v.id].map { $0 >= v.soglia } }
         }
         // Quello che si sa già senza segnarlo.
@@ -309,13 +339,17 @@ final class Diario {
         let letto = storico.letto
         if letto.count == giorni.count {
             esito.append(confronta("auto.letto", "A letto prima di mezzanotte", "bed.double.fill") { i in letto[i + 1].map { $0 < 24 } })
-            let eventiUso = UsoTelefono.s.dati.eventi
-            let finestraUso = UsoTelefono.s.finestraMinuti
-            esito.append(confronta(UsoTelefono.chiaveAuto, "No telefono prima di dormire", "iphone.slash", gruppo: "Auto") { i in
-                if let manuale = dati.giorni[giorni[i]]?[UsoTelefono.chiaveAuto] { return manuale >= 1 }
-                guard let ora = letto[i + 1], let dLetto = UsoTelefono.dataLetto(giornoSera: storico.giorni[i], oraLetto: ora) else { return nil }
-                return UsoTelefono.valuta(eventi: eventiUso, oraLetto: dLetto, finestraMinuti: finestraUso)?.rispettata
-            })
+            let uso = giorni.map { UsoTelefono.s.rispettata($0, manuale: dati.giorni[$0]?[UsoTelefono.chiaveAuto]) }
+            var tel = confronta(UsoTelefono.chiaveAuto, "Niente telefono prima di dormire", "iphone.slash", gruppo: "Automatica") { uso[$0] }
+            // Quanto si dorme e quanto profondo: è lì che il telefono si vedrebbe per primo.
+            func notte(_ v: [Double?], per k: Double = 1) -> Effetto.Scarto? {
+                guard v.count == giorni.count else { return nil }
+                func parte(_ si: Bool) -> [Double] { uso.indices.dropLast().compactMap { uso[$0] == si ? v[$0 + 1].map { $0 * k } : nil } }
+                return Effetto.scarto(parte(true), parte(false))
+            }
+            tel.ore = notte(storico.dormite)
+            tel.profondo = notte(storico.profondo, per: 60)
+            esito.append(tel)
         }
         let fatte = LifeDati.s.abitudini
         let oggiISO = Formati.iso(Date())
@@ -327,22 +361,10 @@ final class Diario {
                 giorni[i] < inizio ? nil : fatte[giorni[i]]?.contains(a.id) ?? false
             })
         }
-        func forza(_ s: Effetto.Scarto?, fattore: Double = 1, soloChiari: Bool) -> Double {
-            guard let s, !soloChiari || s.chiaro else { return 0 }
-            return abs(s.valore) * fattore
-        }
-        func peso(_ e: Effetto) -> Double {
-            max(
-                forza(e.recupero, soloChiari: e.chiaro),
-                forza(e.sonno, soloChiari: e.chiaro),
-                forza(e.hrv, soloChiari: e.chiaro),
-                forza(e.riposo, fattore: 3, soloChiari: e.chiaro)
-            )
-        }
         return esito.sorted {
             if $0.chiaro != $1.chiaro { return $0.chiaro }
             if $0.pronto != $1.pronto { return $0.pronto }
-            let a = peso($0), b = peso($1)
+            let a = $0.principale?.forza ?? 0, b = $1.principale?.forza ?? 0
             return a == b ? $0.nome < $1.nome : a > b
         }
     }

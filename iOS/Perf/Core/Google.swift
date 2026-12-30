@@ -29,25 +29,23 @@ final class Google {
         var firmware: String?
     }
 
-    /// Quello che è arrivato: misure giornaliere, notti con fasi, battito/HRV nel sonno e stato del bracciale.
+    /// Quello che è arrivato: misure giornaliere, notti con fasi, battito e stato del bracciale.
     struct Dati: Codable, Sendable {
         var giorni: [String: [String: Double]] = [:]
         var sonno: [Base.Copia.Sonno] = []
         var quando: Date?
         var dispositivo: Dispositivo?
         var battito: [Punto] = []
-        var hrvNotte: [Punto] = []
 
-        init(giorni: [String: [String: Double]] = [:], sonno: [Base.Copia.Sonno] = [], quando: Date? = nil, dispositivo: Dispositivo? = nil, battito: [Punto] = [], hrvNotte: [Punto] = []) {
+        init(giorni: [String: [String: Double]] = [:], sonno: [Base.Copia.Sonno] = [], quando: Date? = nil, dispositivo: Dispositivo? = nil, battito: [Punto] = []) {
             self.giorni = giorni
             self.sonno = sonno
             self.quando = quando
             self.dispositivo = dispositivo
             self.battito = battito
-            self.hrvNotte = hrvNotte
         }
 
-        enum Chiavi: String, CodingKey { case giorni, sonno, quando, dispositivo, battito, hrvNotte }
+        enum Chiavi: String, CodingKey { case giorni, sonno, quando, dispositivo, battito }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Chiavi.self)
@@ -56,7 +54,6 @@ final class Google {
             quando = try c.decodeIfPresent(Date.self, forKey: .quando)
             dispositivo = try c.decodeIfPresent(Dispositivo.self, forKey: .dispositivo)
             battito = try c.decodeIfPresent([Punto].self, forKey: .battito) ?? []
-            hrvNotte = try c.decodeIfPresent([Punto].self, forKey: .hrvNotte) ?? []
         }
     }
 
@@ -223,13 +220,16 @@ final class Google {
         while inCorso != nil, Date() < fine { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
+    /// Sta ancora leggendo: i numeri di adesso sono quelli di Salute.
+    var legge: Bool { inCorso != nil }
+
     private func parti(subito: Bool, chiusa: Bool = false) -> Task<Void, Never>? {
         if let inCorso { return inCorso }
         guard collegato, !daRifare || subito else { return nil }
         if !subito, let q = dati.quando {
-            // Finché manca la notte di oggi si riprova spesso; quando Perf si apre controlla ogni trenta secondi.
+            // Finché manca la notte di oggi si riprova spesso.
             let completa = dati.giorni[Metrica.hrv.rawValue]?[Formati.iso(Date())] != nil
-            if Date().timeIntervalSince(q) < (completa ? (chiusa ? 600 : 30) : 30) { return nil }
+            if Date().timeIntervalSince(q) < (completa ? (chiusa ? 600 : 180) : 45) { return nil }
         }
         let t = Task {
             await leggi()
@@ -244,7 +244,6 @@ final class Google {
         case somma(Somma, Result<[J], Error>)
         case dispositivi(Result<[J], Error>)
         case battito(Result<[J], Error>)
-        case hrvNotte(Result<[J], Error>)
     }
 
     private func leggi() async {
@@ -252,7 +251,7 @@ final class Google {
             let token = try await self.token(), c = Calendar.current, oggi = c.startOfDay(for: Date())
             let da = c.date(byAdding: .day, value: dati.giorni.isEmpty ? -90 : -14, to: oggi) ?? oggi
             let daAttivita = c.date(byAdding: .day, value: -14, to: oggi) ?? oggi
-            let daOre = Date().addingTimeInterval(-36 * 3600)
+            let daOre = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 - 36 * 3600)
             let a = c.date(byAdding: .day, value: 1, to: oggi) ?? oggi
             var nuovi = dati, riusciti = 0, guasto: Error?, mancaEsteso = false, estesiOk = true
             await withTaskGroup(of: EsitoLettura.self) { g in
@@ -270,10 +269,7 @@ final class Google {
                     do { return .dispositivi(.success(try await Self.dispositivi(token: token))) } catch { return .dispositivi(.failure(error)) }
                 }
                 g.addTask {
-                    do { return .battito(.success(try await Self.campioni("heart-rate", da: daOre, token: token, pagine: 6))) } catch { return .battito(.failure(error)) }
-                }
-                g.addTask {
-                    do { return .hrvNotte(.success(try await Self.campioni("heart-rate-variability", da: daOre, token: token, pagine: 4))) } catch { return .hrvNotte(.failure(error)) }
+                    do { return .battito(.success(try await Self.battito(da: daOre, token: token))) } catch { return .battito(.failure(error)) }
                 }
                 for await esito in g {
                     switch esito {
@@ -300,10 +296,6 @@ final class Google {
                     case .battito(.success(let p)):
                         nuovi.mettiBattito(p, da: daOre)
                     case .battito(.failure):
-                        break
-                    case .hrvNotte(.success(let p)):
-                        nuovi.mettiHrvNotte(p, da: daOre)
-                    case .hrvNotte(.failure):
                         break
                     }
                 }
@@ -360,7 +352,6 @@ final class Google {
         case passi = "steps"
         case energia = "active-energy-burned"
         case distanza = "distance"
-        case minutiAttivi = "active-zone-minutes"
     }
 
     private nonisolated static func ePermessoMancante(_ e: Error) -> Bool {
@@ -442,15 +433,22 @@ final class Google {
                 "time": ["hours": 0, "minutes": 0, "seconds": 0, "nanos": 0],
             ]
         }
-        var tutti: [J] = [], pagina: String?
         guard let u = URL(string: "\(api)/v4/users/me/dataTypes/\(s.rawValue)/dataPoints:dailyRollUp") else { throw ErroreRete(messaggio: "Indirizzo non valido") }
-        for _ in 0..<5 {
-            var corpo: [String: Any] = [
-                "range": ["start": civile(da), "end": civile(a)],
-                "windowSizeDays": 1,
-                "pageSize": 100,
-            ]
-            if let pagina { corpo["pageToken"] = pagina }
+        return try await chiedi(u, ["range": ["start": civile(da), "end": civile(a)], "windowSizeDays": 1, "pageSize": 90, "dataSourceFamily": bracciali], token: token, pagine: 5)
+    }
+
+    /// Il battito del bracciale a finestre di cinque minuti: una richiesta sola per un giorno e mezzo, invece di decine di pagine.
+    private nonisolated static func battito(da: Date, token: String) async throws -> [J] {
+        guard let u = URL(string: "\(api)/v4/users/me/dataTypes/heart-rate/dataPoints:rollUp") else { throw ErroreRete(messaggio: "Indirizzo non valido") }
+        return try await chiedi(u, ["range": ["startTime": da.formatted(.iso8601), "endTime": Date().formatted(.iso8601)], "windowSize": "300s", "pageSize": 1000, "dataSourceFamily": bracciali], token: token, pagine: 3)
+    }
+
+    /// Solo i dispositivi di Google: fuori Salute e Garmin, che Google Health rilegge e conterebbe due volte.
+    private nonisolated static let bracciali = "users/me/dataSourceFamilies/google-wearables"
+
+    private nonisolated static func chiedi(_ u: URL, _ corpo: [String: Any], token: String, pagine: Int) async throws -> [J] {
+        var tutti: [J] = [], corpo = corpo
+        for _ in 0..<pagine {
             var q = URLRequest(url: u)
             q.httpMethod = "POST"
             q.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -462,29 +460,7 @@ final class Google {
             guard codice == 200 else { throw ErroreRete(messaggio: spiega(codice, j), codice: codice) }
             tutti += j.rollupDataPoints.list
             guard let n = j.nextPageToken.str, !n.isEmpty else { break }
-            pagina = n
-        }
-        return tutti
-    }
-
-    private nonisolated static func campioni(_ tipo: String, da: Date, token: String, pagine: Int) async throws -> [J] {
-        var tutti: [J] = [], pagina: String?
-        let filtro = "\(tipo.replacingOccurrences(of: "-", with: "_")).sample_time.physical_time >= \"\(da.formatted(.iso8601))\""
-        for _ in 0..<pagine {
-            var c = URLComponents(string: "\(api)/v4/users/me/dataTypes/\(tipo)/dataPoints")
-            var voci = [URLQueryItem(name: "filter", value: filtro), URLQueryItem(name: "pageSize", value: "100")]
-            if let pagina { voci.append(URLQueryItem(name: "pageToken", value: pagina)) }
-            c?.queryItems = voci
-            guard let u = c?.url else { throw ErroreRete(messaggio: "Indirizzo non valido") }
-            var q = URLRequest(url: u)
-            q.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            let (d, r) = try await rete.data(for: q)
-            let codice = (r as? HTTPURLResponse)?.statusCode ?? 0
-            let j = J.parse(d)
-            guard codice == 200 else { throw ErroreRete(messaggio: spiega(codice, j), codice: codice) }
-            tutti += j.dataPoints.list
-            guard let n = j.nextPageToken.str, !n.isEmpty else { break }
-            pagina = n
+            corpo["pageToken"] = n
         }
         return tutti
     }
@@ -517,7 +493,6 @@ extension Google.Dati {
         case .passi: .passi
         case .energia: .energia
         case .distanza: .distanza
-        case .minutiAttivi: .esercizio
         }
         var v = (giorni[metrica.rawValue] ?? [:]).filter { $0.key < isoDa }
         for p in punti {
@@ -529,11 +504,6 @@ extension Google.Dati {
                 p.activeEnergyBurned.kcalSum.num ?? p.activeEnergyBurned.kilocaloriesSum.num ?? p.activeEnergyBurned.caloriesSum.num ?? p.activeEnergyBurned.valueSum.num
             case .distanza:
                 (p.distance.metersSum.num ?? p.distance.distanceMetersSum.num ?? p.distance.millimetersSum.num.map { $0 / 1000 }).map { $0 / 1000 }
-            case .minutiAttivi: {
-                let a = p.activeZoneMinutes
-                let parti = [a.sumInFatBurnHeartZone.num, a.sumInCardioHeartZone.num, a.sumInPeakHeartZone.num].compactMap { $0 }
-                return !parti.isEmpty ? parti.reduce(0, +) : (a.minutesSum.num ?? a.totalMinutesSum.num ?? a.valueSum.num)
-            }()
             }
             guard let valore, valore.isFinite, valore >= 0 else { continue }
             v[chiave] = valore
@@ -541,34 +511,25 @@ extension Google.Dati {
         giorni[metrica.rawValue] = v
     }
 
-    /// Salva il battito intraday del Fitbit (ultime 48 ore).
+    /// Tiene il battito delle ultime 48 ore, una media ogni cinque minuti.
     mutating func mettiBattito(_ punti: [J], da: Date) {
         let taglio = Date().addingTimeInterval(-48 * 3600)
-        var mappa = Dictionary(uniqueKeysWithValues: battito.filter { $0.ora >= taglio && $0.ora < da }.map { ($0.ora, $0.valore) })
-        for p in punti where p.dataSource.platform.t == "FITBIT" {
-            let h = p.heartRate
-            guard let iso = h.sampleTime.physicalTime.str ?? h.sampleTime.str,
-                  let ora = Google.dataISO(iso),
-                  let bpm = h.beatsPerMinute.num ?? h.bpm.num ?? h.value.num,
-                  bpm.isFinite, (25...240).contains(bpm) else { continue }
+        var mappa = Dictionary(battito.filter { $0.ora >= taglio && $0.ora < da }.map { ($0.ora, $0.valore) }) { _, b in b }
+        for p in punti {
+            guard let ora = p.startTime.str.flatMap(Google.dataISO), let bpm = p.heartRate.beatsPerMinuteAvg.num, (25...240).contains(bpm) else { continue }
             mappa[ora] = bpm
         }
         battito = mappa.map { Punto(ora: $0.key, valore: $0.value) }.sorted { $0.ora < $1.ora }
     }
 
-    /// Salva la HRV ogni 5 minuti del Fitbit (ultime 72 ore).
-    mutating func mettiHrvNotte(_ punti: [J], da: Date) {
-        let taglio = Date().addingTimeInterval(-72 * 3600)
-        var mappa = Dictionary(uniqueKeysWithValues: hrvNotte.filter { $0.ora >= taglio && $0.ora < da }.map { ($0.ora, $0.valore) })
-        for p in punti where p.dataSource.platform.t == "FITBIT" {
-            let h = p.heartRateVariability
-            guard let iso = h.sampleTime.physicalTime.str ?? h.sampleTime.str,
-                  let ora = Google.dataISO(iso),
-                  let ms = h.rootMeanSquareOfSuccessiveDifferencesMilliseconds.num ?? h.rmssdMilliseconds.num ?? h.rmssd.num ?? h.value.num,
-                  ms.isFinite, ms > 0, ms < 400 else { continue }
-            mappa[ora] = ms
-        }
-        hrvNotte = mappa.map { Punto(ora: $0.key, valore: $0.value) }.sorted { $0.ora < $1.ora }
+    /// Cambia quando arriva qualcosa di nuovo: a dati uguali non si rifanno i conti.
+    var impronta: Int {
+        var h = Hasher()
+        h.combine(giorni)
+        h.combine(sonno.count)
+        h.combine(sonno.last?.b)
+        h.combine(battito.last?.ora)
+        return h.finalize()
     }
 
     private static func dataChiave(_ p: J) -> String? {
@@ -598,12 +559,16 @@ extension Google.Dati {
 
     /// Mette i dati di Google dove servono. La HRV è solo sua: quella di due orologi non si mescola mai.
     /// Per le altre misure della notte vale il bracciale e il passato del Garmin si allinea.
-    /// Per passi, calorie, distanza e minuti attivi riempie i buchi e negli ultimi due giorni tiene il valore più recente.
+    /// I minuti in zona di Google non sono minuti di esercizio, quelli forti valgono doppio: qui non entrano.
+    /// Per passi, calorie e distanza riempie i buchi e negli ultimi due giorni tiene il valore più recente.
     func sopra(_ base: Base) -> Base {
         var b = base
         let chiavi = b.giorni.map(Formati.iso)
         func serie(_ m: Metrica) -> [Double?] { chiavi.map { giorni[m.rawValue]?[$0] } }
-        if serie(.hrv).contains(where: { $0 != nil }) { b.metriche[.hrv] = serie(.hrv) }
+        if serie(.hrv).contains(where: { $0 != nil }) {
+            b.metriche[.hrv] = serie(.hrv)
+            b.hrvDaGoogle = true
+        }
         for m in [Metrica.riposo, .respiro, .ossigeno, .polso] where serie(m).contains(where: { $0 != nil }) {
             b.metriche[m] = Polso.unaSerie([Google.fonte: serie(m), "salute": b.serie(m)], giorni: chiavi.count)
         }
@@ -611,7 +576,7 @@ extension Google.Dati {
             let salute = b.serie(.vo2), g = serie(.vo2)
             b.metriche[.vo2] = chiavi.indices.map { salute[$0] ?? g[$0] }
         }
-        for m in [Metrica.passi, .energia, .distanza, .esercizio] where serie(m).contains(where: { $0 != nil }) {
+        for m in [Metrica.passi, .energia, .distanza] where serie(m).contains(where: { $0 != nil }) {
             let salute = b.serie(m), g = serie(m)
             b.metriche[m] = chiavi.indices.map { i in
                 let recente = i >= chiavi.count - 2
@@ -624,7 +589,6 @@ extension Google.Dati {
             }
         }
         b.battitoGoogle = battito.map { ScoringTimedValue(start: $0.ora, end: $0.ora, value: $0.valore) }
-        b.hrvGoogle = hrvNotte.map { ScoringTimedValue(start: $0.ora, end: $0.ora, value: $0.valore) }
         guard let primo = b.giorni.first, let ultimo = b.giorni.last else { return b }
         // La stessa notte può essere già in Salute, scritta da Google Health: allora vale quella.
         let sue = b.sonno.filter { Polso($0.source) == .fitbit }.map { ($0.start, $0.end) }.sorted { $0.0 < $1.0 }

@@ -230,11 +230,7 @@ enum Contesto {
         let chiari = pronti.filter(\.chiaro)
         guard !chiari.isEmpty else { return "Ci sono voci con almeno cinque giorni per parte, ma nessuna mostra ancora un effetto chiaro: gli scarti osservati possono essere un caso." }
         return chiari.prefix(12).map { x in
-            var t = x.nome + ":"
-            if let r = x.recupero, r.chiaro { t += " recupero del giorno dopo \(Formati.numero(r.valore, decimali: 1)) punti" }
-            if let s = x.sonno, s.chiaro { t += " sonno \(Formati.numero(s.valore, decimali: 1)) punti" }
-            if let h = x.hrv, h.chiaro { t += " HRV \(Formati.numero(h.valore, decimali: 1)) ms" }
-            if let b = x.riposo, b.chiaro { t += " battito a riposo \(Formati.numero(b.valore, decimali: 1)) bpm" }
+            let t = x.nome + ": " + x.segnali.filter(\.rilevante).map { "\($0.minuscolo) \($0.testoScarto)" }.joined(separator: ", ")
             return t + " (\(x.si) giorni sì, \(x.no) no)."
         }.joined(separator: " ")
     }

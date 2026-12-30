@@ -117,25 +117,18 @@ struct ProveGoogle {
         gd.mettiSomma(.passi, [["date": oggiObj, "steps": ["countSum": 9100]]], da: da)
         gd.mettiSomma(.energia, [["date": oggiObj, "activeEnergyBurned": ["kcalSum": 610]]], da: da)
         gd.mettiSomma(.distanza, [["date": oggiObj, "distance": ["millimetersSum": 7500000]]], da: da)
-        gd.mettiSomma(.minutiAttivi, [["date": oggiObj, "activeZoneMinutes": ["sumInFatBurnHeartZone": 18, "sumInCardioHeartZone": 12]]], da: da)
         gd.metti(.vo2, [["dataSource": ["platform": "FITBIT"], "dailyVo2Max": ["date": oggiObj, "vo2Max": 51.4]]], da: da)
         #expect(gd.giorni["passi"]?["2026-12-10"] == 9100)
         #expect(gd.giorni["energia"]?["2026-12-10"] == 610)
         #expect(abs((gd.giorni["distanza"]?["2026-12-10"] ?? 0) - 7.5) < 0.01)
-        #expect(gd.giorni["esercizio"]?["2026-12-10"] == 30)
         #expect(gd.giorni["vo2"]?["2026-12-10"] == 51.4)
 
         let adessoISO = Date().addingTimeInterval(-300).formatted(.iso8601)
         gd.mettiBattito([
-            ["dataSource": ["platform": "FITBIT"], "heartRate": ["sampleTime": ["physicalTime": .str(adessoISO)], "beatsPerMinute": 66]],
-            ["dataSource": ["platform": "HEALTH_KIT"], "heartRate": ["sampleTime": ["physicalTime": .str(adessoISO)], "beatsPerMinute": 199]],
+            ["startTime": .str(adessoISO), "heartRate": ["beatsPerMinuteAvg": 66.4, "beatsPerMinuteMin": 60]],
+            ["startTime": "rotto", "heartRate": ["beatsPerMinuteAvg": 80]], ["startTime": .str(adessoISO), "heartRate": ["beatsPerMinuteAvg": 0]],
         ], da: Date().addingTimeInterval(-3600))
-        gd.mettiHrvNotte([
-            ["dataSource": ["platform": "FITBIT"], "heartRateVariability": ["sampleTime": ["physicalTime": .str(adessoISO)], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 64.2]],
-            ["dataSource": ["platform": "HEALTH_KIT"], "heartRateVariability": ["sampleTime": ["physicalTime": .str(adessoISO)], "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 200]],
-        ], da: Date().addingTimeInterval(-3600))
-        #expect(gd.battito.map(\.valore) == [66])
-        #expect(gd.hrvNotte.map(\.valore) == [64.2])
+        #expect(gd.battito.map(\.valore) == [66.4])
 
         var b = Finti.base(adesso: adesso)
         b.metriche[.passi]?[99] = 4000
@@ -143,7 +136,7 @@ struct ProveGoogle {
         let unito = gd.sopra(b)
         #expect(unito.serie(.passi)[99] == 9100)
         #expect(unito.serie(.vo2)[99] == 51.4)
-        #expect(unito.battitoGoogle.count == 1 && unito.hrvGoogle.count == 1)
+        #expect(unito.battitoGoogle.count == 1 && !unito.hrvDaGoogle)
 
         #if canImport(CoreBluetooth)
         #expect(Bracciale.parsaBattito(Data([0x06, 72]))?.bpm == 72)
@@ -151,6 +144,8 @@ struct ProveGoogle {
         #expect(Bracciale.parsaBattito(Data([0x01, 0x04, 0x01])) == nil)
         #expect(Bracciale.parsaBattito(Data([0x01, 0xA0, 0x00]))?.bpm == 160)
         #expect(Bracciale.parsaBattito(Data([0x00])) == nil)
+        for n in ["Fitbit Air", "Air", "Google Fitbit"] { #expect(Bracciale.sembraFitbit(n)) }
+        for n in ["AirPods Pro", "MacBook Air", "Instinct 2", "", nil] { #expect(!Bracciale.sembraFitbit(n)) }
         #endif
     }
 }

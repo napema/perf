@@ -96,6 +96,8 @@ final class Bracciale: NSObject {
         battito = nil
         contatto = nil
         rssi = nil
+        // Da qui in poi la carica giusta è quella che dice Google.
+        batteria = nil
         stato = .spento
     }
 
@@ -105,12 +107,12 @@ final class Bracciale: NSObject {
         case .poweredOn:
             stato = .cerca
             if let salvato = UserDefaults.standard.string(forKey: Self.chiaveId), let uuid = UUID(uuidString: salvato),
-               let p = c.retrievePeripherals(withIdentifiers: [uuid]).first {
+               let p = c.retrievePeripherals(withIdentifiers: [uuid]).first, Self.sembraFitbit(p.name) {
                 connetti(p, tramite: c)
                 return
             }
             let gia = c.retrieveConnectedPeripherals(withServices: [Self.sBattito, Self.sBatteria, Self.sInfo])
-            if let p = gia.first(where: { Self.sembraFitbit($0.name) }) ?? gia.first {
+            if let p = gia.first(where: { Self.sembraFitbit($0.name) }) {
                 connetti(p, tramite: c)
                 return
             }
@@ -126,9 +128,19 @@ final class Bracciale: NSObject {
         }
     }
 
-    private nonisolated static func sembraFitbit(_ nome: String?) -> Bool {
+    /// Cuffie, computer e fasce di altre marche hanno gli stessi servizi: ci si collega solo a un nome che è il suo.
+    nonisolated static func sembraFitbit(_ nome: String?) -> Bool {
         let n = (nome ?? "").lowercased()
-        return n.contains("fitbit") || n.contains("air")
+        return n.contains("fitbit") || n == "air" || n.hasPrefix("google air")
+    }
+
+    /// Non era il Fitbit: si lascia e non ci si riprova.
+    private func sbagliato(_ p: CBPeripheral) {
+        UserDefaults.standard.removeObject(forKey: Self.chiaveId)
+        ferma()
+        batteria = nil
+        firmware = nil
+        stato = .errore("Non era il Fitbit. In Google Health attiva Condividi battito e riprova.")
     }
 
     private func connetti(_ p: CBPeripheral, tramite c: CBCentralManager) {
@@ -161,7 +173,7 @@ extension Bracciale: CBCentralManagerDelegate {
         let nomeAdv = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
         let val = RSSI.intValue
         Task { @MainActor in
-            guard self.vuoleCollegare, self.periferica == nil else { return }
+            guard self.vuoleCollegare, self.periferica == nil, Self.sembraFitbit(nomeAdv) else { return }
             self.nome = nomeAdv ?? self.nome ?? "Fitbit"
             if val < 0 { self.rssi = val }
             self.connetti(peripheral, tramite: central)
@@ -254,6 +266,8 @@ extension Bracciale: CBPeripheralDelegate {
                 if let t = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
                     self.firmware = t
                 }
+            case Self.cProduttore:
+                if let t = String(data: data, encoding: .utf8)?.lowercased(), !t.isEmpty, !t.contains("fitbit"), !t.contains("google") { self.sbagliato(peripheral) }
             case Self.cModello:
                 if let t = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
                     self.nome = t

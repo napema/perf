@@ -131,7 +131,7 @@ struct VistaAllenamento: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(luogo.map { "\(a.nome) a \($0)" } ?? a.nome).font(.title2.weight(.bold)).lineLimit(2)
                 Text("\(Formati.giorno(a.inizio)), \(Formati.ora(a.inizio)) a \(Formati.ora(a.fine))").font(.subheadline).foregroundStyle(.secondary)
-                Text("Da \(a.fonte)").font(.caption).foregroundStyle(.tertiary)
+                FonteAttivita(a: a)
             }
             Spacer(minLength: 0)
         }

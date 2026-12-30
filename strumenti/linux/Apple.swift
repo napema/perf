@@ -6,6 +6,7 @@ public final class UIApplication {
     public enum State { case active, background }
     nonisolated(unsafe) public static let shared = UIApplication()
     public var applicationState = State.background
+    public var isProtectedDataAvailable = true
     /// Quante volte si è chiesto a iOS di restare accesi, e quante si è restituito.
     public var chiesti = 0, resi = 0
     public func beginBackgroundTask(withName: String, expirationHandler: (() -> Void)?) -> UIBackgroundTaskIdentifier { chiesti += 1; return .init(rawValue: chiesti) }

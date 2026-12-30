@@ -351,7 +351,8 @@ struct RigaAllenamento: View {
                 .frame(width: 38, height: 38).background(a.tinta.opacity(0.16), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(a.nome).font(.subheadline.weight(.semibold))
-                Text(conData ? "\(Formati.giorno(a.inizio)), \(Formati.ora(a.inizio))" : "\(Formati.ora(a.inizio)), \(a.fonte)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(conData ? "\(Formati.giorno(a.inizio)), \(Formati.ora(a.inizio))" : Formati.ora(a.inizio)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                FonteAttivita(a: a)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {

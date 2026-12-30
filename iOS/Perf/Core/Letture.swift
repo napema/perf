@@ -64,6 +64,8 @@ final class Letture {
         var misure: [String: String]
         var momenti: [String: Momento]?
         var frasi: Frasi?
+        /// Perché un'abitudine può avere quell'effetto, con l'id del diario.
+        var abitudini: [String: String]?
     }
 
     /// Un cambio alla seduta di oggi, da accettare o lasciare com'è.
@@ -174,6 +176,8 @@ final class Letture {
 
     func pagina(_ p: Intelligenza.Pagina, _ giorno: Date) -> Lettura? { c.giorni[Formati.iso(giorno)]?.pagine[p.rawValue] }
     func misura(_ m: Metrica, _ giorno: Date) -> String? { c.giorni[Formati.iso(giorno)]?.misure[Invio.chiave(m)] }
+    /// Gli effetti si spostano piano: vale l'ultima spiegazione scritta.
+    func abitudine(_ id: String) -> String? { c.giorni.sorted { $0.key > $1.key }.lazy.compactMap { $0.value.abitudini?[id] }.first { !$0.isEmpty } }
     func quando(_ giorno: Date) -> Date? { c.giorni[Formati.iso(giorno)]?.quando }
     func seduta(_ id: String) -> PerSeduta? { c.sedute[id] }
     func momento(_ p: ParteGiorno, _ giorno: Date) -> Momento? { c.giorni[Formati.iso(giorno)]?.momenti?[p.rawValue] }
@@ -277,7 +281,7 @@ final class Letture {
         c.giorni = v.giorni.dict.mapValues { g in
             Giorno(quando: Self.data(g.quando) ?? .distantPast, pagine: g.pagine.dict.compactMapValues(Self.lettura), misure: g.misure.dict.compactMapValues(\.str),
                    momenti: g.momenti.dict.compactMapValues { Self.momento($0, Self.data(g.quando)) },
-                   frasi: Frasi(seduta: g.avvisi.seduta.t, sera: g.avvisi.sera.t, domattina: g.avvisi.domattina.t))
+                   frasi: Frasi(seduta: g.avvisi.seduta.t, sera: g.avvisi.sera.t, domattina: g.avvisi.domattina.t), abitudini: g.abitudini.dict.compactMapValues(\.str))
         }
         c.proposta = Self.proposta(v.proposta)
         c.settimana = Self.settimana(v.settimana)

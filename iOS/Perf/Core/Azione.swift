@@ -15,14 +15,26 @@ struct AggiornaPerf: AppIntent {
     }
 }
 
+/// Che cosa è successo all'app che ha fatto partire l'automazione.
+enum MomentoUso: String, AppEnum {
+    case aperta, chiusa
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Momento"
+    static let caseDisplayRepresentations: [MomentoUso: DisplayRepresentation] = [.aperta: "App aperta", .chiusa: "App chiusa"]
+}
+
 struct SegnaUsoTelefono: AppIntent {
     static let title: LocalizedStringResource = "Segna uso telefono"
     static let description = IntentDescription("Registra in silenzio un momento d'uso del telefono per capire il giorno dopo se lo hai usato prima di dormire.")
     static let openAppWhenRun = false
 
+    /// Facoltativo: senza, l'automazione fatta prima continua a funzionare.
+    @Parameter(title: "Momento") var momento: MomentoUso?
+
+    static var parameterSummary: some ParameterSummary { Summary("Segna uso telefono: \(\.$momento)") }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        UsoTelefono.s.segna(origine: "app")
+        UsoTelefono.s.segna(origine: momento?.rawValue ?? "app")
         return .result()
     }
 }

@@ -247,7 +247,7 @@ enum Salute {
         }
         var tenuti: [Allenamento] = []
         for a in tutti.sorted(by: { (pregio($0), $0.inizio) > (pregio($1), $1.inizio) }) {
-            let doppio = tenuti.contains { b in
+            let doppio = tenuti.firstIndex { b in
                 let comune = min(a.fine, b.fine).timeIntervalSince(max(a.inizio, b.inizio))
                 let corto = min(a.fine.timeIntervalSince(a.inizio), b.fine.timeIntervalSince(b.inizio))
                 if comune > 0 && comune >= corto * 0.5 { return true }
@@ -255,7 +255,8 @@ enum Salute {
                 return a.fonte == b.fonte && a.nome == b.nome && !a.cardio && Calendar.current.isDate(a.inizio, inSameDayAs: b.inizio)
                     && abs(a.minuti - b.minuti) < 0.1 && abs((a.kcal ?? 0) - (b.kcal ?? 0)) < 0.5
             }
-            if !doppio { tenuti.append(a) }
+            guard let doppio else { tenuti.append(a); continue }
+            if tenuti[doppio].fonte != a.fonte { tenuti[doppio].anche = a.fonte }
         }
         return tenuti.sorted { $0.inizio < $1.inizio }
     }

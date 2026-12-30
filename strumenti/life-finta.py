@@ -81,12 +81,6 @@ def confronta(v, regola):
 
 def google(tipo, chiesta):
     """Google Health finto: novanta notti di Fitbit, misure estese, più un dato di un'altra fonte che non deve contare."""
-    if tipo == "heart-rate":
-        ora = D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(minutes=5)
-        return 200, {"dataPoints": [{"dataSource": {"platform": "FITBIT"}, "heartRate": {"sampleTime": {"physicalTime": ora.strftime("%Y-%m-%dT%H:%M:%SZ")}, "beatsPerMinute": 64}}]}
-    if tipo == "heart-rate-variability":
-        ora = D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(hours=3)
-        return 200, {"dataPoints": [{"dataSource": {"platform": "FITBIT"}, "heartRateVariability": {"sampleTime": {"physicalTime": ora.strftime("%Y-%m-%dT%H:%M:%SZ")}, "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 62.5}}]}
     if not chiesta.get("filter", "").startswith(("sleep.interval.civil_end_time >= ", tipo.replace("-", "_") + ".date >= ")): return 400, {"error": {"status": "INVALID_ARGUMENT"}}
     da = D.date.fromisoformat(chiesta["filter"].split('"')[1])
     giorni = [oggi - D.timedelta(days=i) for i in range(90) if oggi - D.timedelta(days=i) >= da]
@@ -149,16 +143,22 @@ class S(BaseHTTPRequestHandler):
         if self.path == "/google/token":
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
             return self.di(200, {"access_token": "g", "expires_in": 3599})
+        if self.path == "/google/v4/users/me/dataTypes/heart-rate/dataPoints:rollUp":
+            c = self.corpo()
+            if self.headers.get("Authorization") != "Bearer g": return self.di(401, {})
+            if c.get("windowSize") != "300s" or not c.get("dataSourceFamily", "").endswith("google-wearables"): return self.di(400, {"error": {"status": "INVALID_ARGUMENT"}})
+            ora = D.datetime.now(D.timezone.utc).replace(microsecond=0) - D.timedelta(minutes=5)
+            return self.di(200, {"rollupDataPoints": [{"startTime": ora.strftime("%Y-%m-%dT%H:%M:%SZ"), "heartRate": {"beatsPerMinuteAvg": 64.2}}]})
         if self.path.startswith("/google/v4/users/me/dataTypes/") and self.path.endswith(":dailyRollUp"):
             if self.headers.get("Authorization") != "Bearer g": return self.di(401, {})
-            _ = self.corpo()
+            c = self.corpo()
+            if c.get("pageSize", 0) > 90 or not c.get("dataSourceFamily", "").endswith("google-wearables"): return self.di(400, {"error": {"status": "INVALID_ARGUMENT"}})
             tipo = urlsplit(self.path).path.split("/")[6]
             g0 = {"year": oggi.year, "month": oggi.month, "day": oggi.day}
             punti = {
                 "steps": [{"date": g0, "steps": {"countSum": 8400}}],
                 "active-energy-burned": [{"date": g0, "activeEnergyBurned": {"kcalSum": 520}}],
                 "distance": [{"date": g0, "distance": {"metersSum": 6300}}],
-                "active-zone-minutes": [{"date": g0, "activeZoneMinutes": {"sumInFatBurnHeartZone": 20, "sumInCardioHeartZone": 15}}],
             }.get(tipo, [])
             return self.di(200, {"rollupDataPoints": punti})
         nuove, q = self.corpo(), dict(parse_qsl(urlsplit(self.path).query))

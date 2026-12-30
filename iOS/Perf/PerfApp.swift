@@ -37,7 +37,7 @@ struct PerfApp: App {
                 Coach.s.visibile(true)
                 Task { await Motore.s.apri() }
             case .background:
-                UsoTelefono.s.segna(origine: "perf")
+                UsoTelefono.s.segna(origine: "perf.chiusa")
                 Bracciale.s.ferma()
                 Moduli.s.visibile(false)
                 Coach.s.visibile(false)

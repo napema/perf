@@ -96,6 +96,7 @@ final class Motore {
     /// Salute ha un dato nuovo. In sottofondo iOS lascia pochi secondi: gli si chiede il tempo per finire.
     private func arrivato(_ dato: String) async {
         let tempo = TempoInPiu()
+        if Self.inSottofondo { UsoTelefono.s.guarda() }
         await aggiorna(perche: dato)
         while inAttesa, !tempo.finito { try? await Task.sleep(for: .seconds(1)) }
         while let inCorso { await inCorso.value }
@@ -115,7 +116,7 @@ final class Motore {
     private static var inSottofondo: Bool { UIApplication.shared.applicationState == .background }
 
     /// Rilegge Salute. Chiamate vicine aspettano la stessa lettura. `tutto` rilegge anche i mesi passati.
-    func aggiorna(subito: Bool = false, tutto: Bool = false, perche: String = "") async {
+    func aggiorna(subito: Bool = false, tutto: Bool = false, perche: String = "", google: Bool = true) async {
         guard Preferenze.saluteChiesta else { stato = .daCollegare; return }
         // Chi aspettava può trovare che un altro è già ripartito: si riguarda finché non è libero.
         while let inCorso { await inCorso.value }
@@ -135,7 +136,7 @@ final class Motore {
         }
         let chiusa = Self.inSottofondo
         let lavoro = Task {
-            let riuscita = await self.leggiTutto(subito: subito, tutto: tutto, perche: perche, chiusa: chiusa)
+            let riuscita = await self.leggiTutto(subito: subito, tutto: tutto, perche: perche, chiusa: chiusa, google: google)
             if chiusa, !riuscita { Registro.s.segna(perche.isEmpty ? "iOS" : perche, daChiusa: true, riuscita: false) }
             // Va tolto prima che si sveglino gli altri, o riaspetterebbero un lavoro finito.
             self.inCorso = nil
@@ -145,17 +146,25 @@ final class Motore {
     }
 
     /// Falso se Salute non ha risposto.
-    private func leggiTutto(subito: Bool, tutto: Bool, perche: String, chiusa: Bool) async -> Bool {
+    private func leggiTutto(subito: Bool, tutto: Bool, perche: String, chiusa: Bool, google: Bool) async -> Bool {
         if oggi == nil { stato = .legge }
         ricalcola = true
         defer { ricalcola = false }
         let adesso = Date()
-        async let fitbit: Void = Google.s.aggiorna(subito: subito || tutto, massimo: chiusa ? 5 : 15)
+        // Aprendo Perf si vedono subito i numeri di Salute: quelli di Google arrivano dopo, se sono nuovi.
+        let prima = Google.s.dati.impronta
+        async let fitbit: Void = google ? Google.s.aggiorna(subito: subito || tutto, massimo: chiusa ? 5 : subito ? 15 : 2) : ()
         guard let grezza = await rileggi(adesso, tutto: tutto, chiusa: chiusa) else {
             if oggi == nil { stato = .vuoto }
             return false
         }
         await fitbit
+        if google, !chiusa, Google.s.legge {
+            Task {
+                while Google.s.legge { try? await Task.sleep(for: .milliseconds(200)) }
+                if Google.s.dati.impronta != prima { await self.aggiorna(subito: true, google: false) }
+            }
+        }
         var nuova = Google.s.dati.sopra(grezza)
         nuova.unaNotteSola()
         nuova.ricavaEsercizio()
@@ -173,6 +182,7 @@ final class Motore {
         guard let (g, r) = await Self.calcola(nuova, giorno: oggiInizio, adesso: adesso) else { return false }
         storico = Self.storico(nuova, r, oggi: g)
         storico.lungo = nuova.lungo(adesso: adesso)
+        UsoTelefono.s.giudica(storico)
         giornate = [oggiInizio: g]
         extra[Formati.iso(oggiInizio)] = Self.extra(g)
         calcolaEta()
@@ -303,11 +313,10 @@ final class Motore {
             guard let ultimoGoogle = gBattito.map(\.start).max(), ultimoGoogle.timeIntervalSince(ultimoSalute) > 900 else { return battitoSalute }
             return Polso.unoSolo(battitoSalute.map { ($0, "salute") } + gBattito.map { ($0, Google.fonte) })
         }()
-        let gHrv = base.hrvGoogle.filter { $0.start >= inizioLettura && $0.start <= ora }
 
         let nelSonno = notte.map { n in battito.filter { $0.start >= n.start && $0.start <= n.end } } ?? []
-        let hrvSaluteNotte = notte.map { n in hrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? []
-        let hrvNotte = !hrvSaluteNotte.isEmpty ? hrvSaluteNotte : (notte.map { n in gHrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? [])
+        // Se la HRV arriva da Google vale il suo numero del giorno, lo stesso del confronto: quella in Salute è di un altro orologio.
+        let hrvNotte = base.hrvDaGoogle ? [] : notte.map { n in hrv.filter { $0.start >= n.start && $0.start <= n.end }.map(\.value) } ?? []
         let riposi = taglia(.riposo)
         let ultimoRiposo = riposi.compactMap { $0 }.last
         let fcMassima = Preferenze.fcMassima(eta: base.eta)
@@ -500,6 +509,7 @@ final class Motore {
                     t.setTaskCompleted(success: riuscito)
                 }
                 let lavoro = Task {
+                    UsoTelefono.s.guarda()
                     await Motore.s.aggiorna(subito: true, perche: "controllo di iOS")
                     chiudi(true)
                 }

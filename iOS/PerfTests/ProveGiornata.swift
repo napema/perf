@@ -194,9 +194,9 @@ struct ProveTesti {
         let fisso = try #require(Effetto.scarto([80, 80, 80, 80, 80], [60, 60, 60, 60, 60]))
         #expect(fisso.chiaro && fisso.margine == 0)
         // Valori critici della t di Student: calano al crescere dei gradi di libertà.
-        let t4 = Effetto.t95(4), t10 = Effetto.t95(10), t30 = Effetto.t95(30), t60 = Effetto.t95(60)
+        let t4 = Effetto.t99(4), t10 = Effetto.t99(10), t30 = Effetto.t99(30), t60 = Effetto.t99(60)
         #expect(t4 > t10 && t10 > t30 && t30 > t60)
-        #expect(abs(t4 - 2.7764) < 0.001 && abs(t10 - 2.2281) < 0.001 && abs(t30 - 2.0423) < 0.001 && abs(t60 - 2.0003) < 0.01)
+        #expect(abs(t4 - 4.6041) < 0.001 && abs(t10 - 3.1693) < 0.001 && abs(t30 - 2.7500) < 0.001 && abs(t60 - 2.6603) < 0.01)
 
         // Ordinamento: un effetto chiaro +8 viene prima di uno incerto +12.
         let d = Diario.s

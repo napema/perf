@@ -103,34 +103,33 @@ final class Invio {
             return .obj(r)
         })
         o["effetti_sul_giorno_dopo"] = .arr(effetti.filter(\.pronto).map { e in
-            var r: [String: J] = [
-                "cosa": .str(e.nome),
-                "chiaro": .bool(e.chiaro),
-                "giorni_si": .n(e.si),
-                "giorni_no": .n(e.no),
-            ]
-            if let x = e.recupero {
-                r["recupero_punti"] = tondo(x.valore, 1)
-                r["recupero_margine"] = tondo(x.margine, 1)
-                r["recupero_chiaro"] = .bool(x.chiaro)
-            }
-            if let x = e.sonno {
-                r["sonno_punti"] = tondo(x.valore, 1)
-                r["sonno_margine"] = tondo(x.margine, 1)
-                r["sonno_chiaro"] = .bool(x.chiaro)
-            }
-            if let x = e.hrv {
-                r["hrv_ms"] = tondo(x.valore, 1)
-                r["hrv_margine"] = tondo(x.margine, 1)
-                r["hrv_chiaro"] = .bool(x.chiaro)
-            }
-            if let x = e.riposo {
-                r["riposo_bpm"] = tondo(x.valore, 1)
-                r["riposo_margine"] = tondo(x.margine, 1)
-                r["riposo_chiaro"] = .bool(x.chiaro)
+            var r: [String: J] = ["id": .str(e.id), "cosa": .str(e.nome), "chiaro": .bool(e.chiaro), "giorni_si": .n(e.si), "giorni_no": .n(e.no)]
+            if e.chiaro { r["in_breve"] = .str(e.sintesi) }
+            let misure: [(String, String, Effetto.Scarto?)] = [("recupero", "punti", e.recupero), ("sonno", "punti", e.sonno), ("hrv", "ms", e.hrv), ("riposo", "bpm", e.riposo),
+                                                               ("ore_dormite", "ore", e.ore), ("profondo", "minuti", e.profondo)]
+            for (nome, unita, x) in misure {
+                guard let x else { continue }
+                r["\(nome)_\(unita)"] = tondo(x.valore, 1)
+                r["\(nome)_margine"] = tondo(x.margine, 1)
+                r["\(nome)_con"] = tondo(x.mediaSi, 1)
+                r["\(nome)_senza"] = tondo(x.mediaNo, 1)
+                r["\(nome)_chiaro"] = .bool(x.chiaro)
             }
             return .obj(r)
         })
+        let sere = UsoTelefono.s.ultime(14)
+        if !sere.isEmpty {
+            let finestra = UsoTelefono.s.finestraMinuti
+            o["telefono_prima_di_dormire"] = .obj([
+                "nota": .str("Letto in automatico: quanti minuti prima di prendere sonno è stato usato il telefono (0 se anche dopo). Rispettata vuol dire niente telefono negli ultimi \(finestra) minuti; assente vuol dire che non si sa, non che è andata bene."),
+                "ultime_sere": .arr(sere.reversed().map { g, s in
+                    var r: [String: J] = ["sera": .str(g), "a_letto": .str(Formati.ora(s.letto)), "usi_ultima_ora": .n(s.ultimaOra)]
+                    if let m = s.minuti { r["minuti_prima"] = .n(m) }
+                    if let x = UsoTelefono.s.rispettata(g, manuale: diario.giorni[g]?[UsoTelefono.chiaveAuto]) { r["rispettata"] = .bool(x) }
+                    return .obj(r)
+                }),
+            ])
+        }
         return .obj(o)
     }
 

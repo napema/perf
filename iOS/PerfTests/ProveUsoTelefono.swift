@@ -21,34 +21,30 @@ struct ProveUsoTelefono {
         #expect(cal.component(.minute, from: dopo) == 45)
     }
 
-    @Test("Valuta la finestra di 30 minuti evitando falsi positivi senza automazione")
-    func valutazioneFinestra() throws {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = try #require(TimeZone(secondsFromGMT: 3600))
-        let letto = try #require(cal.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 23, minute: 30)))
+    @Test("Una sera si giudica solo con prove che bastano")
+    func giudizioSera() throws {
+        let letto = Date(timeIntervalSince1970: 1_798_000_000)
+        func e(_ minutiPrima: Double, _ origine: String) -> UsoTelefono.Evento { .init(ora: letto.addingTimeInterval(-minutiPrima * 60), origine: origine) }
+        func sera(_ eventi: UsoTelefono.Evento...) -> UsoTelefono.Sera? { UsoTelefono.sera(eventi, letto: letto) }
 
-        // Senza eventi dall'automazione (solo Perf aperto prima): non dice sì a vuoto.
-        let soloPerf = [UsoTelefono.Evento(ora: letto.addingTimeInterval(-3600), origine: "perf")]
-        #expect(UsoTelefono.valuta(eventi: soloPerf, oraLetto: letto, finestraMinuti: 30) == nil)
-
-        // Evento dell'automazione 50 minuti prima e silenzio negli ultimi 30: rispettata.
-        let pulito = [UsoTelefono.Evento(ora: letto.addingTimeInterval(-50 * 60), origine: "app")]
-        let esitoSi = try #require(UsoTelefono.valuta(eventi: pulito, oraLetto: letto, finestraMinuti: 30))
-        #expect(esitoSi.rispettata == true)
-        #expect(esitoSi.minutiPrima == 50)
-
-        // Evento 12 minuti prima di dormire: violata.
-        let sporco = [
-            UsoTelefono.Evento(ora: letto.addingTimeInterval(-90 * 60), origine: "app"),
-            UsoTelefono.Evento(ora: letto.addingTimeInterval(-12 * 60), origine: "app"),
-        ]
-        let esitoNo = try #require(UsoTelefono.valuta(eventi: sporco, oraLetto: letto, finestraMinuti: 30))
-        #expect(esitoNo.rispettata == false)
-        #expect(esitoNo.minutiPrima == 12)
-
-        // Con finestra più larga (60 min) lo stesso evento di 50 min prima diventa un no.
-        let esitoLargo = try #require(UsoTelefono.valuta(eventi: pulito, oraLetto: letto, finestraMinuti: 60))
-        #expect(esitoLargo.rispettata == false)
+        // Senza segnali, o con Perf aperta molto prima e basta, non si dice niente.
+        #expect(sera() == nil && sera(e(70, "perf")) == nil)
+        // Perf aperta dieci minuti prima invece è un uso visto.
+        #expect(sera(e(10, "perf"))?.rispettata(30) == false)
+        // App chiusa cinquanta minuti prima e poi più niente: lasciato in tempo, ma non con la finestra di un'ora.
+        let chiusa = try #require(sera(e(80, "aperta"), e(50, "chiusa")))
+        #expect(chiusa.minuti == 50 && chiusa.rispettata(30) == true && chiusa.rispettata(60) == false)
+        // App aperta e mai chiusa: può essere un film a letto.
+        #expect(sera(e(50, "aperta"))?.rispettata(30) == nil && sera(e(50, "app"))?.rispettata(30) == nil)
+        // Se però poi il telefono risulta bloccato, è stato lasciato davvero.
+        #expect(sera(e(50, "app"), e(20, "bloccato"))?.rispettata(30) == true)
+        // Passando da un'app all'altra la chiusura non è una fine.
+        #expect(sera(e(50, "chiusa"), e(50, "aperta"))?.rispettata(30) == nil)
+        // Un uso poco dopo l'inizio del sonno conta, quello delle tre di notte no.
+        let dopo = try #require(sera(e(60, "chiusa"), e(-20, "aperta")))
+        #expect(dopo.minuti == 0 && dopo.rispettata(30) == false)
+        #expect(sera(e(60, "chiusa"), e(-180, "aperta"))?.rispettata(30) == true)
+        #expect(sera(e(55, "app"), e(12, "app"))?.ultimaOra == 2)
     }
 
     @Test("Sintesi causa ed effetto distingue miglioramenti e peggioramenti")
@@ -61,12 +57,12 @@ struct ProveUsoTelefono {
         #expect(buono.positivo == true)
         #expect(buono.migliorati.map(\.nome) == ["Recupero"])
         #expect(buono.peggiorati.isEmpty)
-        #expect(buono.sintesi == "Migliora Recupero")
+        #expect(buono.sintesi == "Migliora: recupero")
 
         let cattivo = Effetto(id: "b", nome: "Alcol", simbolo: "wineglass.fill", recupero: nil, sonno: nil, hrv: nil, riposo: peggioraRhr, si: 6, no: 7)
         #expect(cattivo.positivo == false)
-        #expect(cattivo.peggiorati.map(\.nome) == ["A riposo"])
-        #expect(cattivo.sintesi == "Peggiora A riposo")
+        #expect(cattivo.peggiorati.map(\.nome) == ["Battito a riposo"])
+        #expect(cattivo.sintesi == "Peggiora: battito a riposo")
     }
 
     @Test("Diario calcola auto.noTelefono rispettando le scelte manuali")

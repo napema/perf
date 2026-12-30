@@ -187,8 +187,16 @@ struct Allenamento: Codable, Hashable, Identifiable, Sendable {
     /// Corsa, bici, camminata: conta come cardio nel carico anche senza battito.
     var cardio: Bool
     var carico: Double
+    /// L'altra app che ha registrato la stessa seduta, scartata per non contarla due volte.
+    var anche: String?
 
     var corsa: Bool { simbolo.hasPrefix("figure.run") }
+
+    /// Da dove viene, come si legge sotto ogni attività. In Salute il Garmin si chiama solo "Connect".
+    var daDove: String {
+        func nome(_ f: String) -> String { f.lowercased() == "connect" ? "Garmin Connect" : f }
+        return anche.map { "\(nome(fonte)), anche in \(nome($0))" } ?? nome(fonte)
+    }
 
     /// Minuti al chilometro, solo dove ha senso.
     var passo: String? {

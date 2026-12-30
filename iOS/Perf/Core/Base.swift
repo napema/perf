@@ -13,9 +13,10 @@ struct Base: Sendable {
     var maschio: Bool?
     var altezza: Double?
     var vo2Stimato = false
-    /// Campioni intraday dal Fitbit via Google Health API (battito e HRV notturna).
+    /// Il battito del Fitbit letto da Google, per quando Salute è in ritardo.
     var battitoGoogle: [ScoringTimedValue] = []
-    var hrvGoogle: [ScoringTimedValue] = []
+    /// La serie della HRV è quella di Google: le letture in Salute sono di un altro orologio e non ci entrano.
+    var hrvDaGoogle = false
 
     func serie(_ m: Metrica) -> [Double?] { metriche[m] ?? Array(repeating: nil, count: giorni.count) }
     var vuota: Bool { sonno.isEmpty && allenamenti.isEmpty && metriche.values.allSatisfy { $0.allSatisfy { $0 == nil } } }

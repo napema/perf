@@ -38,6 +38,7 @@ struct RigaAttivita: View {
                     if let k = a.kcal { Label("\(Formati.numero(k)) kcal", systemImage: "bolt") } else { Label(Formati.durata(a.minuti / 60), systemImage: "clock") }
                 }
                 .labelStyle(NumeroPiccolo()).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                FonteAttivita(a: a)
             }
             Spacer(minLength: 4)
             if let coda { Text(coda).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(tintaCoda) }
@@ -45,6 +46,15 @@ struct RigaAttivita: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Da quale app è arrivata, piccolo sotto l'attività.
+struct FonteAttivita: View {
+    let a: Allenamento
+    var body: some View {
+        Label("Da \(a.daDove)", systemImage: Polso(a.fonte) == .altro ? "iphone" : "applewatch.side.right")
+            .labelStyle(NumeroPiccolo()).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
     }
 }
 

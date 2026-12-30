@@ -269,299 +269,61 @@ private struct ModificaOggi: View {
     }
 }
 
-/// Le abitudini e i loro effetti più evidenti, in una scheda unica pulita senza riquadri annidati.
+/// Le abitudini in Oggi: com'è andata col telefono e i due effetti più forti. Il resto sta nel diario.
 private struct SchedaAbitudini: View {
     let giorno: Date
 
     var body: some View {
-        let storico = Motore.s.storico
-        let tutti = Diario.s.effetti(storico)
-        let pronti = tutti.filter(\.pronto)
-        let chiari = pronti.filter(\.chiaro)
-        let incerti = pronti.filter { !$0.chiaro }
-        let attive = tutti.filter { !$0.pronto && ($0.si + $0.no > 0 || $0.daLife) }
-            .sorted { min($0.si, 5) + min($0.no, 5) > min($1.si, 5) + min($1.no, 5) }
+        let effetti = Diario.s.effetti(Motore.s.storico)
+        let chiari = effetti.filter { $0.pronto && $0.chiaro }
         let segnate = Diario.s.segnate(giorno)
-        let oggi = Calendar.current.isDateInToday(giorno)
-        let autoNotte = UsoTelefono.s.ultimaNotte(storico)
-        let autoAttiva = UsoTelefono.s.automazioneAttiva
-        let nota = chiari.isEmpty ? nil : chiari.count == 1 ? "1 effetto chiaro" : "\(chiari.count) effetti chiari"
-
-        Sezione(titolo: "Abitudini ed effetti", nota: nota) {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Button {
-                        tocco()
-                        Giro.s.apriDiario(effetti: true)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Icona3D(oggetto: .natura, misura: 24)
-                            Text(!chiari.isEmpty ? "Cosa sposta i tuoi dati" : "Impatto sui tuoi dati")
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
+        let sera = UsoTelefono.s.ultimaNotte(Motore.s.storico)
+        Sezione(titolo: "Abitudini", nota: chiari.isEmpty ? nil : chiari.count == 1 ? "1 effetto chiaro" : "\(chiari.count) effetti chiari") {
+            Elenco(rientro: 60) {
+                porta(false) { RigaPorta(simbolo: "square.and.pencil", tinta: .verde, titolo: "Diario", sotto: segnate == 0 ? "Da segnare" : segnate == 1 ? "1 voce segnata" : "\(segnate) voci segnate") }
+                if Calendar.current.isDateInToday(giorno) {
+                    if let sera {
+                        porta(false) {
+                            RigaPorta(simbolo: sera.rispettata == false ? "iphone" : "iphone.slash", tinta: sera.rispettata.map { $0 ? .verde : .arancio } ?? .secondary,
+                                      titolo: "Telefono prima di dormire", sotto: sera.rispettata == nil ? "Non sono sicuro di ieri sera" : sera.minutiPrima.map { $0 == 0 ? "Usato a letto" : "Lasciato \($0) min prima" } ?? (sera.rispettata == true ? "Lasciato in tempo" : "Usato fino a tardi"))
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                    } else if UsoTelefono.s.automazione == .ferma {
+                        porta(false) { RigaPorta(simbolo: "iphone.slash", tinta: .arancio, titolo: "Telefono prima di dormire", sotto: "L'automazione è ferma") }
                     }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        tocco()
-                        Giro.s.apriDiario(effetti: false)
-                    } label: {
-                        Label(oggi ? (segnate == 0 ? "Segna" : "Segna (\(segnate))") : "Apri", systemImage: "plus")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.verde)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
-                            .background(Color.verde.opacity(0.16), in: .capsule)
-                    }
-                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 13)
-
-                if let autoNotte {
-                    Divider().opacity(0.35).padding(.leading, 56)
-                    let tinta: Color = autoNotte.rispettata ? .verde : .corallo
-                    Button {
-                        tocco()
-                        Giro.s.apriDiario(effetti: false)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: autoNotte.rispettata ? "iphone.slash" : "iphone")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(tinta)
-                                .frame(width: 28, height: 28)
-                                .background(tinta.opacity(0.14), in: .circle)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(autoNotte.rispettata ? "No telefono stanotte" : "Telefono prima di dormire")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                if let m = autoNotte.minutiPrima {
-                                    Text("Ultimo uso \(m) min prima del sonno")
-                                        .font(.caption)
-                                        .foregroundStyle(tinta)
-                                        .monospacedDigit()
-                                }
-                            }
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                } else if !autoAttiva {
-                    Divider().opacity(0.35).padding(.leading, 56)
-                    Button {
-                        tocco()
-                        Giro.s.apriDiario(effetti: false)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "iphone.slash")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.ambra)
-                                .frame(width: 28, height: 28)
-                                .background(Color.ambra.opacity(0.14), in: .circle)
-                            Text("No telefono prima di dormire")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text("Attiva")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(Color.ambra)
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if !chiari.isEmpty {
-                    ForEach(chiari.prefix(3)) { e in
-                        Divider().opacity(0.35).padding(.leading, 56)
-                        Button {
-                            tocco()
-                            Giro.s.apriDiario(effetti: true)
-                        } label: { rigaChiara(e) }
-                            .buttonStyle(.plain)
-                    }
-                } else if !incerti.isEmpty {
-                    ForEach(incerti.prefix(2)) { e in
-                        Divider().opacity(0.35).padding(.leading, 56)
-                        Button {
-                            tocco()
-                            Giro.s.apriDiario(effetti: true)
-                        } label: { rigaIncerta(e) }
-                            .buttonStyle(.plain)
-                    }
-                } else if !attive.isEmpty {
-                    ForEach(attive.prefix(3)) { e in
-                        Divider().opacity(0.35).padding(.leading, 56)
-                        Button {
-                            tocco()
-                            Giro.s.apriDiario(effetti: true)
-                        } label: { rigaArrivo(e) }
-                            .buttonStyle(.plain)
-                    }
-                } else {
-                    Divider().opacity(0.35).padding(.horizontal, 16)
-                    Text("Segna le tue abitudini per scoprire cosa alza recupero, sonno e HRV.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                }
-
-                Divider().opacity(0.35)
-                Button {
-                    tocco()
-                    Giro.s.apriDiario(effetti: true)
-                } label: {
-                    HStack {
-                        Text("Apri impatti e diario")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                ForEach(chiari.prefix(2)) { e in porta(true) { riga(e) } }
+                if chiari.isEmpty { porta(true) { RigaPorta(simbolo: "chart.bar.fill", tinta: .lilla, titolo: "Effetti", sotto: manca(effetti)) } }
             }
-            .scheda(viva: true)
         }
     }
 
-    @ViewBuilder private func badgeIcona(_ e: Effetto, tinta: Color) -> some View {
-        if let em = e.emoji, !em.isEmpty {
-            Text(em)
-                .font(.footnote)
-                .frame(width: 28, height: 28)
-                .background(tinta.opacity(0.14), in: .circle)
-        } else {
-            Image(systemName: e.simbolo)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(tinta)
-                .frame(width: 28, height: 28)
-                .background(tinta.opacity(0.14), in: .circle)
-        }
+    private func porta<V: View>(_ effetti: Bool, @ViewBuilder _ contenuto: () -> V) -> some View {
+        Button {
+            tocco()
+            Giro.s.apriDiario(effetti: effetti)
+        } label: { contenuto() }
     }
 
-    private func rigaChiara(_ e: Effetto) -> some View {
-        let p = e.principale
-        let tinta: Color = (e.positivo ?? true) ? .verde : .corallo
-        return HStack(spacing: 12) {
-            badgeIcona(e, tinta: tinta)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    Text(e.nome).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                    if let g = e.gruppo, g != "Life" && g != "Auto" {
-                        Text(g).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
-                    }
-                }
-                Text(e.sintesi).font(.caption).foregroundStyle(tinta).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            if let p {
-                miniBarra(p, tinta: tinta)
-                Text("\(p.testoScarto()) \(nomeCorto(p))")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tinta)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
-    }
-
-    private func rigaIncerta(_ e: Effetto) -> some View {
+    private func riga(_ e: Effetto) -> some View {
         HStack(spacing: 12) {
-            badgeIcona(e, tinta: .secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(e.nome).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-                Text("Tendenza iniziale: servono altri giorni").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            IconaAbitudine(e: e, tinta: e.tinta)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.nome).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(e.sintesi).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 6)
-            if let p = e.principale {
-                Text(p.testoScarto()).font(.caption.weight(.medium)).foregroundStyle(.secondary).monospacedDigit()
-            }
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            if let p = e.principale { Text(p.testoScarto).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(e.tinta) }
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
-    private func rigaArrivo(_ e: Effetto) -> some View {
-        let si = min(e.si, Effetto.minimo), no = min(e.no, Effetto.minimo)
-        let frazione = Double(si + no) / Double(Effetto.minimo * 2)
-        return HStack(spacing: 12) {
-            badgeIcona(e, tinta: e.daLife ? .lilla : .verde)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
-                    Text(e.nome).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-                    if let g = e.gruppo, g != "Life" && g != "Auto" {
-                        Text(g).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
-                    }
-                }
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.08))
-                        Capsule().fill((e.daLife ? Color.lilla : Color.verde).opacity(0.8)).frame(width: max(si + no == 0 ? 0 : 4, g.size.width * frazione))
-                    }
-                }
-                .frame(height: 4)
-            }
-            Spacer(minLength: 6)
-            Text("\(si)/5 sì")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-    }
-
-    private func miniBarra(_ seg: Effetto.Segnale, tinta: Color) -> some View {
-        let scalaMax: Double = seg.nome == "A riposo" ? 6 : 18
-        let orientato = seg.meglioSu ? seg.scarto.valore : -seg.scarto.valore
-        let quota = min(1, abs(orientato) / scalaMax)
-        return GeometryReader { g in
-            let meta = g.size.width / 2
-            let w = max(4, meta * quota)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.09)).frame(height: 5)
-                Rectangle().fill(Color.primary.opacity(0.28)).frame(width: 1, height: 9).offset(x: meta - 0.5)
-                Capsule().fill(tinta).frame(width: w, height: 5).offset(x: orientato >= 0 ? meta : meta - w)
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(width: 44, height: 10)
-    }
-
-    private func nomeCorto(_ s: Effetto.Segnale) -> String {
-        switch s.nome {
-        case "Recupero": "Rec"
-        case "A riposo": "RHR"
-        default: s.nome
-        }
+    /// Quanto manca alla prima risposta.
+    private func manca(_ effetti: [Effetto]) -> String {
+        if effetti.contains(where: \.pronto) { return "Per ora niente di sicuro" }
+        guard let e = effetti.filter({ $0.si + $0.no > 0 }).max(by: { min($0.si, 5) + min($0.no, 5) < min($1.si, 5) + min($1.no, 5) }) else { return "Servono 5 sì e 5 no" }
+        return "\(e.nome): \(min(e.si, 5)) sì e \(min(e.no, 5)) no su 5"
     }
 }
 
@@ -762,6 +524,7 @@ private struct Linea: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(v.titolo).font(.subheadline.weight(.medium)).lineLimit(2)
                 if !v.sotto.isEmpty { Text(v.sotto).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if let a = v.allenamento { FonteAttivita(a: a) }
             }
             Spacer(minLength: 0)
             if v.allenamento != nil || v.daFare || v.id == "notte" { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
