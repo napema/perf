@@ -15,8 +15,21 @@ struct AggiornaPerf: AppIntent {
     }
 }
 
+struct SegnaUsoTelefono: AppIntent {
+    static let title: LocalizedStringResource = "Segna uso telefono"
+    static let description = IntentDescription("Registra in silenzio un momento d'uso del telefono per capire il giorno dopo se lo hai usato prima di dormire.")
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        UsoTelefono.s.segna(origine: "app")
+        return .result()
+    }
+}
+
 struct AzioniPerf: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AggiornaPerf(), phrases: ["Aggiorna \(.applicationName)"], shortTitle: "Aggiorna Perf", systemImageName: "arrow.clockwise")
+        AppShortcut(intent: SegnaUsoTelefono(), phrases: ["Segna uso telefono su \(.applicationName)"], shortTitle: "Segna uso telefono", systemImageName: "iphone.slash")
     }
 }

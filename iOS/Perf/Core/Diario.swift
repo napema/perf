@@ -58,6 +58,21 @@ struct Effetto: Identifiable, Hashable {
         var meglioSu: Bool
         var sogliaPiccolo: Double
         var id: String { nome }
+
+        var benefico: Bool { meglioSu ? scarto.valore > 0 : scarto.valore < 0 }
+        var rilevante: Bool { scarto.chiaro && abs(scarto.valore) >= sogliaPiccolo }
+        var verdetto: String {
+            if !scarto.chiaro { return "Incerto" }
+            if abs(scarto.valore) < sogliaPiccolo { return "Neutro" }
+            return benefico ? "Migliora" : "Peggiora"
+        }
+
+        func testoScarto(decimali: Int? = nil) -> String {
+            let dec = decimali ?? (meglioSu ? 0 : 1)
+            let v = scarto.valore
+            let segno = v > 0 ? "+" : ""
+            return "\(segno)\(Formati.numero(v, decimali: dec))\(unita)"
+        }
     }
 
     var id: String
@@ -80,6 +95,26 @@ struct Effetto: Identifiable, Hashable {
         if let h = hrv { l.append(Segnale(nome: "HRV", scarto: h, unita: " ms", meglioSu: true, sogliaPiccolo: 1)) }
         if let b = riposo { l.append(Segnale(nome: "A riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5)) }
         return l
+    }
+
+    var migliorati: [Segnale] { segnali.filter { $0.rilevante && $0.benefico } }
+    var peggiorati: [Segnale] { segnali.filter { $0.rilevante && !$0.benefico } }
+    var positivo: Bool? { chiaro ? principale?.benefico : nil }
+
+    var sintesi: String {
+        func elenco(_ nomi: [String]) -> String {
+            switch nomi.count {
+            case 0: ""
+            case 1: nomi[0]
+            case 2: "\(nomi[0]) e \(nomi[1])"
+            default: nomi.dropLast().joined(separator: ", ") + " e " + (nomi.last ?? "")
+            }
+        }
+        let m = migliorati.map(\.nome), p = peggiorati.map(\.nome)
+        if !m.isEmpty && p.isEmpty { return "Migliora \(elenco(m))" }
+        if m.isEmpty && !p.isEmpty { return "Peggiora \(elenco(p))" }
+        if !m.isEmpty && !p.isEmpty { return "Migliora \(elenco(m)), peggiora \(elenco(p))" }
+        return "Effetto non ancora chiaro"
     }
 
     /// Il segnale più forte fra quelli chiari (o fra tutti se nessuno è chiaro).
@@ -268,6 +303,13 @@ final class Diario {
         let letto = storico.letto
         if letto.count == giorni.count {
             esito.append(confronta("auto.letto", "A letto prima di mezzanotte", "bed.double.fill") { i in letto[i + 1].map { $0 < 24 } })
+            let eventiUso = UsoTelefono.s.dati.eventi
+            let finestraUso = UsoTelefono.s.finestraMinuti
+            esito.append(confronta(UsoTelefono.chiaveAuto, "No telefono prima di dormire", "iphone.slash") { i in
+                if let manuale = dati.giorni[giorni[i]]?[UsoTelefono.chiaveAuto] { return manuale >= 1 }
+                guard let ora = letto[i + 1], let dLetto = UsoTelefono.dataLetto(giornoSera: storico.giorni[i], oraLetto: ora) else { return nil }
+                return UsoTelefono.valuta(eventi: eventiUso, oraLetto: dLetto, finestraMinuti: finestraUso)?.rispettata
+            })
         }
         let fatte = LifeDati.s.abitudini
         for (id, nome) in LifeDati.s.nomiAbitudini {

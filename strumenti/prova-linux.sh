@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 P=${1:-/tmp/perf-linux}
 rm -rf "$P"; mkdir -p "$P"/Sources/{Perf,CryptoKit,SwiftUI,HealthKit,Apple,UIKit,UserNotifications,WidgetKit,BackgroundTasks,LifeModuli} "$P/Tests/PerfTests"
 cp -R Packages/WellnessKit/Sources/HealthScoring "$P/Sources/"
-cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,Momenti,Avvisi,Riquadro,Tendenza,Traccia}.swift "$P/Sources/Perf/"
-cp iOS/PerfTests/{Finti,ProveGoogle}.swift strumenti/linux/{ProveCambio,ProveTraccia,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
+cp iOS/Perf/Core/{J,Modello,Base,EtaBiologica,Registro,Google,Coach,LifeDati,Letture,Lavori,Invio,Diario,UsoTelefono,Momenti,Avvisi,Riquadro,Tendenza,Traccia}.swift "$P/Sources/Perf/"
+cp iOS/PerfTests/{Finti,ProveGoogle,ProveUsoTelefono}.swift strumenti/linux/{ProveCambio,ProveTraccia,ProveVita,FintaLife}.swift "$P/Tests/PerfTests/"
 cat > "$P/Package.swift" <<'S'
 // swift-tools-version: 6.2
 import PackageDescription

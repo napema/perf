@@ -31,11 +31,13 @@ struct PerfApp: App {
         .onChange(of: fase) { _, nuova in
             switch nuova {
             case .active:
+                UsoTelefono.s.segna(origine: "perf")
                 Moduli.s.collega()
                 Moduli.s.visibile(true)
                 Coach.s.visibile(true)
                 Task { await Motore.s.apri() }
             case .background:
+                UsoTelefono.s.segna(origine: "perf")
                 Bracciale.s.ferma()
                 Moduli.s.visibile(false)
                 Coach.s.visibile(false)
