@@ -86,6 +86,12 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Fitbit da Google** (`Core/Google.swift`): Perf legge la Google Health API dal telefono, sola lettura, con PKCE e il codice cliente iOS che l'utente scrive in Fonti dei dati.
   La HRV è solo sua e sostituisce tutta la serie; per le misure della notte vale il Fitbit e il passato del Garmin si allinea; il sonno viene da Google se in Salute quello del Fitbit manca. Contano solo i punti con `platform` FITBIT.
   Codice cliente e gettoni stanno nel telefono, mai nella repo. Finché il progetto Google resta in prova l'accesso scade dopo sette giorni.
+- **Da dove viene un'attività** si legge in piccolo sotto il nome (`FonteAttivita`): "Da Garmin Connect", "Da Google Health". Se la stessa corsa l'hanno segnata tutti e due resta quella del Garmin.
+  Efficienza e VO2 max confrontano solo corse dello stesso orologio (`Polso.confrontabili`): il battito dei due non è uguale.
+- **Telefono prima di dormire** (`Core/UsoTelefono.swift`): automazione di Comandi rapidi, aperture di Perf e telefono sbloccato quando Salute sveglia l'app. Tre esiti: usato, non usato, non sicuro.
+  Una sera non sicura non conta. Il Tempo di utilizzo di Apple non si può usare con l'Apple ID gratuito.
+- **Abitudini ed effetti**: le abitudini le legge da Life (`LifeDati`), l'effetto lo calcola `Diario`, il perché lo scrive Claude (`perf_letture.giorni[].abitudini`, una frase per abitudine).
+  Se Life risponde a metà resta quello che si sapeva: un giorno mancante non è un giorno senza abitudine. Il blocco `p50` di Life resta fuori.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.
 - `Core/Config.swift` non è nella repo: arriva dallo stesso scaricamento.
@@ -146,9 +152,10 @@ Guidano le fasi dopo le basi. Decise il 25 dicembre 2026.
 
 Sul PC (Windows) non c'è Swift: si compila su GitHub.
 
-- **Si compila su Codemagic** (`codemagic.yaml`): `Compila Perf` dà l'IPA dell'app nuova. `Foto e test`
-  riguarda ancora la vecchia. Si avviano a mano dal sito. Gli artifact lì sono privati.
-- **Prima di una build si lanciano le prove**: Codemagic, `Prove di Perf` (`strumenti/prova.sh`). `iOS/PerfTests` è la logica, `iOS/PerfUITests` apre ogni pagina con
+- **Si compila su CircleCI** (`.circleci/config.yml`, dal 30 dicembre 2026): Trigger pipeline, ramo `main` due volte, parametro `compila` su `true`. I push da soli non compilano.
+  Gli IPA escono cifrati con la variabile privata `IPA_KEY`, che conosce solo l'utente: li apre con `Decifra-Perf.cmd` in Download. Il commit di Life sta anche lì (`LIFE_COMMIT`): si alza in tutti e due i file.
+  Codemagic (`codemagic.yaml`) resta di riserva.
+- **Prima di una build si lanciano le prove**: su GitHub, `Prove di Perf` (`strumenti/prova.sh`). `iOS/PerfTests` è la logica, `iOS/PerfUITests` apre ogni pagina con
   giorni inventati (`Core/Prova.swift`, solo in Debug) e una Life finta (`strumenti/life-finta.py`): mai il database vero. Le foto hanno le icone di Gaal, restano negli artifact privati.
 - **Gratis e subito, su Linux**: `gh workflow run prova.yml --ref <ramo> -f mac=no` (`strumenti/prova-linux.sh`, circa sette minuti). Girano i file veri di `Core`: motore, Life, chat,
   lavori, momenti, avvisi, widget, andamenti e Fitbit. Solo iOS e Salute sono imitati (`strumenti/linux`), Life, Claude e Google sono `life-finta.py`. Quello che cambia con l'ora si rifà
@@ -157,7 +164,7 @@ Sul PC (Windows) non c'è Swift: si compila su GitHub.
   `gh run rerun <id> --failed`. Le foto escono cifrate con `strumenti/foto.crt`, la chiave privata non sta nella repo.
 - Nelle prove delle pagine Salute sta in memoria (`-salutefinta`, `Prova.Memoria`): il foglio dei permessi del simulatore non è affidabile. La Salute vera ha una prova sua, `ProveSalute`.
   Perché una prova non passa sta in `prova-esiti.log`, con file e riga; `prova-ferma.log` dice quando le pagine non hanno risposto. Un giro è verde solo se `conclusion` è `success`.
-- **Codemagic ha 250 minuti gratis al mese**: una build ne costa circa 4, le prove delle pagine più di 15. Prima di lanciarle si guarda quanti ne restano. Mai il pagamento a consumo.
+- **Mai il pagamento a consumo**, né su CircleCI né su Codemagic: prima di una build si guarda quanto resta di gratuito.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo
   `PUBBLICA_IPA` vale `si`: con le icone di Gaal resta spenta.
