@@ -47,6 +47,16 @@ struct ProveUsoTelefono {
         #expect(sera(e(55, "app"), e(12, "app"))?.ultimaOra == 2)
     }
 
+    @Test("La barra va a destra quando aiuta, anche se il numero scende")
+    func versoBarra() {
+        func e(_ riposo: Double) -> Effetto {
+            Effetto(id: "x", nome: "X", simbolo: "star", riposo: .init(valore: riposo, margine: 0.5, mediaSi: 54 + riposo, mediaNo: 54), si: 9, no: 9)
+        }
+        #expect(e(-3).quota == 0.5 && e(3).quota == -0.5)
+        #expect(e(-40).quota == 1 && e(40).quota == -1)
+        #expect(e(-3).positivo == true && e(3).positivo == false)
+    }
+
     @Test("Sintesi causa ed effetto distingue miglioramenti e peggioramenti")
     func sintesiEffetto() {
         let miglioraRec = Effetto.Scarto(valore: 8, margine: 3, mediaSi: 74, mediaNo: 66)

@@ -250,6 +250,12 @@ final class ProveUso: Prove {
             effetti.tap()
             Thread.sleep(forTimeInterval: 0.6)
             guarda("diario-effetti", scorri: 1)
+            app.swipeDown(velocity: 2500)
+            let uno = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alcol'")).firstMatch
+            XCTAssertTrue(uno.waitForExistence(timeout: 5), "gli effetti non ci sono")
+            uno.tap()
+            Thread.sleep(forTimeInterval: 1.2)
+            guarda("diario-effetto", scorri: 1)
         }
     }
 }

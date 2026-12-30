@@ -89,8 +89,10 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
 - **Da dove viene un'attività** si legge in piccolo sotto il nome (`FonteAttivita`): "Da Garmin Connect", "Da Google Health". **Lo sport è solo del Garmin**, deciso dall'utente: un allenamento visto solo dal Fitbit non conta (`Base.sport`), e Oggi dice di aprire Garmin Connect (`Base.attesi`). Fa eccezione chi non usa il Garmin da un mese.
   Efficienza e VO2 max confrontano solo corse dello stesso orologio (`Polso.confrontabili`): il battito dei due non è uguale.
 - **Telefono prima di dormire** (`Core/UsoTelefono.swift`): automazione di Comandi rapidi, aperture di Perf e telefono sbloccato quando Salute sveglia l'app. Tre esiti: usato, non usato, non sicuro.
+  Basta **una sola automazione** per aperta e chiusa, con Momento vuoto: "App chiusa" si mette solo in un'automazione che scatta soltanto alla chiusura.
   Una sera non sicura non conta. Il Tempo di utilizzo di Apple non si può usare con l'Apple ID gratuito.
 - **Abitudini ed effetti**: le abitudini le legge da Life (`LifeDati`), l'effetto lo calcola `Diario`, il perché lo scrive Claude (`perf_letture.giorni[].abitudini`, una frase per abitudine).
+  Si vedono con la **barra che parte dal centro** (`BarraEffetto`), voluta dall'utente: a destra verde aiuta, a sinistra corallo frena, grigio può essere un caso. La stessa in Oggi e nel diario: non toglierla.
   Se Life risponde a metà resta quello che si sapeva: un giorno mancante non è un giorno senza abitudine. Il blocco `p50` di Life resta fuori.
 - **Senza la notte non ci sono recupero, energia e stress del sonno**: mai calcolarli dalla notte prima.
 - L'età segue la guida di WHOOP Age (nove voci, sei mesi, aggiornata la domenica). HRV e sangue restano fuori.

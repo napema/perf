@@ -17,6 +17,17 @@ enum Prova {
     }()
     static var attiva: Bool { scenario != nil }
     static let giorni = 70
+    /// Effetti inventati, uno per ogni forma che la pagina deve saper mostrare.
+    static let effetti: [Effetto]? = scenario != .pieno ? nil : {
+        func s(_ v: Double, _ margine: Double, _ no: Double) -> Effetto.Scarto { .init(valore: v, margine: margine, mediaSi: no + v, mediaNo: no) }
+        return [
+            Effetto(id: "magnesio", nome: "Magnesio", simbolo: "pills.fill", recupero: s(9, 4, 62), sonno: s(6, 3, 74), hrv: s(7, 5, 64), riposo: s(-2.1, 1, 54), si: 24, no: 31),
+            Effetto(id: "alcol", nome: "Alcol", simbolo: "wineglass.fill", recupero: s(-13, 5, 68), sonno: s(-8, 4, 79), hrv: s(-11, 6, 70), riposo: s(4.2, 1.5, 52), si: 8, no: 47),
+            Effetto(id: UsoTelefono.chiaveAuto, nome: "Niente telefono prima di dormire", simbolo: "iphone.slash", gruppo: "Automatica", recupero: s(3, 6, 65), sonno: s(5, 3, 75), ore: s(0.6, 0.3, 6.9), profondo: s(4, 9, 61), si: 14, no: 20),
+            Effetto(id: "caffe", nome: "Caffè dopo pranzo", simbolo: "cup.and.saucer.fill", recupero: s(-2, 7, 66), sonno: s(-1, 5, 77), si: 19, no: 26),
+            Effetto(id: "life.sauna", nome: "Sauna", simbolo: "checkmark.seal.fill", gruppo: "Life", emoji: "🔥", daLife: true, si: 2, no: 9),
+        ]
+    }()
     /// Con `-salutefinta` i giorni inventati restano in memoria: il foglio dei permessi di Salute nel simulatore non è affidabile,
     /// e senza quello non si vedrebbe nessuna pagina. La Salute vera ha una prova sua.
     static let inMemoria = attiva && ProcessInfo.processInfo.arguments.contains("-salutefinta")

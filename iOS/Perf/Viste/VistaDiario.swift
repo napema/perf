@@ -389,7 +389,7 @@ private struct GuidaAutoTelefono: View {
             Form {
                 Section {
                     switch u.automazione {
-                    case .attiva: Label("Funziona", systemImage: "checkmark.circle.fill").foregroundStyle(Color.verde)
+                    case .attiva: Label("Funziona: non devi fare altro", systemImage: "checkmark.circle.fill").foregroundStyle(Color.verde)
                     case .ferma: Label("Ferma: controlla che sia ancora accesa", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.arancio)
                     case .mancante: Label("Nessun segnale ancora", systemImage: "clock").foregroundStyle(.secondary)
                     }
@@ -402,16 +402,8 @@ private struct GuidaAutoTelefono: View {
                     .pickerStyle(.segmented)
                 } header: { Text("Quanto prima lo lasci") }
                 Section {
-                    passo(1, "In Comandi rapidi crea un'automazione: App, scegli le app della sera, Viene aperta, Esegui immediatamente.")
-                    passo(2, "Aggiungi Segna uso telefono di Perf, con momento App aperta.")
-                    passo(3, "Fanne una uguale con Viene chiusa e momento App chiusa.")
-                    Button("Apri Comandi rapidi", systemImage: "arrow.up.right.square") {
-                        tocco()
-                        if let url = URL(string: "shortcuts://") { apriURL(url) }
-                    }
-                } header: { Text("Due automazioni") } footer: {
-                    Text("Se ne hai già una sola per aperta e chiusa va bene lo stesso: con due Perf sa anche quando hai smesso, e le sere non sicure sono meno.")
-                }
+                    if u.automazione == .attiva { DisclosureGroup("Come si crea") { passi } } else { passi }
+                } header: { Text("Una sola automazione") }
                 Section {
                     Text("iOS non dà il tempo di utilizzo alle app installate così. Perf mette insieme le tue app aperte e chiuse, quando apri Perf, e se il telefono era bloccato quando Salute l'ha svegliata. Se non basta, quella sera non conta.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -420,6 +412,16 @@ private struct GuidaAutoTelefono: View {
             .navigationTitle("Telefono prima di dormire")
             .toolbarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fatto") { chiudi() } } }
+        }
+    }
+
+    @ViewBuilder private var passi: some View {
+        passo(1, "In Comandi rapidi crea un'automazione di tipo App e scegli le app che usi la sera.")
+        passo(2, "Spunta sia Viene aperta sia Viene chiusa, poi Esegui immediatamente.")
+        passo(3, "Aggiungi l'azione Segna uso telefono di Perf. Momento lascialo vuoto.")
+        Button("Apri Comandi rapidi", systemImage: "arrow.up.right.square") {
+            tocco()
+            if let url = URL(string: "shortcuts://") { apriURL(url) }
         }
     }
 
@@ -435,11 +437,14 @@ private struct GuidaAutoTelefono: View {
 struct IconaAbitudine: View {
     let e: Effetto
     let tinta: Color
+    var misura: CGFloat = 32
+
     var body: some View {
         Group {
-            if let em = e.emoji, !em.isEmpty { Text(em).font(.subheadline) } else { Image(systemName: e.simbolo).font(.caption.weight(.semibold)).foregroundStyle(tinta) }
+            if let em = e.emoji, !em.isEmpty { Text(em) } else { Image(systemName: e.simbolo).fontWeight(.semibold).foregroundStyle(tinta) }
         }
-        .frame(width: 32, height: 32).background(tinta.opacity(0.14), in: .circle)
+        .font(.system(size: misura * 0.42))
+        .frame(width: misura, height: misura).background(tinta.opacity(0.14), in: .circle)
         .accessibilityHidden(true)
     }
 }
@@ -448,102 +453,187 @@ extension Effetto {
     var tinta: Color { positivo.map { $0 ? .verde : .corallo } ?? .secondary }
 }
 
-/// Che cosa cambia il giorno dopo quando fai una cosa: prima quelle sicure, poi quelle in dubbio, poi quelle a cui mancano giorni.
+extension Effetto.Segnale {
+    var tinta: Color { rilevante ? (benefico ? .verde : .corallo) : .secondary }
+}
+
+/// La barra che parte dal centro: a destra ti aiuta, a sinistra ti frena. Più va lontano, più conta.
+struct BarraEffetto: View {
+    /// Da -1 a 1.
+    let quota: Double
+    let tinta: Color
+    var altezza: CGFloat = 8
+    @State private var cresciuta = false
+    @Environment(\.accessibilityReduceMotion) private var fermo
+
+    var body: some View {
+        GeometryReader { g in
+            let meta = g.size.width / 2, sinistra = quota < 0
+            let lunga = max(altezza, meta * min(1, abs(quota))) * (cresciuta || fermo ? 1 : 0)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.08)).frame(height: altezza)
+                Capsule()
+                    .fill(LinearGradient(colors: [tinta.opacity(0.35), tinta], startPoint: sinistra ? .trailing : .leading, endPoint: sinistra ? .leading : .trailing))
+                    .frame(width: lunga, height: altezza)
+                    .offset(x: sinistra ? meta - lunga : meta)
+                Capsule().fill(Color.primary.opacity(0.55)).frame(width: 2, height: altezza + 6).offset(x: meta - 1)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: altezza + 6)
+        .onAppear { withAnimation(.spring(duration: 0.7)) { cresciuta = true } }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Da che parte sta il bene, scritto una volta sola sopra le barre.
+struct VersoBarre: View {
+    var body: some View {
+        HStack {
+            HStack(spacing: 4) { Image(systemName: "arrow.left"); Text("Ti frena") }.foregroundStyle(Color.corallo)
+            Spacer()
+            HStack(spacing: 4) { Text("Ti aiuta"); Image(systemName: "arrow.right") }.foregroundStyle(Color.verde)
+        }
+        .font(.caption.weight(.semibold))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Un'abitudine: nome, quanto sposta la misura più importante, e la barra.
+struct RigaEffetto: View {
+    let e: Effetto
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 11) {
+                IconaAbitudine(e: e, tinta: e.tinta)
+                Text(e.nome).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if e.chiaro, let p = e.principale {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(p.testoScarto).font(.headline).fontDesign(.rounded).monospacedDigit().foregroundStyle(e.tinta)
+                        Text(p.minuscolo).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1).fixedSize()
+                } else {
+                    Text("\(e.si) sì, \(e.no) no").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            BarraEffetto(quota: e.quota, tinta: e.tinta)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(e.nome)
+        .accessibilityValue(e.chiaro ? "\(e.positivo == true ? "Ti aiuta" : "Ti frena"). \(e.principale.map { "\($0.nome) \($0.testoScarto)" } ?? "")" : "Può essere un caso")
+    }
+}
+
+/// Che cosa cambia il giorno dopo: tutte le abitudini sullo stesso asse, da quella che aiuta di più a quella che frena di più.
 private struct Effetti: View {
-    @State private var aperto: String?
+    @State private var scelto: Effetto?
 
     var body: some View {
         let tutti = Diario.s.effetti(Motore.s.storico)
-        let pronti = tutti.filter(\.pronto), chiari = pronti.filter(\.chiaro)
+        let pronti = tutti.filter(\.pronto).sorted { $0.quota > $1.quota }
+        let chiari = pronti.filter(\.chiaro), dubbi = pronti.filter { !$0.chiaro }
         let altri = tutti.filter { !$0.pronto && ($0.si + $0.no > 0 || $0.id == UsoTelefono.chiaveAuto) }
-        gruppo("Ti aiuta", chiari.filter { $0.positivo == true })
-        gruppo("Ti frena", chiari.filter { $0.positivo == false })
-        gruppo("Non si vede un effetto", pronti.filter { !$0.chiaro })
-        if !altri.isEmpty {
-            Sezione(titolo: "Mancano giorni", nota: "servono 5 sì e 5 no") {
-                Elenco(rientro: 60) { ForEach(altri) { raccolta($0) } }
+        if !chiari.isEmpty {
+            Sezione(titolo: "Il giorno dopo", nota: "ultimi 90 giorni") {
+                Vetro(spazio: 20) {
+                    VersoBarre()
+                    ForEach(chiari) { tasto($0) }
+                }
             }
         }
-        if tutti.isEmpty || pronti.isEmpty && altri.isEmpty {
+        if !dubbi.isEmpty {
+            Sezione(titolo: "Può essere un caso") { Vetro(spazio: 20) { ForEach(dubbi) { tasto($0) } } }
+        }
+        if !altri.isEmpty {
+            Sezione(titolo: "Mancano giorni", nota: "servono 5 sì e 5 no") {
+                Elenco(rientro: 59) { ForEach(altri) { raccolta($0) } }
+            }
+        }
+        if pronti.isEmpty && altri.isEmpty {
             Vetro { Text("Segna le abitudini in Oggi: con 5 sì e 5 no vedi che cosa cambiano il giorno dopo.").font(.subheadline).foregroundStyle(.secondary) }
         }
-        Spiega(titolo: "Come si leggono", testo: "Per ogni abitudine confronto il giorno dopo un sì con il giorno dopo un no, negli ultimi 90 giorni. Dico che c'è un effetto solo se la differenza è troppo grande per essere un caso. Resta un legame, non una prova: magari quei giorni avevano altro in comune.")
+        Spiega(titolo: "Come si leggono", testo: "Confronto il giorno dopo un sì con il giorno dopo un no. Verde a destra: quella misura migliora. Rosso a sinistra: peggiora. Grigio: la differenza è troppo piccola per esserne sicuri. Resta un legame, non una prova: magari quei giorni avevano altro in comune.")
+            .sheet(item: $scelto) { FoglioEffetto(e: $0).presentationDetents([.medium, .large]) }
     }
 
-    @ViewBuilder private func gruppo(_ titolo: String, _ l: [Effetto]) -> some View {
-        if !l.isEmpty { Sezione(titolo: titolo) { Elenco(rientro: 60) { ForEach(l) { riga($0) } } } }
+    private func tasto(_ e: Effetto) -> some View {
+        Button { tocco(); scelto = e } label: { RigaEffetto(e: e) }.buttonStyle(.plain)
     }
 
     private func raccolta(_ e: Effetto) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 11) {
             IconaAbitudine(e: e, tinta: .secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(e.nome).font(.subheadline.weight(.medium)).lineLimit(1)
-                if let g = e.gruppo { Text(g).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            Text(e.nome).font(.subheadline.weight(.medium)).lineLimit(2)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 5) {
+                pallini("Sì", e.si, .verde)
+                pallini("No", e.no, .arancio)
             }
-            Spacer(minLength: 6)
-            Text("\(min(e.si, Effetto.minimo)) sì, \(min(e.no, Effetto.minimo)) no").font(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(e.nome): \(min(e.si, Effetto.minimo)) sì e \(min(e.no, Effetto.minimo)) no su \(Effetto.minimo)")
     }
 
-    private func riga(_ e: Effetto) -> some View {
-        let aperta = aperto == e.id
-        return VStack(alignment: .leading, spacing: 12) {
-            Button {
-                tocco()
-                withAnimation(.snappy) { aperto = aperta ? nil : e.id }
-            } label: {
-                HStack(spacing: 12) {
-                    IconaAbitudine(e: e, tinta: e.tinta)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(e.nome).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(e.chiaro ? e.sintesi : "\(e.si) sì e \(e.no) no: potrebbe essere un caso").font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+    private func pallini(_ nome: String, _ n: Int, _ colore: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(nome).font(.caption2).foregroundStyle(.secondary)
+            ForEach(0..<Effetto.minimo, id: \.self) { i in Circle().fill(i < n ? colore : Color.primary.opacity(0.12)).frame(width: 7, height: 7) }
+        }
+    }
+}
+
+/// Un'abitudine da vicino: il perché di Claude e ogni misura, con e senza.
+private struct FoglioEffetto: View {
+    let e: Effetto
+    @Environment(\.dismiss) private var chiudi
+
+    var body: some View {
+        NavigationStack {
+            Pagina(colori: [e.chiaro ? e.tinta : .azzurro]) {
+                HStack(spacing: 14) {
+                    IconaAbitudine(e: e, tinta: e.tinta, misura: 50)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(e.nome).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                        Text(e.chiaro ? e.sintesi : "Può essere un caso").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 6)
-                    if e.chiaro, let p = e.principale {
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(p.testoScarto).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(e.tinta)
-                            Text(p.minuscolo).font(.caption2).foregroundStyle(.secondary)
+                }
+                if let t = Letture.s.abitudine(e.id) {
+                    Vetro {
+                        HStack(alignment: .top, spacing: 11) {
+                            SegnoClaude(misura: 24)
+                            Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
                         }
                     }
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(aperta ? 180 : 0))
                 }
-                .contentShape(Rectangle())
+                Vetro(spazio: 18) {
+                    VersoBarre()
+                    ForEach(e.segnali) { misura($0) }
+                }
+                Text("\(e.si) giorni sì, \(e.no) no. In grigio quello che può essere un caso.").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityValue(aperta ? "Aperto" : "Chiuso")
-            if aperta { dettaglio(e) }
+            .navigationTitle("Il giorno dopo")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Chiudi", systemImage: "xmark") { chiudi() } } }
         }
     }
 
-    @ViewBuilder private func dettaglio(_ e: Effetto) -> some View {
-        if let t = Letture.s.abitudine(e.id) {
-            HStack(alignment: .top, spacing: 10) {
-                SegnoClaude(misura: 22)
-                Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 9) {
-            GridRow {
-                Text("Giorno dopo").gridColumnAlignment(.leading)
-                Text("Con")
-                Text("Senza")
-                Text("Cambia")
-            }
-            .font(.caption2).foregroundStyle(.secondary)
-            ForEach(e.segnali) { s in
-                GridRow {
-                    Text(s.nome).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Formati.numero(s.scarto.mediaSi, decimali: s.decimali)).font(.caption.weight(.semibold))
-                    Text(Formati.numero(s.scarto.mediaNo, decimali: s.decimali)).font(.caption).foregroundStyle(.secondary)
-                    Text(s.testoScarto).font(.caption.weight(.semibold)).foregroundStyle(s.rilevante ? (s.benefico ? Color.verde : .corallo) : .secondary)
+    private func misura(_ s: Effetto.Segnale) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s.nome).font(.subheadline.weight(.medium))
+                    Text("Con \(Formati.numero(s.scarto.mediaSi, decimali: s.decimali)), senza \(Formati.numero(s.scarto.mediaNo, decimali: s.decimali))").font(.caption).foregroundStyle(.secondary)
                 }
-                .monospacedDigit().lineLimit(1)
-                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                Text(s.testoScarto).font(.headline).fontDesign(.rounded).foregroundStyle(s.tinta)
             }
+            .monospacedDigit().lineLimit(1)
+            BarraEffetto(quota: s.quota, tinta: s.tinta, altezza: 7)
         }
-        Text("\(e.si) giorni sì, \(e.no) no\(e.segnali.contains { !$0.rilevante } ? ". In grigio quello che può essere un caso" : "")").font(.caption2).foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 }

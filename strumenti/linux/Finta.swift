@@ -17,6 +17,7 @@ enum Prova {
     enum Scenario { case fitbit }
     static let scenario: Scenario? = .fitbit
     static let attiva = true
+    static let effetti: [Effetto]? = nil
     static let buona = Sessione(access: "prova", refresh: "prova", scade: 4_000_000_000, userId: "00000000-0000-4000-8000-000000000001", email: "prova@esempio.it")
     nonisolated(unsafe) static var sessione = buona
 }

@@ -58,7 +58,11 @@ struct Effetto: Identifiable, Hashable {
         var unita: String
         var meglioSu: Bool
         var sogliaPiccolo: Double
+        /// Quanto deve cambiare perché la barra sia piena.
+        var scala: Double
         var id: String { nome }
+        /// Da -1 a 1: a destra aiuta, a sinistra frena, anche quando a migliorare è un numero che scende.
+        var quota: Double { min(1, max(-1, (meglioSu ? 1 : -1) * scarto.valore / scala)) }
         var minuscolo: String { nome == "HRV" ? nome : nome.lowercased() }
 
         var benefico: Bool { meglioSu ? scarto.valore > 0 : scarto.valore < 0 }
@@ -97,17 +101,19 @@ struct Effetto: Identifiable, Hashable {
 
     var segnali: [Segnale] {
         var l: [Segnale] = []
-        if let r = recupero { l.append(Segnale(nome: "Recupero", scarto: r, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
-        if let s = sonno { l.append(Segnale(nome: "Sonno", scarto: s, unita: "", meglioSu: true, sogliaPiccolo: 1)) }
-        if let h = hrv { l.append(Segnale(nome: "HRV", scarto: h, unita: " ms", meglioSu: true, sogliaPiccolo: 1)) }
-        if let b = riposo { l.append(Segnale(nome: "Battito a riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5)) }
-        if let o = ore { l.append(Segnale(nome: "Ore dormite", scarto: o, unita: " h", meglioSu: true, sogliaPiccolo: 0.25)) }
-        if let p = profondo { l.append(Segnale(nome: "Sonno profondo", scarto: p, unita: " min", meglioSu: true, sogliaPiccolo: 5)) }
+        if let r = recupero { l.append(Segnale(nome: "Recupero", scarto: r, unita: "", meglioSu: true, sogliaPiccolo: 1, scala: 15)) }
+        if let s = sonno { l.append(Segnale(nome: "Sonno", scarto: s, unita: "", meglioSu: true, sogliaPiccolo: 1, scala: 15)) }
+        if let h = hrv { l.append(Segnale(nome: "HRV", scarto: h, unita: " ms", meglioSu: true, sogliaPiccolo: 1, scala: 15)) }
+        if let b = riposo { l.append(Segnale(nome: "Battito a riposo", scarto: b, unita: " bpm", meglioSu: false, sogliaPiccolo: 0.5, scala: 6)) }
+        if let o = ore { l.append(Segnale(nome: "Ore dormite", scarto: o, unita: " h", meglioSu: true, sogliaPiccolo: 0.25, scala: 1.5)) }
+        if let p = profondo { l.append(Segnale(nome: "Sonno profondo", scarto: p, unita: " min", meglioSu: true, sogliaPiccolo: 5, scala: 30)) }
         return l
     }
 
     var migliorati: [Segnale] { segnali.filter { $0.rilevante && $0.benefico } }
     var peggiorati: [Segnale] { segnali.filter { $0.rilevante && !$0.benefico } }
+    /// Dove finisce la barra di un'abitudine: quella della misura che si sposta di più.
+    var quota: Double { principale?.quota ?? 0 }
     var positivo: Bool? { chiaro ? principale?.benefico : nil }
 
     var sintesi: String {
@@ -271,6 +277,9 @@ final class Diario {
 
     /// Le pagine li chiedono a ogni disegno: si rifanno solo quando cambia qualcosa che contano.
     func effetti(_ storico: Storico) -> [Effetto] {
+        #if DEBUG
+        if let finti = Prova.effetti { return finti }
+        #endif
         var h = Hasher()
         h.combine(storico.giorni)
         h.combine([storico.serie(.recupero), storico.serie(.sonno), storico.serie(.hrv), storico.serie(.riposo), storico.serie(.passi)])

@@ -175,31 +175,31 @@ struct SchedaMisura: View {
     }
 }
 
-/// Il cursore verticale del monitor: verde al centro, il pallino è oggi.
-struct Cursore: View {
-    /// Da 0 a 1, con la norma nel terzo centrale.
+/// La norma nel terzo centrale, il pallino è oggi.
+struct Righello: View {
+    /// Da 0 a 1. Nil: la norma non c'è ancora.
     var frazione: Double?
     var colore: Color
 
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height
-            ZStack(alignment: .top) {
-                Capsule().fill(Color.primary.opacity(0.09))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.10)).frame(height: 5)
                 if let frazione {
-                    Capsule().fill(Color.verde.opacity(0.35)).frame(height: h / 3).offset(y: h / 3)
-                    Circle().fill(colore).frame(width: 12, height: 12).offset(y: (h - 12) * (1 - frazione))
+                    Capsule().fill(Color.verde.opacity(0.35)).frame(width: g.size.width / 3, height: 5).offset(x: g.size.width / 3)
+                    Circle().fill(colore).frame(width: 11, height: 11).offset(x: (g.size.width - 11) * frazione)
                 }
             }
+            .frame(maxHeight: .infinity)
         }
-        .frame(width: 12, height: 74)
+        .frame(height: 14)
         .accessibilityHidden(true)
     }
 }
 
-struct SchedaMonitor: View {
+/// Una misura del monitor: nome, numero e dove cade rispetto alla norma.
+struct CellaMonitor: View {
     let nome: String
-    var oggetto: Oggetto
     var valore: String?
     var unita = ""
     var norma: Norma?
@@ -207,27 +207,18 @@ struct SchedaMonitor: View {
     var frazione: Double?
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Icona3D(oggetto: oggetto, misura: 22)
-                    Text(nome).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(valore ?? "-").font(.title2.weight(.bold)).fontDesign(.rounded).monospacedDigit()
-                    if valore != nil { Text(unita).font(.caption2).foregroundStyle(.secondary) }
-                }
-                .lineLimit(1).minimumScaleFactor(0.6)
-                EtichettaNorma(norma: norma, su: su, assente: valore == nil ? "Nessun dato" : "Norma in arrivo")
+        VStack(alignment: .leading, spacing: 4) {
+            Text(nome).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(valore ?? "-").font(.title3.weight(.semibold)).fontDesign(.rounded).monospacedDigit()
+                if valore != nil { Text(unita).font(.caption2).foregroundStyle(.secondary) }
             }
-            Spacer(minLength: 0)
-            Cursore(frazione: frazione, colore: norma?.colore(su: su) ?? .secondary)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            Righello(frazione: frazione, colore: norma?.colore(su: su) ?? .secondary)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .scheda(24, viva: true)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityValue(valore == nil ? "Nessun dato" : norma?.testo ?? "Norma in arrivo")
     }
 }
 

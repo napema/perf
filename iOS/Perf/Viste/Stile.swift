@@ -290,16 +290,7 @@ struct RigaFascia: View {
             }
             Spacer(minLength: 8)
             if let f = parametro.frazione {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.10)).frame(height: 5)
-                        Capsule().fill(Color.verde.opacity(0.35)).frame(width: g.size.width / 3, height: 5).offset(x: g.size.width / 3)
-                        Circle().fill(colore).frame(width: 11, height: 11).offset(x: (g.size.width - 11) * f)
-                    }
-                    .frame(maxHeight: .infinity)
-                }
-                .frame(width: 74, height: 14)
-                .accessibilityHidden(true)
+                Righello(frazione: f, colore: colore).frame(width: 74)
             }
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(parametro.metrica.testo(parametro.valore)).font(.body.weight(.semibold)).fontDesign(.rounded).monospacedDigit()

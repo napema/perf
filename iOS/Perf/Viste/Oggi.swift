@@ -177,15 +177,14 @@ private struct Corpo: View {
         case .abitudini: SchedaAbitudini(giorno: g.giorno)
         case .stasera: if oggi, g.ritmo != nil { Stasera(g: g) }
         case .monitor: Monitor(g: g)
-        case .carico: if oggi { Sezione(titolo: "Carico") { SchedaCarico() } }
+        case .carico: if oggi { SchedaCarico() }
         case .sequenza: Linea(g: g)
         case .movimento:
-            Sezione(titolo: "Movimento") {
-                Vetro {
-                    HStack {
-                        ForEach([Metrica.passi, .energia, .distanza]) { x in
-                            NavigationLink(value: x) { Dato(nome: x.nome, valore: x.testo(g.valore(x)), unita: x == .passi ? "" : x.unita) }.buttonStyle(.plain)
-                        }
+            Vetro {
+                Intestazione(oggetto: .attivita, titolo: "Movimento")
+                HStack {
+                    ForEach([Metrica.passi, .energia, .distanza]) { x in
+                        NavigationLink(value: x) { Dato(nome: x.nome, valore: x.testo(g.valore(x)), unita: x == .passi ? "" : x.unita) }.buttonStyle(.plain)
                     }
                 }
             }
@@ -200,13 +199,13 @@ final class OrdineOggi {
     static let s = OrdineOggi()
 
     enum Pezzo: String, CaseIterable, Identifiable {
-        case energia, abitudini, stasera, monitor, carico, sequenza, movimento
+        case energia, sequenza, abitudini, monitor, carico, movimento, stasera
         var id: String { rawValue }
         var nome: String {
             switch self {
             case .energia: "Energia e stress"
             case .abitudini: "Abitudini ed effetti"
-            case .stasera: "Per dormire bene stanotte"
+            case .stasera: "Stanotte"
             case .monitor: "Monitor della salute"
             case .carico: "Carico"
             case .sequenza: "Giornata"
@@ -271,32 +270,57 @@ private struct ModificaOggi: View {
     }
 }
 
-/// Le abitudini in Oggi: com'è andata col telefono e i due effetti più forti. Il resto sta nel diario.
+/// Le abitudini in Oggi: le tre che spostano di più il giorno dopo, poi il diario e il telefono di ieri sera.
 private struct SchedaAbitudini: View {
     let giorno: Date
 
     var body: some View {
         let effetti = Diario.s.effetti(Motore.s.storico)
-        let chiari = effetti.filter { $0.pronto && $0.chiaro }
-        let segnate = Diario.s.segnate(giorno)
-        let sera = UsoTelefono.s.ultimaNotte(Motore.s.storico)
-        Sezione(titolo: "Abitudini", nota: chiari.isEmpty ? nil : chiari.count == 1 ? "1 effetto chiaro" : "\(chiari.count) effetti chiari") {
-            Elenco(rientro: 60) {
-                porta(false) { RigaPorta(simbolo: "square.and.pencil", tinta: .verde, titolo: "Diario", sotto: segnate == 0 ? "Da segnare" : segnate == 1 ? "1 voce segnata" : "\(segnate) voci segnate") }
-                if Calendar.current.isDateInToday(giorno) {
-                    if let sera {
-                        porta(false) {
-                            RigaPorta(simbolo: sera.rispettata == false ? "iphone" : "iphone.slash", tinta: sera.rispettata.map { $0 ? .verde : .arancio } ?? .secondary,
-                                      titolo: "Telefono prima di dormire", sotto: sera.rispettata == nil ? "Non sono sicuro di ieri sera" : sera.minutiPrima.map { $0 == 0 ? "Usato a letto" : "Lasciato \($0) min prima" } ?? (sera.rispettata == true ? "Lasciato in tempo" : "Usato fino a tardi"))
+        let forti = effetti.filter { $0.pronto && $0.chiaro }.sorted { abs($0.quota) > abs($1.quota) }.prefix(3).sorted { $0.quota > $1.quota }
+        let oggi = Calendar.current.isDateInToday(giorno)
+        Sezione(titolo: "Abitudini", nota: forti.isEmpty ? nil : "che cosa cambiano il giorno dopo") {
+            Vetro(spazio: 16) {
+                porta(true) {
+                    if forti.isEmpty {
+                        RigaPorta(simbolo: "chart.bar.fill", tinta: .lilla, titolo: "Effetti", sotto: manca(effetti))
+                    } else {
+                        VStack(spacing: 16) {
+                            VersoBarre()
+                            ForEach(forti) { RigaEffetto(e: $0) }
                         }
-                    } else if UsoTelefono.s.automazione == .ferma {
-                        porta(false) { RigaPorta(simbolo: "iphone.slash", tinta: .arancio, titolo: "Telefono prima di dormire", sotto: "L'automazione è ferma") }
+                        .contentShape(Rectangle())
                     }
                 }
-                ForEach(chiari.prefix(2)) { e in porta(true) { riga(e) } }
-                if chiari.isEmpty { porta(true) { RigaPorta(simbolo: "chart.bar.fill", tinta: .lilla, titolo: "Effetti", sotto: manca(effetti)) } }
+                Divider().opacity(0.5)
+                HStack(alignment: .top, spacing: 12) {
+                    let segnate = Diario.s.segnate(giorno)
+                    porta(false) { fatto("Diario", segnate == 0 ? "Da segnare" : segnate == 1 ? "1 voce" : "\(segnate) voci", segnate == 0 ? .secondary : .primary) }
+                    if oggi, let t = telefono { porta(false) { fatto("Telefono ieri sera", t.testo, t.colore) } }
+                }
             }
         }
+    }
+
+    private var telefono: (testo: String, colore: Color)? {
+        guard let s = UsoTelefono.s.ultimaNotte(Motore.s.storico) else { return UsoTelefono.s.automazione == .ferma ? ("Automazione ferma", .arancio) : nil }
+        guard let r = s.rispettata else { return ("Non si sa", .secondary) }
+        if let m = s.minutiPrima { return (m == 0 ? "Usato a letto" : "Lasciato \(m >= 120 ? "2 ore" : "\(m) min") prima", r ? .verde : .arancio) }
+        return r ? ("Lasciato in tempo", .verde) : ("Usato fino a tardi", .arancio)
+    }
+
+    private func fatto(_ nome: String, _ valore: String, _ colore: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(nome)
+                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            Text(valore).font(.subheadline.weight(.semibold)).foregroundStyle(colore)
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private func porta<V: View>(_ effetti: Bool, @ViewBuilder _ contenuto: () -> V) -> some View {
@@ -304,21 +328,7 @@ private struct SchedaAbitudini: View {
             tocco()
             Giro.s.apriDiario(effetti: effetti)
         } label: { contenuto() }
-    }
-
-    private func riga(_ e: Effetto) -> some View {
-        HStack(spacing: 12) {
-            IconaAbitudine(e: e, tinta: e.tinta)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(e.nome).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(e.sintesi).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            if let p = e.principale { Text(p.testoScarto).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(e.tinta) }
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
     }
 
     /// Quanto manca alla prima risposta.
@@ -341,19 +351,21 @@ private struct Monitor: View {
         let sonno = Parametro(metrica: .esercizio, valore: g.notte?.dormite, basso: fascia?.0, alto: fascia?.1)
         let letti = ([sonno] + g.parametri).compactMap(\.posizione)
         Sezione(titolo: "Monitor della salute", nota: letti.isEmpty ? nil : "\(letti.filter { $0 == .dentro }.count) su \(letti.count) in norma") {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .topLeading), count: 3), spacing: 18) {
                 NavigationLink(value: Punteggio.sonno) {
-                    SchedaMonitor(nome: "Sonno", oggetto: .sonno, valore: g.notte.map { Formati.durata($0.dormite) }, norma: Norma(sonno.valore, fascia), su: true, frazione: sonno.frazione)
+                    CellaMonitor(nome: "Sonno", valore: g.notte.map { Formati.durata($0.dormite) }, norma: Norma(sonno.valore, fascia), su: true, frazione: sonno.frazione)
                 }
                 ForEach(g.parametri) { p in
                     NavigationLink(value: p.metrica) {
-                        SchedaMonitor(nome: p.metrica == .riposo ? "A riposo" : p.metrica == .polso ? "Temp. polso" : p.metrica == .temperatura ? "Temperatura" : p.metrica.nome, oggetto: p.metrica.oggetto,
+                        CellaMonitor(nome: p.metrica == .riposo ? "A riposo" : p.metrica == .polso ? "Temp. polso" : p.metrica == .temperatura ? "Temperatura" : p.metrica.nome,
                                       valore: p.valore.map { p.metrica.testo($0) }, unita: p.metrica.unita,
                                       norma: Norma(p.valore, p.basso.flatMap { b in p.alto.map { (b, $0) } }), su: p.metrica.megliosu, frazione: p.frazione)
                     }
                 }
             }
             .buttonStyle(.plain)
+            .padding(16)
+            .scheda()
         }
     }
 }
@@ -437,7 +449,7 @@ private struct Stasera: View {
 
     var body: some View {
         Vetro {
-            Intestazione(oggetto: .sonno, titolo: "Per dormire bene stanotte")
+            Intestazione(oggetto: .sonno, titolo: "Stanotte")
             HStack {
                 Dato(nome: "A letto entro", valore: Formati.ora(g.aLettoEntro))
                 Dato(nome: "Ti servono", valore: Formati.durata(g.bisognoStanotte))
