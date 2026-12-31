@@ -84,29 +84,50 @@ func tocco() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 @MainActor
 func toccoRiuscito() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 
-/// Il fondo di ogni pagina: grafite quasi nera, con un velo del colore della pagina e uno blu solo in alto.
-/// Basta a far vivere il vetro senza colorare quello che si legge.
+/// Il fondo di ogni pagina, lo stesso di Life: nero neutro, con una luce sola in alto a sinistra del colore della pagina.
+/// I colori chiari si dosano meno, gli scuri di più. Mai un secondo colore, mai blu notte.
 struct SfondoVivo: View {
     let colori: [Color]
+    private static let gradini: [(quanto: Double, dove: CGFloat)] = [(1, 0), (0.78, 0.18), (0.50, 0.38), (0.25, 0.58), (0.08, 0.80), (0, 1)]
     @Environment(\.colorScheme) private var schema
 
     var body: some View {
-        let scuro = schema == .dark
+        let luce = (colori.first ?? .azzurro).comeLuce
+        let dose = self.dose(luce)
         GeometryReader { g in
             ZStack {
                 Color("Sfondo")
-                velo((colori.first ?? .azzurro).opacity(scuro ? 0.11 : 0.10), g.size, x: -0.30, y: -0.42)
-                velo(Color(esadecimale: 0x3A4C78).opacity(scuro ? 0.24 : 0.10), g.size, x: 0.34, y: -0.24)
+                RadialGradient(
+                    stops: Self.gradini.map { Gradient.Stop(color: luce.opacity(dose * $0.quanto), location: $0.dove) },
+                    center: UnitPoint(x: 0.2, y: 0), startRadius: 0, endRadius: max(1, g.size.width * 1.05)
+                )
             }
-            .frame(width: g.size.width, height: g.size.height)
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: colori)
+        .animation(.easeInOut(duration: 0.5), value: colori)
         .accessibilityHidden(true)
     }
 
-    private func velo(_ colore: Color, _ s: CGSize, x: CGFloat, y: CGFloat) -> some View {
-        Circle().fill(colore).frame(width: s.width, height: s.width).blur(radius: 100).offset(x: s.width * x, y: s.height * y)
+    private func dose(_ c: Color) -> Double {
+        let peso = pow(0.32 / max(0.05, c.chiarezza), 0.4)
+        return min(0.24, max(0.12, 0.18 * peso)) * (schema == .dark ? 1 : 0.6)
+    }
+}
+
+private extension Color {
+    /// Quanto è chiaro all'occhio, da 0 a 1.
+    var chiarezza: Double {
+        var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func l(_ c: CGFloat) -> Double { c <= 0.03928 ? Double(c) / 12.92 : pow((Double(c) + 0.055) / 1.055, 2.4) }
+        return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b)
+    }
+
+    /// Il giallo sfumato sul nero diventa oliva: come luce si usa la sua ambra.
+    var comeLuce: Color {
+        var (h, s, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return h > 0.1 && h < 0.2 ? Color(hue: 0.085, saturation: Double(s), brightness: Double(b)) : self
     }
 }
 

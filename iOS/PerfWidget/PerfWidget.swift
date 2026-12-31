@@ -63,7 +63,7 @@ struct Fornitore: TimelineProvider {
 private enum Tinta {
     static func rgb(_ e: UInt32) -> Color { Color(red: Double((e >> 16) & 0xFF) / 255, green: Double((e >> 8) & 0xFF) / 255, blue: Double(e & 0xFF) / 255) }
     static let arancio = rgb(0xFF8B3D), lilla = rgb(0xA58CF5), verde = rgb(0x34C77B), ambra = rgb(0xFFB92E), rosso = rgb(0xFF5A52), corallo = rgb(0xFF6B61)
-    static let grafite = rgb(0x2B313B), notte = rgb(0x1D2128)
+    static let grafite = rgb(0x28282B), notte = rgb(0x0B0B0D)
     static let tenue = Color.white.opacity(0.66)
 
     static func recupero(_ quota: Double?) -> Color {

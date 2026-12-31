@@ -36,6 +36,10 @@ def tinge(file, prima, dopo):
         raise SystemExit(f"{file}: Life è cambiata, non trovo {prima!r}")
     p.write_text(testo.replace(prima, dopo), encoding="utf-8")
 
+# Lo stesso nero di Life e Perf, finché il commit preso da Life è quello di prima.
+cambia("Viste/Stile.swift", "#101116", "#0B0B0D")
+cambia("Viste/Stile.swift", "#20222A", "#1A1A1D")
+
 ARANCIO, LILLA = "#FF8B3D", "#A58CF5"
 cambia("Viste/Training/TrainingHub.swift", 'static let accento = Color(hex: "#FF453A")', f'static let accento = Color(hex: "{ARANCIO}")')
 cambia("Viste/Training.swift", 'private let accentoTra = Color(hex: "#FF453A")', f'private let accentoTra = Color(hex: "{ARANCIO}")')

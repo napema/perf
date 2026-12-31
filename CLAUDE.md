@@ -58,8 +58,8 @@ solo come riferimento: non si sviluppa più. Da lì l'app nuova usa le formule d
   Quello che c'è nel menu conta come mangiato: si segna solo quello che cambia. Una lettura JS il cui nome comincia come una scrittura (`imposta...`, `importa.`) fa
   ridisegnare tutto: mai chiamarla dentro una vista.
 - **Aspetto**: contenuti delle schede come in Bevel, materiale come in Domus: schede di vetro fumé (`.scheda()`) su
-  grafite quasi nera, con due veli tenui solo in alto. Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
-  colorati, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
+  nero neutro (`#0B0B0D`, mai nero pece né blu notte), con una luce sola in alto del colore della pagina, come in Life (`SfondoVivo`, dal 31 dicembre 2026). Deciso dall'utente: niente grigio pieno alla Bevel, niente fondi
+  colorati, niente due colori insieme, prima di tutto si deve leggere. La tinta di una scheda solo per quello che chiede attenzione.
   Oggi non ha la fila dei giorni: si tocca il titolo e scende il calendario del mese (`CalendarioMese.swift`).
 - **Life e Perf hanno lo stesso stile**: gerarchia e righe di Life, sfondo e schede di Perf. I pezzi in comune stanno in `Elementi.swift`:
   `Elenco` (più righe in una scheda sola), `RigaPorta`, `TestoCorto`, `Spiega`, `SegnoClaude`. Titoli di sezione corti, raggio 24, 22 punti fra i blocchi.
