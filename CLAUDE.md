@@ -171,6 +171,8 @@ Quello che segue su prove e workflow vale solo se li riaccende. Le regole di scr
   `gh run rerun <id> --failed`. Le foto escono cifrate con `strumenti/foto.crt`, la chiave privata non sta nella repo.
 - Nelle prove delle pagine Salute sta in memoria (`-salutefinta`, `Prova.Memoria`): il foglio dei permessi del simulatore non è affidabile. La Salute vera ha una prova sua, `ProveSalute`.
   Perché una prova non passa sta in `prova-esiti.log`, con file e riga; `prova-ferma.log` dice quando le pagine non hanno risposto. Un giro è verde solo se `conclusion` è `success`.
+- **120 Hz:** `iOS/Perf/Core/Fluidita.swift` tiene lo schermo a ritmo pieno mentre si tocca, e conta i fotogrammi persi. La misura
+  vera si legge solo sul telefono, in Profilo, Fluidità.
 - **Mai il pagamento a consumo**, né su CircleCI né su Codemagic: prima di una build si guarda quanto resta di gratuito.
 - `.github/workflows/compila.yml`: solo a mano, crea e controlla `Perf.ipa` e
   `Perf-senza-widget.ipa`. Li pubblica nella release `ultima` solo se la variabile della repo

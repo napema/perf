@@ -79,6 +79,21 @@ struct Schede: View {
         .sheet(isPresented: $giro.diario) { NavigationStack { VistaDiario(iniziale: giro.paginaDiario) } }
         .alert("Traccia non aggiunta", isPresented: Binding(get: { giro.erroreTraccia != nil }, set: { if !$0 { giro.erroreTraccia = nil } })) {} message: { Text(giro.erroreTraccia ?? "") }
         .onOpenURL { giro.apri($0) }
+        .onAppear { Fluidita.s.installa() }
+        .onChange(of: giro.scheda) { _, nuova in
+            Fluidita.s.dove = nome(nuova)
+            Fluidita.s.sveglia()
+        }
+    }
+
+    private func nome(_ s: Giro.Scheda) -> String {
+        switch s {
+        case .oggi: "Oggi"
+        case .fitness: "Fitness"
+        case .pasti: "Pasti"
+        case .biologia: "Biologia"
+        case .registra: "Registra"
+        }
     }
 }
 

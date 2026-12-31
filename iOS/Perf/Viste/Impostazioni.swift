@@ -88,6 +88,7 @@ struct VistaImpostazioni: View {
                 Button("Rileggi tutto", systemImage: "arrow.clockwise") { Task { await Motore.s.aggiorna(subito: true, tutto: true) } }
             }
             Section {
+                NavigationLink { VistaFluidita() } label: { Label("Fluidità", systemImage: "gauge.with.dots.needle.67percent") }
                 Link("Codice e licenza", destination: URL(string: "https://github.com/napema/perf")!)
             } footer: {
                 Text("Punteggi e icone vengono da Gaal Health di Soma Labs, licenza AGPL 3.0. Perf è un'app personale e non è un dispositivo medico.")
